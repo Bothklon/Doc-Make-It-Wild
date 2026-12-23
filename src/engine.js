@@ -5,7 +5,7 @@
 
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
-export const GAME_VERSION = '0.1.3';
+export const GAME_VERSION = '0.1.4';
 export const SAVE_VERSION = 1;
 
 export const GRADE_IDS = Object.freeze([
