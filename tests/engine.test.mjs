@@ -399,10 +399,10 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   assert.equal(wn.version, '0.1.7');
   assert.equal(GAME_VERSION, '0.1.7');
   assert.ok(html.includes('content="0.1.7"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.1.7'"));
-  assert.equal(ver.cache, 'dmiw-v0.1.7');
-  assert.equal(wn.cache, 'dmiw-v0.1.7');
-  assert.ok(html.includes('?v=0.1.7'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.1.7-r2'"));
+  assert.equal(ver.cache, 'dmiw-v0.1.7-r2');
+  assert.equal(wn.cache, 'dmiw-v0.1.7-r2');
+  assert.ok(html.includes('?v=0.1.7-r2'));
   assert.ok(sw.includes('./src/clinic-svg.js'));
   assert.ok(sw.includes('./src/character-gen.js'));
   assert.ok(sw.includes('./src/consult-svg.js'));
@@ -818,7 +818,7 @@ test('16. v0.1.7 consult room SVG guardrails, 15 clients tabletop props, spoiler
       assert.ok(p.clue.propType && typeof p.clue.propType === 'string', `missing propType on ${p.clueId}`);
       assert.ok(p.clue.spotReply && !p.clue.spotReply.includes('สังเกตเห็น:'), `missing or spoiler spotReply on ${p.clueId}`);
       assert.ok(p.x >= 60 && p.x <= 340, `prop x out of bounds on ${p.clueId}: ${p.x}`);
-      assert.ok(p.y >= 190 && p.y <= 240, `prop y out of desk bounds on ${p.clueId}: ${p.y}`);
+      assert.ok(p.y >= 220 && p.y <= 275, `prop y out of desk bounds on ${p.clueId}: ${p.y}`);
       if (i > 0) {
         assert.ok(Math.abs(p.x - placed[i - 1].x) >= 70, `props too close on ${c.id}`);
       }
@@ -852,5 +852,21 @@ test('16. v0.1.7 consult room SVG guardrails, 15 clients tabletop props, spoiler
   stSales.staff.push({ id: 'stf_sales_1', roleId: 'clinic_sales', name: 'น้องมิลค์', dailyWage: 400, slotId: null });
   startConsult(stSales, data, 'cli_office_bride');
   assert.ok(stSales.activeConsult.revealedSecrets.length >= 1);
+
+  // v0.1.7-r2: 2-column grid, full-row secret topic, contained vertical scroll, bottom fade cue, and toast cleanup
+  const cssSrc = readFileSync(resolve(ROOT, 'src/paper.css'), 'utf8');
+  const uiSrc = readFileSync(resolve(ROOT, 'src/ui.js'), 'utf8');
+  assert.ok(cssSrc.includes('.consult-topics-grid'));
+  assert.ok(cssSrc.includes('grid-template-columns: repeat(2, minmax(0, 1fr))'));
+  assert.ok(cssSrc.includes('grid-column: 1 / -1'));
+  assert.ok(cssSrc.includes('overscroll-behavior-y: contain'));
+  assert.ok(cssSrc.includes('touch-action: pan-y'));
+  assert.ok(cssSrc.includes('.consult-topics-fade'));
+  assert.ok(uiSrc.includes('function clearToast()'));
+  assert.ok(uiSrc.includes('clearToast();'));
+  for (const topic of data.consultTopics.topics || []) {
+    assert.equal(topic.label.includes('...'), false, `ellipsis in topic ${topic.id}`);
+    assert.equal(topic.label.includes('…'), false, `unicode ellipsis in topic ${topic.id}`);
+  }
 });
 

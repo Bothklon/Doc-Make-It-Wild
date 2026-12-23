@@ -23,7 +23,7 @@
     },
     {
       "id": "ask_budget",
-      "label": "เลียบ ๆ เคียง ๆ ถามงบในใจ",
+      "label": "เลียบเคียงถามงบในใจ",
       "patienceCost": 14,
       "secretOnly": false,
       "targetSecrets": ["high_budget", "tight_budget"],
@@ -41,7 +41,7 @@
     },
     {
       "id": "ask_history",
-      "label": "ถามว่าเคยทำคลินิกอื่นมาก่อนไหม",
+      "label": "เคยทำคลินิกอื่นมาก่อนไหม",
       "patienceCost": 15,
       "secretOnly": false,
       "targetSecrets": ["repeat_fixer", "rival_spy"],
@@ -59,7 +59,7 @@
     },
     {
       "id": "ask_brand_care",
-      "label": "หยั่งเชิงว่าซีเรียสเรื่องกล่องยาไหม",
+      "label": "ซีเรียสเรื่องขอดูกล่องยาไหม",
       "patienceCost": 18,
       "secretOnly": false,
       "targetSecrets": ["box_checker", "undercover_inspector"],
@@ -68,7 +68,7 @@
     },
     {
       "id": "ask_social",
-      "label": "ชวนคุยเรื่องเพจรีวิวและโซเชียล",
+      "label": "ถามเรื่องเพจรีวิวและโซเชียล",
       "patienceCost": 16,
       "secretOnly": false,
       "targetSecrets": ["influencer_leak", "rival_spy"],

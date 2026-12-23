@@ -999,9 +999,9 @@ body {
   font-size: 11px;
   color: var(--ink-muted);
   line-height: 1.4;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
 }
 
 .consult-badges {
@@ -1014,7 +1014,7 @@ body {
 .consult-room-stage {
   position: relative;
   width: 100%;
-  height: 256px;
+  height: 296px;
   flex-shrink: 0;
   overflow: hidden;
   background: #EFE7D6;
@@ -1037,10 +1037,10 @@ body {
 
 .consult-client-layer {
   position: absolute;
-  right: 12px;
-  bottom: 16px;
-  width: 214px;
-  height: 232px;
+  right: 8px;
+  bottom: 24px;
+  width: 228px;
+  height: 248px;
   z-index: 2;
   pointer-events: none;
   display: flex;
@@ -1050,7 +1050,7 @@ body {
 
 .consult-client-layer .paper-face-svg {
   width: 100%;
-  max-width: 214px;
+  max-width: 228px;
   height: auto;
   display: block;
 }
@@ -1062,8 +1062,8 @@ body {
 .consult-speech-bubble {
   position: absolute;
   left: 10px;
-  top: 14px;
-  max-width: 190px;
+  top: 22px;
+  max-width: 186px;
   z-index: 4;
   background: var(--card-paper);
   border: 1.5px solid #CBB99F;
@@ -1240,15 +1240,43 @@ body {
   color: #3E2E66;
 }
 
+.consult-topics-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.consult-topics-head {
+  padding: 6px 10px 4px;
+  flex-shrink: 0;
+}
+
 .consult-topics-scroll {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 8px 10px;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+  padding: 2px 10px 14px;
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.consult-topics-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 22px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgba(251, 245, 233, 0), rgba(251, 245, 233, 0.96));
+  z-index: 4;
 }
 
 .consult-section-head {
@@ -1279,38 +1307,69 @@ body {
   line-height: 1.55;
 }
 
-.topic-list {
-  display: flex;
-  flex-direction: column;
+.consult-topics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
 
 .topic-btn {
   width: 100%;
-  min-height: 44px;
+  min-width: 0;
+  min-height: 54px;
   background: var(--card-paper);
   border: 1.5px solid #CBB99F;
   box-shadow: 0 2px 0 #DFD0B8;
   border-radius: 10px;
-  padding: 6px 10px;
+  padding: 6px 8px;
   text-align: left;
   display: flex;
-  align-items: center;
+  flex-direction: column;
   justify-content: space-between;
-  gap: 8px;
-  font-size: 12.5px;
+  align-items: stretch;
+  gap: 2px;
+  font-size: 12px;
   font-weight: 700;
-  line-height: 1.55;
+  line-height: 1.48;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
 }
 
 .topic-btn-label {
-  flex: 1;
+  display: block;
+  width: 100%;
   min-width: 0;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: break-word;
+}
+
+.topic-cost-chip {
+  align-self: flex-end;
+  margin-top: 2px;
 }
 
 .topic-btn.secret {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 10px;
   background: var(--coral-soft);
   border-color: var(--coral-dark);
+}
+
+.topic-btn.secret .topic-btn-label {
+  flex: 1;
+}
+
+.topic-btn.secret .topic-cost-chip {
+  align-self: center;
+  margin-top: 0;
 }
 
 .consult-action-bar {
@@ -1333,7 +1392,15 @@ body {
 }
 
 .toast-pill.no-dock.in-consult {
-  bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+  top: 148px;
+  bottom: auto;
+  left: 14px;
+  right: 14px;
+  padding: 6px 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  pointer-events: none;
+  z-index: 25;
 }
 
 /* Scene 3: Cabinet Swap & Minigame */

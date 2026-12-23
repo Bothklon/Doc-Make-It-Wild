@@ -46,7 +46,7 @@ function addLinearGrad(defs, id, x1, y1, x2, y2, stops) {
 }
 
 export const CONSULT_STAGE_W = 390;
-export const CONSULT_STAGE_H = 256;
+export const CONSULT_STAGE_H = 296;
 
 const PAL = {
   wallTop: '#F9F3E6',
@@ -84,13 +84,13 @@ const PAL = {
 export function resolveConsultPropPositions(clues = []) {
   const list = Array.isArray(clues) ? clues : [];
   const slotsByCount = {
-    1: [{ x: 206, y: 214 }],
-    2: [{ x: 118, y: 215 }, { x: 286, y: 215 }],
-    3: [{ x: 102, y: 215 }, { x: 196, y: 218 }, { x: 294, y: 215 }],
+    1: [{ x: 206, y: 251 }],
+    2: [{ x: 118, y: 251 }, { x: 286, y: 251 }],
+    3: [{ x: 102, y: 251 }, { x: 196, y: 254 }, { x: 294, y: 251 }],
   };
   const preset = slotsByCount[list.length] || list.map((_, idx) => ({
     x: Math.round(96 + idx * (210 / Math.max(1, list.length - 1))),
-    y: 215,
+    y: 251,
   }));
 
   return list.map((clue, idx) => {
@@ -174,22 +174,22 @@ export function createConsultBackdropSvg({ festive = false } = {}) {
   // Back wall + lower sage wainscot paneling
   append(
     svg,
-    el('rect', { x: 0, y: 0, width: 390, height: 256, fill: wallFill, stroke: 'none' }),
+    el('rect', { x: 0, y: 0, width: 390, height: 296, fill: wallFill, stroke: 'none' }),
     // Soft ceiling shadow strip
     el('rect', { x: 0, y: 0, width: 390, height: 14, fill: PAL.shadow, opacity: 0.07, stroke: 'none' }),
     // Wainscot panel
-    el('rect', { x: 0, y: 122, width: 390, height: 74, fill: dadoFill, stroke: 'none' }),
-    el('rect', { x: 0, y: 120, width: 390, height: 5, fill: PAL.cream, opacity: 0.85, stroke: 'none' }),
-    el('rect', { x: 0, y: 125, width: 390, height: 3, fill: PAL.shadow, opacity: 0.08, stroke: 'none' }),
+    el('rect', { x: 0, y: 152, width: 390, height: 82, fill: dadoFill, stroke: 'none' }),
+    el('rect', { x: 0, y: 150, width: 390, height: 5, fill: PAL.cream, opacity: 0.85, stroke: 'none' }),
+    el('rect', { x: 0, y: 155, width: 390, height: 3, fill: PAL.shadow, opacity: 0.08, stroke: 'none' }),
   );
 
   // Subtle vertical paper panels on wainscot
   for (const x of [16, 108, 286, 344]) {
     svg.appendChild(el('rect', {
       x,
-      y: 132,
+      y: 162,
       width: 44,
-      height: 52,
+      height: 54,
       rx: 4,
       fill: PAL.cream,
       opacity: 0.24,
@@ -199,13 +199,13 @@ export function createConsultBackdropSvg({ festive = false } = {}) {
 
   // Soft diagonal Apgujeong clinic sunlight beam
   svg.appendChild(el('polygon', {
-    points: '150,0 264,0 166,196 42,196',
+    points: '150,0 264,0 166,226 42,226',
     fill: sunFill,
     stroke: 'none',
   }));
 
   // Right-side minimalist face-contour clinic poster (borderless papercut)
-  const poster = el('g', { transform: 'translate(314 26)' });
+  const poster = el('g', { transform: 'translate(314 34)' });
   append(
     poster,
     el('rect', { x: 3, y: 4, width: 58, height: 76, rx: 6, fill: PAL.shadow, opacity: 0.11, stroke: 'none' }),
@@ -220,7 +220,7 @@ export function createConsultBackdropSvg({ festive = false } = {}) {
   svg.appendChild(poster);
 
   // Wall shelf with serum bottles & small potted leaf on far right (below poster)
-  const shelf = el('g', { transform: 'translate(310 116)' });
+  const shelf = el('g', { transform: 'translate(310 144)' });
   append(
     shelf,
     el('rect', { x: 2, y: 3, width: 66, height: 6, rx: 2, fill: PAL.shadow, opacity: 0.12, stroke: 'none' }),
@@ -252,8 +252,8 @@ export function createConsultBackdropSvg({ festive = false } = {}) {
   // Subtle left corner foliage shadow for depth
   append(
     svg,
-    el('ellipse', { cx: 14, cy: 174, rx: 18, ry: 24, fill: PAL.sage, opacity: 0.22, stroke: 'none' }),
-    el('ellipse', { cx: 28, cy: 180, rx: 14, ry: 18, fill: PAL.sageLight, opacity: 0.28, stroke: 'none' }),
+    el('ellipse', { cx: 14, cy: 204, rx: 18, ry: 24, fill: PAL.sage, opacity: 0.22, stroke: 'none' }),
+    el('ellipse', { cx: 28, cy: 210, rx: 14, ry: 18, fill: PAL.sageLight, opacity: 0.28, stroke: 'none' }),
   );
 
   // Festive Christmas wall garland & warm fairy lights along top edge (kept high so it never collides with speech bubble or hats)
@@ -612,21 +612,21 @@ export function createConsultForegroundSvg({ clues = [], inspectedClueIds = [], 
   append(
     svg,
     // Soft shadow cast onto client's lap/lower body
-    el('rect', { x: 0, y: 184, width: 390, height: 6, fill: PAL.shadow, opacity: 0.14, stroke: 'none' }),
+    el('rect', { x: 0, y: 218, width: 390, height: 6, fill: PAL.shadow, opacity: 0.14, stroke: 'none' }),
     // Desk tabletop
-    el('rect', { x: 0, y: 188, width: 390, height: 50, fill: deskTopFill, stroke: 'none' }),
+    el('rect', { x: 0, y: 222, width: 390, height: 54, fill: deskTopFill, stroke: 'none' }),
     // Crisp paper highlight strip along front bevel
-    el('rect', { x: 0, y: 188, width: 390, height: 2.5, fill: PAL.cream, opacity: 0.45, stroke: 'none' }),
+    el('rect', { x: 0, y: 222, width: 390, height: 2.5, fill: PAL.cream, opacity: 0.45, stroke: 'none' }),
     // Subtle wood grain strips
-    el('rect', { x: 24, y: 200, width: 96, height: 2.2, rx: 1, fill: PAL.cream, opacity: 0.16, stroke: 'none' }),
-    el('rect', { x: 248, y: 226, width: 112, height: 2.2, rx: 1, fill: PAL.woodDeep, opacity: 0.14, stroke: 'none' }),
+    el('rect', { x: 24, y: 236, width: 96, height: 2.2, rx: 1, fill: PAL.cream, opacity: 0.16, stroke: 'none' }),
+    el('rect', { x: 248, y: 262, width: 112, height: 2.2, rx: 1, fill: PAL.woodDeep, opacity: 0.14, stroke: 'none' }),
     // Desk front apron edge
-    el('rect', { x: 0, y: 238, width: 390, height: 18, fill: deskFrontFill, stroke: 'none' }),
-    el('rect', { x: 0, y: 238, width: 390, height: 3, fill: PAL.shadow, opacity: 0.14, stroke: 'none' }),
+    el('rect', { x: 0, y: 276, width: 390, height: 20, fill: deskFrontFill, stroke: 'none' }),
+    el('rect', { x: 0, y: 276, width: 390, height: 3, fill: PAL.shadow, opacity: 0.14, stroke: 'none' }),
   );
 
   // Doctor's clipboard/tablet tucked cleanly on the far left corner (never overlaps client props)
-  const tablet = el('g', { transform: 'translate(10 198)' });
+  const tablet = el('g', { transform: 'translate(10 232)' });
   append(
     tablet,
     el('rect', { x: 2, y: 4, width: 46, height: 32, rx: 5, fill: PAL.shadow, opacity: 0.14, stroke: 'none' }),
@@ -641,7 +641,7 @@ export function createConsultForegroundSvg({ clues = [], inspectedClueIds = [], 
 
   // Tiny festive table accent on far right corner (when festive:true, safely away from props)
   if (festive) {
-    const miniTree = el('g', { transform: 'translate(362 214)' });
+    const miniTree = el('g', { transform: 'translate(362 248)' });
     append(
       miniTree,
       el('ellipse', { cx: 0, cy: 14, rx: 12, ry: 4, fill: PAL.shadow, opacity: 0.14, stroke: 'none' }),

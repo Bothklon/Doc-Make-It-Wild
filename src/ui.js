@@ -120,6 +120,17 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
     if (typeof onPersist === 'function') onPersist(state);
   }
 
+  function clearToast() {
+    if (toastTimer) {
+      clearTimeout(toastTimer);
+      toastTimer = null;
+    }
+    if (toastEl) {
+      toastEl.textContent = '';
+      toastEl.hidden = true;
+    }
+  }
+
   function showToast(msg) {
     if (!toastEl) return;
     toastEl.textContent = String(msg || '');
@@ -127,6 +138,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       toastEl.hidden = true;
+      toastTimer = null;
     }, 2600);
   }
 
@@ -847,6 +859,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
 
   function enterConsultScene(clientId = null) {
     cleanupMinigame();
+    clearToast();
     if (!state.activeConsult || clientId) {
       startConsult(state, data, clientId);
     }
@@ -871,7 +884,11 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
     const look = resolveClientLook(consult, data?.clients, data?.archetypes);
     const rawDisplayName = consult.displayName || client?.name || 'ลูกค้าใหม่';
     const shortDisplayName = rawDisplayName.includes('·') ? rawDisplayName.split('·')[0].trim() : rawDisplayName;
-    const roleSubtitle = consult.roleLabel || client?.role || '';
+    const rawRoleSubtitle = consult.roleLabel || client?.role || '';
+    const roleSubtitle = rawRoleSubtitle
+      .replace(/^เคสคริสต์มาส\s*·\s*/u, '')
+      .replace(/^แขก\s*VIP\s*·\s*/u, '')
+      .trim();
     const secretLabels = data?.consultTopics?.secretLabels || {};
     const patiencePct = Math.round((consult.patience / Math.max(1, consult.maxPatience)) * 100);
     const liveExpression = consult.walkedOut
@@ -984,8 +1001,18 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
         : [h('span', { class: 'clue-empty-chip', 'data-empty-clues': 'true', text: 'ยังไม่ได้จับพิรุธ' })]),
     ]);
 
-    // 4. Scrollable Interview Topics / Pitch Body (flex: 1; min-height: 0; overflow-y: auto)
-    const scrollBody = h('div', { class: 'consult-topics-scroll' });
+    // 4. Scrollable Interview Topics / Pitch Wrapper with Bottom Fade Cue (flex: 1; min-height: 0)
+    const topicsWrap = h('div', { class: 'consult-topics-wrap' });
+    const scrollBody = h('div', {
+      class: 'consult-topics-scroll',
+      'data-consult-scroll': 'true',
+    });
+    const scrollFade = h('div', {
+      class: 'consult-topics-fade',
+      'data-scroll-fade': 'true',
+      'aria-hidden': 'true',
+    });
+    scrollFade.hidden = true;
     // 5. Fixed Bottom Action Bar (flex-shrink: 0, always visible <= 844px)
     const actionBar = h('div', { class: 'consult-action-bar' });
 
@@ -993,6 +1020,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       scrollBody.append(
         h('div', { class: 'consult-walkout-note', text: 'ลูกค้าหมดความอดทนและลุกออกจากร้านไปแล้ว' })
       );
+      topicsWrap.append(scrollBody);
       actionBar.append(
         h('button', {
           type: 'button',
@@ -1000,6 +1028,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
           style: 'width:100%;',
           text: 'รับลูกค้าคนถัดไป',
           onClick: () => {
+            clearToast();
             state.activeConsult = null;
             enterConsultScene();
           },
@@ -1007,15 +1036,22 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       );
     } else if (!consultPitchOpen) {
       const topics = getAvailableConsultTopics(state, data);
+      const subHintEl = h('span', {
+        class: 'consult-section-sub',
+        'data-consult-topic-hint': 'true',
+        text: `${topics.length} ข้อ · แตะพร็อพปลดล็อก [ลับ]`,
+      });
+      const sectionHead = h('div', { class: 'consult-section-head consult-topics-head' }, [
+        h('span', { text: 'สัมภาษณ์จับไต๋' }),
+        subHintEl,
+      ]);
+
       scrollBody.append(
-        h('div', { class: 'consult-section-head' }, [
-          h('span', { text: 'สัมภาษณ์จับไต๋' }),
-          h('span', { class: 'consult-section-sub', text: 'แตะพร็อพบนโต๊ะเพื่อปลดล็อก [ลับ]' }),
-        ]),
-        h('div', { class: 'topic-list' }, topics.map((t) => h('button', {
+        h('div', { class: 'consult-topics-grid', 'data-topics-grid': 'true' }, topics.map((t) => h('button', {
           type: 'button',
           class: `topic-btn paper-press ${t.secretOnly ? 'secret' : ''}`,
           'data-topic-id': t.id,
+          'data-topic-secret': t.secretOnly ? 'true' : 'false',
           onClick: () => {
             const res = askConsultTopic(state, data, t.id);
             audio.play(res.walkedOut ? 'oops' : 'click');
@@ -1024,9 +1060,23 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
           },
         }, [
           h('span', { class: 'topic-btn-label', text: t.label }),
-          h('span', { class: 'lv-tag', text: `-${t.patienceCost}` }),
+          h('span', { class: 'lv-tag topic-cost-chip', text: `-${t.patienceCost}` }),
         ])))
       );
+
+      const syncScrollCue = () => {
+        const hasOverflow = scrollBody.scrollHeight > scrollBody.clientHeight + 2;
+        const canScrollMore = hasOverflow && (scrollBody.scrollTop + scrollBody.clientHeight < scrollBody.scrollHeight - 4);
+        scrollFade.hidden = !canScrollMore;
+        scrollFade.setAttribute('data-visible', canScrollMore ? 'true' : 'false');
+        subHintEl.textContent = hasOverflow
+          ? `ทั้งหมด ${topics.length} ข้อ · เลื่อนดูได้`
+          : `${topics.length} ข้อ · แตะพร็อพปลดล็อก [ลับ]`;
+      };
+      scrollBody.addEventListener('scroll', syncScrollCue, { passive: true });
+      topicsWrap.append(sectionHead, scrollBody, scrollFade);
+      setTimeout(syncScrollCue, 0);
+
       actionBar.append(
         h('button', {
           type: 'button',
@@ -1035,6 +1085,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
           text: 'เสนอคอร์ส & ปิดดีล',
           onClick: () => {
             audio.play('click');
+            clearToast();
             consultPitchOpen = true;
             render();
           },
@@ -1045,6 +1096,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
           'data-act': 'reject-client',
           text: 'ปฏิเสธเคส',
           onClick: () => {
+            clearToast();
             rejectClient(state);
             audio.play('click');
             persist();
@@ -1082,6 +1134,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
           onClick: () => { selectedPitchId = p.id; audio.play('click'); render(); },
         })))
       );
+      topicsWrap.append(scrollBody);
       actionBar.append(
         h('button', {
           type: 'button',
@@ -1098,6 +1151,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
               return;
             }
             audio.play('coin');
+            clearToast();
             selectedGradeId = 'clinic_std';
             selectedTricks = new Set();
             useMysteryCrate = false;
@@ -1115,7 +1169,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       );
     }
 
-    sceneRoot.append(h('div', { class: 'consult-stage' }, [topbar, roomStage, statusStrip, scrollBody, actionBar]));
+    sceneRoot.append(h('div', { class: 'consult-stage' }, [topbar, roomStage, statusStrip, topicsWrap, actionBar]));
   }
 
   /* ==================== SCENE 3: CABINET SWAP & MINIGAME ==================== */
