@@ -491,20 +491,34 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       }
     }
 
-    // Render rows top (highest extension) to bottom (street row), each with a slim floor slab label
+    // Render rows top (highest extension) to bottom (street row),
+    // with each row's compact floor flag tab sitting ABOVE its own row (0px overlap).
+    const getRowLabel = (floorNum, rowIdx) => {
+      if (rowIdx === 0) return `F${floorNum}`;
+      if (floorNum === 1) return `ต่อเติม ${rowIdx}`;
+      return rowIdx === 1 ? `F${floorNum} · กลาง` : `F${floorNum} · บน`;
+    };
     for (let rowIdx = rowTargets.length - 1; rowIdx >= 0; rowIdx -= 1) {
       const isStreetRow = rowIdx === 0;
-      const slabLabel = isStreetRow ? `F${activeFloorNum}` : `ต่อเติม ${rowIdx}`;
-      grid.appendChild(rowTargets[rowIdx]);
+      const rowLabel = getRowLabel(activeFloorNum, rowIdx);
       grid.appendChild(h('div', {
-        class: `room-slab ${isStreetRow ? 'room-slab-street' : ''}`,
-        'data-row-index': String(rowIdx),
+        class: `room-row-head ${isStreetRow ? 'room-row-head-street' : ''}`,
+        'data-row-head': String(rowIdx),
       }, [
-        isStreetRow
-          ? h('span', { class: 'clinic-floor-badge', 'data-floor-badge': slabLabel, text: slabLabel })
-          : h('span', { class: 'room-slab-tag', text: slabLabel }),
+        h('span', {
+          class: `floor-flag-tab ${isStreetRow ? 'floor-flag-main' : 'floor-flag-ext'}`,
+          'data-floor-label': rowLabel,
+          ...(isStreetRow ? { 'data-floor-badge': rowLabel } : {}),
+          text: rowLabel,
+        }),
       ]));
+      grid.appendChild(rowTargets[rowIdx]);
     }
+    // Plain 5px foundation beam at the sidewalk seam (zero label below F1!)
+    grid.appendChild(h('div', {
+      class: 'room-foundation-beam',
+      'aria-hidden': 'true',
+    }));
 
     const buildingShell = h('section', {
       class: `clinic-building-shell ${xmasLit ? 'lights-unlocked' : ''}`,
@@ -1281,14 +1295,14 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
 
   /* ==================== MODALS ==================== */
 
-  // Compact display-only copy for the build modal rows (data/buildings.json effect text stays intact)
+  // Compact display-only copy for the build modal rows (matches data/buildings.json, zero ellipsis)
   const BUILD_ROW_SHORT_DESC = Object.freeze({
-    inject_room: 'ทำคอร์สฉีด · Lv.3 ปลดสูตรลับ',
-    incision_room: 'เปิดมินิเกมลงมีด · Lv.3 สูตรลับ',
-    surgery_room: 'เปิดมินิเกมผ่าตัด · Lv.3 สูตรลับ',
-    stairs_f2: 'เปิดชั้น 2 เพิ่มอีก 6 ช่อง',
-    pr_office: 'ลดเสี่ยงเพจแฉ · รับแอดมิน PR',
-    photo_studio: 'งาน 4-5 ดาว ได้ดาวและชื่อเสียงเพิ่ม',
+    inject_room: 'คอร์สฉีด · Lv.3 ปลดล็อกสูตรลับ',
+    incision_room: 'โหมดลงมีด · Lv.3 ปลดล็อกสูตรลับ',
+    surgery_room: 'โหมดผ่าตัด · Lv.3 ปลดล็อกสูตรลับ',
+    stairs_f2: 'เปิดชั้น 2 เพิ่มอีก 6 ช่องห้อง',
+    pr_office: 'ลดเพจแฉรายวัน · จ้างแอดมิน PR',
+    photo_studio: 'เพิ่มดาวและชื่อเสียงหลังจบเคส',
   });
 
   function openBuildModal(floorNum, slot) {

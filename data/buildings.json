@@ -80,7 +80,7 @@
       "allowedFloors": [1, 2],
       "mode": "inject",
       "staffRole": "junior_doc",
-      "effect": "ทำคอร์สฉีด Lv.3 ปลดล็อกยาสูตรลับโหมดฉีด"
+      "effect": "คอร์สฉีด · Lv.3 ปลดล็อกสูตรลับ"
     },
     "incision_room": {
       "id": "incision_room",
@@ -93,7 +93,7 @@
       "allowedFloors": [1, 2],
       "mode": "incision",
       "staffRole": "junior_doc",
-      "effect": "ปลดล็อกมินิเกมลงมีด Lv.3 ปลดล็อกสูตรลับ"
+      "effect": "โหมดลงมีด · Lv.3 ปลดล็อกสูตรลับ"
     },
     "surgery_room": {
       "id": "surgery_room",
@@ -106,7 +106,7 @@
       "allowedFloors": [1, 2],
       "mode": "surgery",
       "staffRole": "junior_doc",
-      "effect": "ปลดล็อกมินิเกมผ่าตัด Lv.3 ปลดล็อกสูตรลับ"
+      "effect": "โหมดผ่าตัด · Lv.3 ปลดล็อกสูตรลับ"
     },
     "stairs_f2": {
       "id": "stairs_f2",
@@ -120,7 +120,7 @@
       "mode": null,
       "staffRole": null,
       "unlocksFloor": 2,
-      "effect": "เปิดพื้นที่ชั้น 2 เพิ่ม 6 ช่องห้องใหม่"
+      "effect": "เปิดชั้น 2 เพิ่มอีก 6 ช่องห้อง"
     },
     "pr_office": {
       "id": "pr_office",
@@ -133,7 +133,7 @@
       "allowedFloors": [1, 2],
       "mode": null,
       "staffRole": "pr_admin",
-      "effect": "ลดเสี่ยงเพจแฉรายวันและรองรับแอดมิน PR"
+      "effect": "ลดเพจแฉรายวัน · จ้างแอดมิน PR"
     },
     "photo_studio": {
       "id": "photo_studio",
@@ -146,7 +146,7 @@
       "allowedFloors": [1, 2],
       "mode": null,
       "staffRole": "nurse_assist",
-      "effect": "เพิ่มโบนัสดาวและชื่อเสียงเมื่อผลงาน 4-5 ดาว"
+      "effect": "เพิ่มดาวและชื่อเสียงหลังจบเคส"
     }
   }
 }

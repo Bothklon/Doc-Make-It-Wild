@@ -389,8 +389,10 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   assert.equal(wn.version, '0.1.4');
   assert.equal(GAME_VERSION, '0.1.4');
   assert.ok(html.includes('content="0.1.4"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.1.4-r2'"));
-  assert.equal(ver.cache, 'dmiw-v0.1.4-r2');
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.1.4-r3'"));
+  assert.equal(ver.cache, 'dmiw-v0.1.4-r3');
+  assert.equal(wn.cache, 'dmiw-v0.1.4-r3');
+  assert.ok(html.includes('?v=0.1.4-r3'));
   assert.ok(sw.includes('./src/clinic-svg.js'));
   assert.ok(sw.includes('version.json') && sw.includes('/auth/') && sw.includes('/rest/') && sw.includes("cache: 'reload'"));
   assert.ok(html.includes(".endsWith('.github.io')") && html.includes('bothklon.goatcounter.com'));
@@ -459,7 +461,7 @@ test('12. v0.1.4 borderless layered clinic-svg guardrails, exact 3 Christmas dot
   assert.equal(uiSrc.includes('แตะอัปเกรด/ดูห้อง'), false);
 });
 
-test('13. v0.1.4 bottom-up F1 street row, no heavy outlines, entrance door, and un-truncated build modal copy', () => {
+test('13. v0.1.4-r3 bottom-up F1 row labels above each row, OPEN door clearance, no heavy outlines, and zero-ellipsis build modal', () => {
   const clinicSvgSrc = readFileSync(resolve(ROOT, 'src/clinic-svg.js'), 'utf8');
   const uiSrc = readFileSync(resolve(ROOT, 'src/ui.js'), 'utf8');
   const cssSrc = readFileSync(resolve(ROOT, 'src/paper.css'), 'utf8');
@@ -476,32 +478,48 @@ test('13. v0.1.4 bottom-up F1 street row, no heavy outlines, entrance door, and 
   assert.equal(clinicSvgSrc.includes('blur('), false);
   assert.equal(clinicSvgSrc.includes('.innerHTML'), false);
 
-  // F1 entrance: glass door + OPEN sign in the counter, threshold mat on the sidewalk
+  // F1 entrance: lower-proportioned glass door (y=44) + centered OPEN sign + sidewalk mat
   assert.ok(clinicSvgSrc.includes('function drawGlassEntrance('));
+  assert.ok(clinicSvgSrc.includes("'data-door-frame': 'true'"));
   assert.ok(clinicSvgSrc.includes("'OPEN'"));
   assert.ok(clinicSvgSrc.includes('createClinicStreetSvg({ lightsUnlocked = false, entrance = false }'));
   assert.ok(uiSrc.includes('entrance: isCounter'));
 
-  // Bottom-up render order: slots chunked into rows of 2 (save indices untouched), rows appended last-to-first
+  // Bottom-up render order: row header sits ABOVE each row, plain 5px foundation beam below F1 (no label below floor)
   assert.ok(uiSrc.includes("'data-render-order': 'bottom-up'"));
   assert.ok(uiSrc.includes('for (let rowIdx = rowTargets.length - 1; rowIdx >= 0; rowIdx -= 1)'));
   assert.ok(uiSrc.includes("'data-f1-row': isStreetRow && activeFloorNum === 1 ? 'true' : 'false'"));
-  assert.ok(uiSrc.includes('const slabLabel = isStreetRow ? `F${activeFloorNum}`'));
-  // Old top lintel F1 badge is gone (no duplicate F1 above the rooms)
+  assert.ok(uiSrc.includes('room-row-head'));
+  assert.ok(uiSrc.includes('room-foundation-beam'));
+  assert.ok(uiSrc.includes('if (floorNum === 1) return `ต่อเติม ${rowIdx}`;'));
+  assert.equal(uiSrc.includes('room-slab-street'), false);
   assert.equal(uiSrc.includes("h('div', { class: 'clinic-lintel-bar' }"), false);
 
-  // Save structure stays: counter is still slot f1_s0 and the starter inject room f1_s1
+  // Save structure stays untouched: counter is still slot f1_s0 and starter inject room is f1_s1
   const buildings = JSON.parse(readFileSync(resolve(ROOT, 'data/buildings.json'), 'utf8'));
   const f1 = buildings.buildings[0].floors[0];
   assert.equal(f1.slots[0].slotId, 'f1_s0');
   assert.equal(f1.slots[0].roomType, 'counter');
   assert.equal(f1.slots[1].roomType, 'inject_room');
 
-  // Build modal descriptions wrap instead of ending in an ellipsis
+  // All 6 build modal descriptions have zero '...' and zero '…'
+  const buildRoomTypes = Object.values(buildings.roomTypes).filter((r) => r.buildCost > 0);
+  assert.equal(buildRoomTypes.length, 6);
+  for (const r of buildRoomTypes) {
+    assert.equal(r.effect.includes('...'), false, `ellipsis in buildings.json ${r.id}`);
+    assert.equal(r.effect.includes('…'), false, `unicode ellipsis in buildings.json ${r.id}`);
+  }
+  const descBlock = uiSrc.slice(uiSrc.indexOf('const BUILD_ROW_SHORT_DESC'), uiSrc.indexOf('function openBuildModal'));
+  assert.equal(descBlock.includes('...'), false);
+  assert.equal(descBlock.includes('…'), false);
+
+  // Build modal CSS explicitly prevents ellipsis truncation
   const descRule = cssSrc.slice(cssSrc.indexOf('.build-row-desc {'), cssSrc.indexOf('}', cssSrc.indexOf('.build-row-desc {')));
+  assert.ok(descRule.includes('display: block'));
   assert.ok(descRule.includes('white-space: normal'));
+  assert.ok(descRule.includes('overflow: visible'));
+  assert.ok(descRule.includes('text-overflow: clip'));
   assert.equal(descRule.includes('text-overflow: ellipsis'), false);
-  assert.ok(uiSrc.includes('BUILD_ROW_SHORT_DESC[r.id] || r.effect'));
 
   // Construction slot copy sits at the top, clear of the timber barrier
   const bpRule = cssSrc.slice(cssSrc.indexOf('.blueprint-overlay {'), cssSrc.indexOf('}', cssSrc.indexOf('.blueprint-overlay {')));

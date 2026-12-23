@@ -564,7 +564,6 @@ body {
   padding: 0;
   border-left: 5px solid #223544;
   border-right: 5px solid #223544;
-  border-top: 4px solid #223544;
   flex-shrink: 0;
 }
 
@@ -574,29 +573,44 @@ body {
   border-right: 0;
 }
 
-/* Slim slate floor slab under each row (bottom-up). Street slab carries the F1 badge at left. */
-.room-slab {
+/* Compact row header strip ABOVE each bottom-up row (0px overlap with room tiles) */
+.room-row-head {
   background: #223544;
-  height: 16px;
-  padding: 0 4px;
+  min-height: 17px;
+  padding: 1px 0 1px 0;
   display: flex;
   align-items: center;
-  box-shadow: inset 0 1px 0 rgba(54, 82, 102, 0.9);
+  box-shadow: inset 0 1px 0 rgba(54, 82, 102, 0.75);
 }
 
-.room-slab-street {
-  height: 18px;
+.room-row-head-street {
+  background: #223544;
+}
+
+.floor-flag-tab {
+  display: inline-flex;
+  align-items: center;
   background: #2B4153;
+  color: #FBF7EE;
+  border: none;
+  border-radius: 0 4px 4px 0;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.45;
+  padding: 0 7px 0 6px;
 }
 
-.room-slab-tag {
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 1.55;
-  color: rgba(216, 236, 230, 0.72);
-  padding: 0 5px;
-  border-radius: 3px;
-  background: rgba(54, 82, 102, 0.55);
+.floor-flag-main {
+  background: #2A727E;
+  color: #FFFDF7;
+  box-shadow: inset 0 1px 0 rgba(255, 253, 247, 0.28);
+}
+
+/* Plain 5px foundation beam below the F1 street row (no label below floor) */
+.room-foundation-beam {
+  height: 5px;
+  background: #223544;
+  flex-shrink: 0;
 }
 
 .clinic-lintel-bar {
@@ -658,7 +672,7 @@ body {
 }
 
 .room-tile.counter .room-overlay-bot {
-  left: 40px;
+  left: 44px;
 }
 
 .room-tile:active {
@@ -878,6 +892,7 @@ body {
 
 .build-row-info {
   min-width: 0;
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -887,16 +902,17 @@ body {
   font-size: 13px;
   font-weight: 800;
   color: var(--ink);
-  line-height: 1.55;
+  line-height: 1.5;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .build-row-desc {
-  font-size: 11px;
+  display: block;
+  font-size: 11.5px;
   color: var(--ink-muted);
-  line-height: 1.55;
+  line-height: 1.5;
   white-space: normal;
   overflow: visible;
   text-overflow: clip;

@@ -596,13 +596,16 @@ export function createConstructionSlotSvg() {
     }),
     softRect(16, 74, 5.5, 18, PAL.woodLight, { rx: 1, shadowOpacity: 0.1 }),
     softRect(158.5, 74, 5.5, 18, PAL.woodLight, { rx: 1, shadowOpacity: 0.1 }),
-    softRect(15, 80, 150, 5, PAL.goldSoft, { rx: 1, shadowOpacity: 0.1 }),
-    el('path', {
-      d: 'M24 80l5 5h4l-5-5z M42 80l5 5h4l-5-5z M60 80l5 5h4l-5-5z M78 80l5 5h4l-5-5z M96 80l5 5h4l-5-5z M114 80l5 5h4l-5-5z M132 80l5 5h4l-5-5z M150 80l5 5h4l-5-5z',
-      fill: PAL.coral,
-      opacity: 0.85,
-      stroke: 'none',
-    }),
+    append(
+      el('g', { 'data-barricade': 'true' }),
+      softRect(15, 80, 150, 5, PAL.goldSoft, { rx: 1, shadowOpacity: 0.1 }),
+      el('path', {
+        d: 'M24 80l5 5h4l-5-5z M42 80l5 5h4l-5-5z M60 80l5 5h4l-5-5z M78 80l5 5h4l-5-5z M96 80l5 5h4l-5-5z M114 80l5 5h4l-5-5z M132 80l5 5h4l-5-5z M150 80l5 5h4l-5-5z',
+        fill: PAL.coral,
+        opacity: 0.85,
+        stroke: 'none',
+      }),
+    ),
   );
 
   return svg;
@@ -800,30 +803,37 @@ function drawGlassEntrance(svg, lv) {
   const frame = lv >= 3 ? PAL.goldDark : '#365266';
   append(
     svg,
-    el('rect', { x: 5, y: 34, width: 32, height: 55, fill: PAL.shadow, opacity: 0.12, stroke: 'none' }),
-    el('rect', { x: 6, y: 35, width: 30, height: 54, rx: 1.5, fill: frame, stroke: 'none' }),
-    el('rect', { x: 8.5, y: 37.5, width: 12, height: 50, fill: '#CFE8EE', stroke: 'none' }),
-    el('rect', { x: 21.5, y: 37.5, width: 12, height: 50, fill: '#BCDDE5', stroke: 'none' }),
-    el('polygon', { points: '8.5,46 16,37.5 20.5,37.5 8.5,54', fill: '#FFFDF8', opacity: 0.55, stroke: 'none' }),
-    el('polygon', { points: '21.5,62 33.5,48 33.5,53 21.5,67', fill: '#FFFDF8', opacity: 0.35, stroke: 'none' }),
-    el('rect', { x: 17.5, y: 58, width: 2, height: 12, rx: 1, fill: PAL.steelLight, stroke: 'none' }),
-    el('rect', { x: 22.5, y: 58, width: 2, height: 12, rx: 1, fill: PAL.steelLight, stroke: 'none' }),
-    el('rect', { x: 8.5, y: 82, width: 25, height: 5.5, fill: frame, opacity: 0.55, stroke: 'none' }),
-    el('rect', { x: 20.6, y: 37.5, width: 0.8, height: 5, fill: PAL.steelDark, opacity: 0.6, stroke: 'none' }),
-    el('rect', { x: 12, y: 42, width: 18, height: 8, rx: 1.5, fill: PAL.coral, stroke: 'none' }),
-    el('rect', { x: 12, y: 42, width: 18, height: 2, rx: 1, fill: PAL.coralLight, opacity: 0.7, stroke: 'none' }),
+    // Soft door cast shadow & lower-proportioned borderless frame (y: 44..103, clear below top tag)
+    el('rect', { x: 5, y: 44, width: 32, height: 59, fill: PAL.shadow, opacity: 0.12, stroke: 'none' }),
+    el('rect', { x: 6, y: 44, width: 30, height: 59, rx: 1.5, fill: frame, stroke: 'none', 'data-door-frame': 'true' }),
+    // Two-tone glass panes
+    el('rect', { x: 8.5, y: 46.5, width: 12, height: 50, fill: '#CFE8EE', stroke: 'none' }),
+    el('rect', { x: 21.5, y: 46.5, width: 12, height: 50, fill: '#BCDDE5', stroke: 'none' }),
+    // Subtle diagonal glass reflections (stroke="none")
+    el('polygon', { points: '8.5,56 17,46.5 20.5,46.5 8.5,61', fill: '#FFFFFF', opacity: 0.35, stroke: 'none' }),
+    el('polygon', { points: '21.5,75 33.5,61 33.5,66 21.5,80', fill: '#FFFFFF', opacity: 0.3, stroke: 'none' }),
+    // Mini vertical door handles
+    el('rect', { x: 17.5, y: 73, width: 2, height: 10, rx: 1, fill: PAL.steelLight, stroke: 'none' }),
+    el('rect', { x: 22.5, y: 73, width: 2, height: 10, rx: 1, fill: PAL.steelLight, stroke: 'none' }),
+    // Bottom kickplate
+    el('rect', { x: 8.5, y: 94.5, width: 25, height: 6.5, fill: frame, opacity: 0.55, stroke: 'none' }),
+    // Hanging cord + OPEN sign centered cleanly inside the glass (y: 57..66)
+    el('rect', { x: 20.6, y: 46.5, width: 0.8, height: 10.5, fill: PAL.steelDark, opacity: 0.55, stroke: 'none' }),
+    el('rect', { x: 11.5, y: 57, width: 19, height: 9, rx: 1.8, fill: PAL.coral, stroke: 'none' }),
+    el('rect', { x: 11.5, y: 57, width: 19, height: 2, rx: 1, fill: PAL.coralLight, opacity: 0.65, stroke: 'none' }),
     el('text', {
       x: 21,
-      y: 48.4,
+      y: 63.6,
       'text-anchor': 'middle',
-      'font-size': 5,
+      'font-size': 5.2,
       'font-weight': 800,
       fill: '#FFFDF8',
       'letter-spacing': 0.3,
     }, 'OPEN'),
-    el('ellipse', { cx: 22, cy: 95, rx: 18, ry: 2.4, fill: PAL.shadow, opacity: 0.14, stroke: 'none' }),
-    el('rect', { x: 5, y: 89.5, width: 34, height: 5, rx: 1.5, fill: PAL.coralDark, opacity: 0.85, stroke: 'none' }),
-    el('rect', { x: 7, y: 90.5, width: 30, height: 3, rx: 1, fill: PAL.goldSoft, opacity: 0.8, stroke: 'none' }),
+    // Threshold doormat hugging the bottom edge (y: 102..107.5) connecting to the sidewalk
+    el('ellipse', { cx: 21, cy: 107, rx: 17, ry: 1.5, fill: PAL.shadow, opacity: 0.14, stroke: 'none' }),
+    el('rect', { x: 6, y: 102.5, width: 30, height: 4.5, rx: 1.2, fill: PAL.coralDark, opacity: 0.88, stroke: 'none' }),
+    el('rect', { x: 8, y: 103.5, width: 26, height: 2.5, rx: 0.8, fill: PAL.goldSoft, opacity: 0.85, stroke: 'none' }),
   );
 }
 
