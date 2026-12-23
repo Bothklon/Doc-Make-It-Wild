@@ -25,9 +25,14 @@ import {
   hasUnreadRepDeal,
   markRepDealSeen,
   getSupplyModeEffect,
+  getSupplyUnitCost,
   computeCoursePitchQuote,
   computeCabinetEstimate,
   selectCabinetLoadout,
+  resolveCourseDisplayLabel,
+  resolveResultTitle,
+  resolveModeFailStyle,
+  getClientFirstReaction,
   scoreInjectionTaps,
   scoreIncisionPath,
   scoreSurgerySteps,
@@ -80,7 +85,7 @@ test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () 
   const a = createInitialState(20261225, data);
   const b = createInitialState(20261225, data);
   assert.deepEqual(a, b);
-  assert.equal(a.gameVersion, '0.1.9');
+  assert.equal(a.gameVersion, '0.2.0');
   assert.equal(GAME_TITLE, 'หมอ....ทำหน้าให้มันส์หน่อย');
   assert.equal(GAME_TITLE_EN, 'Doc, Make It Wild!');
   assert.ok(Number.isFinite(a.cash) && a.cash > 0);
@@ -397,15 +402,15 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   const sw = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
-  assert.equal(pkg.version, '0.1.9');
-  assert.equal(ver.version, '0.1.9');
-  assert.equal(wn.version, '0.1.9');
-  assert.equal(GAME_VERSION, '0.1.9');
-  assert.ok(html.includes('content="0.1.9"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.1.9'"));
-  assert.equal(ver.cache, 'dmiw-v0.1.9');
-  assert.equal(wn.cache, 'dmiw-v0.1.9');
-  assert.ok(html.includes('?v=0.1.9'));
+  assert.equal(pkg.version, '0.2.0');
+  assert.equal(ver.version, '0.2.0');
+  assert.equal(wn.version, '0.2.0');
+  assert.equal(GAME_VERSION, '0.2.0');
+  assert.ok(html.includes('content="0.2.0"'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.2.0'"));
+  assert.equal(ver.cache, 'dmiw-v0.2.0');
+  assert.equal(wn.cache, 'dmiw-v0.2.0');
+  assert.ok(html.includes('?v=0.2.0'));
   assert.ok(sw.includes('./src/clinic-svg.js'));
   assert.ok(sw.includes('./src/character-gen.js'));
   assert.ok(sw.includes('./src/consult-svg.js'));
@@ -1021,5 +1026,92 @@ test('18. v0.1.9 treatment-svg & minigames guardrails, computeSyringePokePose de
     assert.equal(bloodRedPattern.test(pal.fill), false, `blood-like fill on ${g.id}: ${pal.fill}`);
     assert.equal(bloodRedPattern.test(pal.droplet), false, `blood-like droplet on ${g.id}: ${pal.droplet}`);
   }
+});
+
+test('19. v0.2.0 Before/After Thai course labels (no raw mode IDs), mode-matched result titles, secret_lab stock accounting & bluff deltas', () => {
+  // 1) Thai course display label never leaks raw inject / incision / surgery
+  for (const mode of ['inject', 'incision', 'surgery']) {
+    const rawLabel = resolveCourseDisplayLabel(data, { courseName: mode, mode });
+    assert.equal(/\b(inject|incision|surgery)\b/i.test(rawLabel), false, `raw mode leaked: ${rawLabel}`);
+    const qaLabel = resolveCourseDisplayLabel(data, { courseName: `เคสทดสอบโหมด${mode}`, mode });
+    assert.equal(/\b(inject|incision|surgery)\b/i.test(qaLabel), false, `raw mode leaked in QA label: ${qaLabel}`);
+  }
+  for (const c of data.treatments.courses || []) {
+    const label = resolveCourseDisplayLabel(data, { courseId: c.id, courseName: c.shortName, mode: c.mode });
+    assert.equal(/\b(inject|incision|surgery)\b/i.test(label), false, `raw mode leaked for ${c.id}: ${label}`);
+  }
+
+  // 2) Mode-matched result titles & failStyles across all 3 modes (inject never gets ดั้งคม/ดั้งเอียง)
+  for (const stars of [1, 2, 3, 4, 5]) {
+    for (let idx = 0; idx < 4; idx += 1) {
+      const injTitle = resolveResultTitle('inject', stars, stars <= 2 ? 'one_cheek' : null, idx);
+      assert.equal(injTitle.includes('ดั้งคม'), false, `inject leaked surgery title: ${injTitle}`);
+      assert.equal(injTitle.includes('ดั้งเอียง'), false, `inject leaked surgery fail title: ${injTitle}`);
+      assert.equal(injTitle.includes('สันจมูก'), false, `inject leaked surgery nose title: ${injTitle}`);
+      assert.equal(injTitle.includes('รอยปะ'), false, `inject leaked incision title: ${injTitle}`);
+
+      const incTitle = resolveResultTitle('incision', stars, stars <= 2 ? 'uneven_brow' : null, idx);
+      assert.equal(incTitle.includes('ดั้งเอียง'), false, `incision leaked surgery title: ${incTitle}`);
+      assert.equal(incTitle.includes('แก้มป่อง'), false, `incision leaked inject title: ${incTitle}`);
+
+      const surTitle = resolveResultTitle('surgery', stars, stars <= 2 ? 'crooked_nose' : null, idx);
+      assert.equal(surTitle.includes('แก้มป่อง'), false, `surgery leaked inject title: ${surTitle}`);
+      assert.equal(surTitle.includes('คิ้วลอย'), false, `surgery leaked incision title: ${surTitle}`);
+    }
+  }
+  assert.ok(['one_cheek', 'stiff_smile'].includes(resolveModeFailStyle('inject')));
+  assert.equal(resolveModeFailStyle('incision'), 'uneven_brow');
+  assert.equal(resolveModeFailStyle('surgery'), 'crooked_nose');
+
+  // 3) secret_lab stock accounting: cash paid upfront on buySupply, cashDelta = +revenue on completeProcedure, profit = revenue - effectiveCost
+  const s = createInitialState(2026020, data);
+  const injSlot = s.buildings[0].floors[0].slots.find((sl) => sl.roomType === 'inject_room');
+  injSlot.level = 3; // unlock secret_lab
+  const secretUnitCost = getSupplyUnitCost(data, 'inject', 'secret_lab', false);
+  assert.equal(secretUnitCost, 1913, 'secret_lab inject unit cost should be 850 * 2.25 = 1913');
+
+  const cashBeforeBuy = s.cash;
+  const bought = buySupply(s, data, 'inject', 'secret_lab', 1, false);
+  assert.equal(bought.ok, true);
+  assert.equal(s.cash, cashBeforeBuy - secretUnitCost);
+
+  startConsult(s, data, 'cli_office_bride');
+  const pitched = pitchCourse(s, data, 'inj_std', 'direct');
+  assert.equal(pitched.ok, true);
+  const loaded = selectCabinetLoadout(s, data, { gradeId: 'secret_lab', tricks: [] });
+  assert.equal(loaded.ok, true);
+  assert.equal(loaded.loadout.effectiveCost, secretUnitCost);
+
+  const cashBeforeComplete = s.cash;
+  const done = completeProcedure(s, data, { score: 92 });
+  assert.equal(done.ok, true);
+  assert.equal(done.result.effectiveCost, secretUnitCost);
+  assert.equal(done.result.cashDelta, done.result.revenue);
+  assert.equal(s.cash, cashBeforeComplete + done.result.revenue);
+  assert.equal(done.result.profit, done.result.revenue - secretUnitCost);
+  assert.equal(done.result.costSourceNote, 'หักตอนซื้อสต็อกแล้ว');
+  assert.equal(/\b(inject|incision|surgery)\b/i.test(done.result.courseName), false);
+  assert.equal(done.result.legendTitle.includes('ดั้ง'), false);
+  assert.ok(getClientFirstReaction('inject', 5, {}).length >= 10);
+
+  // 4) Low-star bluff outcome records exact deltas (pageRiskDelta, reputationDelta, refundAmount)
+  const sFail = createInitialState(2026021, data);
+  startConsult(sFail, data, 'cli_rush_date');
+  pitchCourse(sFail, data, 'inj_gold', 'direct');
+  selectCabinetLoadout(sFail, data, { gradeId: 'counterfeit', tricks: ['dilute_saline'] });
+  const failRes = completeProcedure(sFail, data, { score: 28 });
+  assert.equal(failRes.ok, true);
+  assert.equal(failRes.result.needsExcuse, true);
+  assert.equal(failRes.result.isSwappedDown, true);
+
+  const pageBefore = sFail.pageRisk;
+  const repBefore = sFail.reputation;
+  const exc = applyExcuse(sFail, data, 'wait_7_days');
+  assert.equal(exc.ok, true);
+  assert.equal(exc.outcome.countered, true);
+  assert.equal(exc.outcome.pageRiskDelta, Math.round(sFail.pageRisk - pageBefore));
+  assert.equal(exc.outcome.reputationDelta, Number((sFail.reputation - repBefore).toFixed(2)));
+  assert.ok(exc.outcome.pageRiskDelta > 0);
+  assert.ok(exc.outcome.reputationDelta < 0);
 });
 

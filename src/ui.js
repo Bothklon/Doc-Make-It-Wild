@@ -32,6 +32,9 @@ import {
   hasUnreadRepDeal,
   markRepDealSeen,
   selectCabinetLoadout,
+  resolveCourseDisplayLabel,
+  resolveResultTitle,
+  getClientFirstReaction,
   completeProcedure,
   applyExcuse,
   hireStaff,
@@ -1710,6 +1713,76 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
 
   /* ==================== SCENE 4: BEFORE/AFTER & EXCUSES ==================== */
 
+  function createPaperStarsSvg(stars = 0) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 110 20');
+    svg.setAttribute('class', 'ba-stars-svg');
+    svg.setAttribute('aria-hidden', 'true');
+    const count = Math.max(0, Math.min(5, Math.round(Number(stars) || 0)));
+    for (let i = 0; i < 5; i += 1) {
+      const cx = 11 + i * 22;
+      const cy = 10;
+      const pts = [];
+      for (let k = 0; k < 10; k += 1) {
+        const ang = (-Math.PI / 2) + (k * Math.PI) / 5;
+        const r = k % 2 === 0 ? 8.6 : 3.9;
+        pts.push(`${(cx + Math.cos(ang) * r).toFixed(1)},${(cy + Math.sin(ang) * r).toFixed(1)}`);
+      }
+      const shadow = document.createElementNS(NS, 'polygon');
+      shadow.setAttribute('points', pts.join(' '));
+      shadow.setAttribute('transform', 'translate(0,1.2)');
+      shadow.setAttribute('fill', i < count ? '#C98A1A' : '#D5C6AE');
+      shadow.setAttribute('stroke', 'none');
+      svg.appendChild(shadow);
+
+      const star = document.createElementNS(NS, 'polygon');
+      star.setAttribute('points', pts.join(' '));
+      star.setAttribute('fill', i < count ? '#F2B830' : '#EAE0CE');
+      star.setAttribute('stroke', 'none');
+      svg.appendChild(star);
+    }
+    return svg;
+  }
+
+  function createStudioArrowSvg() {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 28 28');
+    svg.setAttribute('class', 'ba-arrow-svg');
+    svg.setAttribute('aria-hidden', 'true');
+    const circle = document.createElementNS(NS, 'circle');
+    circle.setAttribute('cx', '14');
+    circle.setAttribute('cy', '14');
+    circle.setAttribute('r', '13');
+    circle.setAttribute('fill', '#E8D8BC');
+    circle.setAttribute('stroke', 'none');
+    svg.appendChild(circle);
+
+    const inner = document.createElementNS(NS, 'circle');
+    inner.setAttribute('cx', '14');
+    inner.setAttribute('cy', '13.2');
+    inner.setAttribute('r', '11.5');
+    inner.setAttribute('fill', '#FFFDF8');
+    inner.setAttribute('stroke', 'none');
+    svg.appendChild(inner);
+
+    const arrow = document.createElementNS(NS, 'path');
+    arrow.setAttribute('d', 'M8.5 11.7 H15.2 V8.8 L21.2 13.5 L15.2 18.2 V15.3 H8.5 Z');
+    arrow.setAttribute('fill', '#4A7C6F');
+    arrow.setAttribute('stroke', 'none');
+    svg.appendChild(arrow);
+    return svg;
+  }
+
+  function fmtSignedNum(val, suffix = '', decimals = 0) {
+    const n = Number(val) || 0;
+    const abs = decimals > 0 ? Math.abs(n).toFixed(decimals) : Math.abs(Math.round(n)).toLocaleString('th-TH');
+    if (n > 0) return `+${abs}${suffix}`;
+    if (n < 0) return `-${abs}${suffix}`;
+    return `0${suffix}`;
+  }
+
   function renderResultScene() {
     const res = state.lastResult;
     if (!res) {
@@ -1717,6 +1790,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       render();
       return;
     }
+    clearToast();
+
     const client = getClientById(data, res.clientId);
     const look = resolveClientLook(res, data?.clients, data?.archetypes);
     const resultClientLabel = res.displayName
@@ -1725,74 +1800,253 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
         : `${res.displayName} · ${res.roleLabel}`)
       : (res.clientName || client?.name || 'ลูกค้าคลินิก');
 
-    const baGrid = h('div', { class: 'ba-grid' }, [
-      h('div', { class: 'ba-box' }, [
-        h('span', { class: 'ba-label', text: 'ก่อนทำ (Before)' }),
-        createFaceSvg(look, { mode: 'before', mood: 'neutral', procedureMode: res.mode, compact: true }),
+    const safeMode = MODES.includes(res.mode) ? res.mode : 'inject';
+    const courseLabel = resolveCourseDisplayLabel(data, {
+      courseId: res.courseId,
+      courseName: res.courseName,
+      mode: safeMode,
+    });
+    const resultTitle = res.legendTitle && !(safeMode === 'inject' && /(ดั้งคม|ดั้งเอียง|สันจมูก|รอยปะ|คิ้ว)/.test(res.legendTitle))
+      ? res.legendTitle
+      : resolveResultTitle(safeMode, res.stars, res.failStyle, 0);
+
+    const stampTone = res.stars >= 4 ? 'high' : (res.stars === 3 ? 'mid' : 'low');
+    const stampText = res.stars >= 4 ? 'สวยปัง!' : (res.stars === 3 ? 'พอไหว' : 'พลาดฮา!');
+
+    const gradeId = res.gradeId || (data?.supplies?.grades || []).find((g) => g.name === res.gradeName)?.id || 'clinic_std';
+    const isSwapped = typeof res.isSwappedDown === 'boolean'
+      ? res.isSwappedDown
+      : Boolean(res.openedMystery || Number(res.gradeNum || 4) < Number(res.expectedGrade || 4) || Number(res.gradeNum || 4) <= 2 || (res.trickIds || []).length > 0);
+
+    const trickNames = (res.trickIds || [])
+      .map((tid) => (data?.supplies?.tricks || []).find((t) => t.id === tid)?.shortName)
+      .filter(Boolean);
+
+    const revenue = Number.isFinite(Number(res.revenue))
+      ? Number(res.revenue)
+      : (Number(res.agreedPrice || 0) + Number(res.vipTip || 0) + Number(res.fixBonus || 0));
+    const effectiveCost = Math.max(0, Math.round(Number(res.effectiveCost || 0)));
+    const profit = Number.isFinite(Number(res.profit)) ? Math.round(Number(res.profit)) : (revenue - effectiveCost);
+    const bonusNote = (Number(res.vipTip || 0) + Number(res.fixBonus || 0)) > 0
+      ? `รวมโบนัส +${fmtMoney(Number(res.vipTip || 0) + Number(res.fixBonus || 0))}`
+      : 'รับสดเข้ากระเป๋า';
+    const costNote = res.costSourceNote
+      || (Number(res.flatFees || 0) > 0
+        ? `หักสต็อก + ทริกสด ${fmtMoney(res.flatFees)}`
+        : 'หักตอนซื้อสต็อกแล้ว');
+
+    // 1) Before / After Studio Review Card
+    const studioCard = h('section', { class: `ba-studio-card ba-tone-${stampTone}`, 'data-result-mode': safeMode }, [
+      h('div', { class: 'ba-studio-head' }, [
+        h('div', { class: 'ba-studio-title-wrap' }, [
+          h('h2', { class: 'ba-studio-title', text: resultTitle }),
+          h('div', { class: 'ba-studio-client', text: resultClientLabel }),
+        ]),
+        h('span', { class: `ba-stamp ba-stamp-${stampTone}`, text: stampText }),
       ]),
-      h('div', { class: 'ba-box' }, [
-        h('span', { class: 'ba-label', text: 'หลังทำ (After)' }),
-        createFaceSvg(look, { mode: 'after', mood: res.faceMood, procedureMode: res.mode, defectType: res.failStyle, failStyle: res.failStyle, compact: true }),
+      h('div', { class: 'ba-stars-bar' }, [
+        createPaperStarsSvg(res.stars),
+        h('span', { class: 'ba-stars-meta', text: `${res.stars} / 5 ดาว · ${res.score} คะแนน` }),
+      ]),
+      h('div', { class: 'ba-studio-pair' }, [
+        h('div', { class: 'ba-photo-frame ba-photo-before' }, [
+          h('span', { class: 'ba-tab-pill ba-tab-before', text: 'ก่อนทำ' }),
+          h('div', { class: 'ba-face-slot' }, [
+            createFaceSvg(look, { mode: 'before', mood: 'neutral', procedureMode: safeMode, compact: true }),
+          ]),
+        ]),
+        h('div', { class: 'ba-arrow-badge', 'aria-hidden': 'true' }, [createStudioArrowSvg()]),
+        h('div', { class: `ba-photo-frame ba-photo-after ba-after-${stampTone}` }, [
+          h('span', { class: `ba-tab-pill ba-tab-after-${stampTone}`, text: 'หลังทำ' }),
+          h('div', { class: 'ba-face-slot' }, [
+            createFaceSvg(look, { mode: 'after', mood: res.faceMood, procedureMode: safeMode, defectType: res.failStyle, failStyle: res.failStyle, compact: true }),
+          ]),
+        ]),
       ]),
     ]);
 
-    const reportCard = h('div', { class: 'paper-card' }, [
-      h('div', { class: 'card-top' }, [
-        h('span', { text: res.legendTitle }),
-        h('span', { class: 'stars-row', text: `${res.stars} / 5 ดาว (${res.score} คะแนน)` }),
-      ]),
-      h('div', { class: 'card-sub', style: 'margin-top:4px;', text: `ลูกค้า: ${resultClientLabel}` }),
-      h('div', { class: 'card-sub', style: 'margin-top:2px;', text: `คอร์สที่ขาย: ${res.courseName} | ของที่ใช้จริง: ${res.gradeName}` }),
-      h('div', { class: 'card-sub', text: `รายรับ ${fmtMoney(res.agreedPrice + res.vipTip + res.fixBonus)} · ต้นทุน ${fmtMoney(res.effectiveCost)} · กำไรสุทธิ ${fmtMoney(res.profit)}` }),
-      res.boxCheckMessage ? h('div', { class: 'card-sub', style: 'color:#A94B34;font-weight:700;margin-top:4px;', text: res.boxCheckMessage }) : null,
-      res.christmasJustUnlocked ? h('div', { class: 'tag-pill festive', style: 'margin-top:6px;', text: 'ปลดล็อกไฟคริสต์มาสเต็มตึก + โบนัส 3,500 บ.!' }) : null,
-      res.isFixJob && res.stars >= 4 ? h('div', { class: 'tag-pill', style: 'margin-top:6px;', text: 'งานแก้เทพ! รับโบนัสกู้ชื่อ +800 บ.' }) : null,
+    // 2) Case Receipt & 3-Column Accounting Block
+    const supplyIconWrap = h('span', { class: 'result-supply-icon', 'data-supply-grade': gradeId }, [
+      createSupplyBoxSvg(gradeId, { size: 24 }),
     ]);
 
-    const nodes = [baGrid, reportCard];
+    const receiptCard = h('section', { class: 'result-receipt' }, [
+      h('div', { class: 'result-receipt-row' }, [
+        h('span', { class: 'result-receipt-k', text: 'คอร์สที่ขาย:' }),
+        h('span', { class: 'result-receipt-v', 'data-testid': 'result-course-label', text: courseLabel }),
+      ]),
+      h('div', { class: 'result-receipt-row result-receipt-supply' }, [
+        h('span', { class: 'result-receipt-k', text: 'ของที่ใช้จริง:' }),
+        h('div', { class: 'result-supply-val' }, [
+          supplyIconWrap,
+          h('span', { class: 'result-supply-name', text: res.gradeName || 'ของแท้คลินิกมาตรฐาน' }),
+          h('span', {
+            class: `result-honest-badge ${isSwapped ? 'is-swap' : 'is-honest'}`,
+            text: isSwapped ? 'แอบสับ' : 'ตรงปก',
+          }),
+          trickNames.length ? h('span', { class: 'result-trick-pill', text: `+ ${trickNames.join(' · ')}` }) : null,
+        ]),
+      ]),
+      h('div', { class: 'result-acct-grid' }, [
+        h('div', { class: 'result-acct-cell is-rev' }, [
+          h('span', { class: 'result-acct-label', text: 'รายรับเคส' }),
+          h('strong', { class: 'result-acct-num', text: `+${fmtMoney(revenue)}` }),
+          h('span', { class: 'result-acct-note', text: bonusNote }),
+        ]),
+        h('div', { class: 'result-acct-cell is-cost' }, [
+          h('span', { class: 'result-acct-label', text: 'ต้นทุนของที่ใช้' }),
+          h('strong', { class: 'result-acct-num', text: fmtMoney(effectiveCost) }),
+          h('span', { class: 'result-acct-note', text: `(${costNote})` }),
+        ]),
+        h('div', { class: `result-acct-cell is-profit ${profit < 0 ? 'is-neg' : ''}` }, [
+          h('span', { class: 'result-acct-label', text: 'กำไรสุทธิ' }),
+          h('strong', { class: 'result-acct-num', text: fmtMoney(profit) }),
+          h('span', { class: 'result-acct-note', text: 'รายรับ − ต้นทุน' }),
+        ]),
+      ]),
+      res.boxCheckMessage ? h('div', { class: 'result-alert-bar is-danger', text: res.boxCheckMessage }) : null,
+      res.christmasJustUnlocked ? h('div', { class: 'result-alert-bar is-festive', text: 'ปลดล็อกไฟคริสต์มาสเต็มตึก + โบนัส 3,500 บ.!' }) : null,
+      res.isFixJob && res.stars >= 4 ? h('div', { class: 'result-alert-bar is-bonus', text: 'งานแก้เทพ! รับโบนัสกู้ชื่อ +800 บ.' }) : null,
+    ]);
+
+    // 3) Lower Half Content: Client Reaction (3-5★) OR Bluff Block (1-2★ / below expectation)
+    let lowerSection = null;
+    const isSpecialClient = Boolean(res.isFestive || client?.festive || res.clientTier === 'vip' || client?.tier === 'vip');
 
     if (res.needsExcuse) {
-      const excuseCard = h('div', { class: 'paper-card' }, [
-        h('h3', { class: 'section-title', text: 'งานต่ำกว่าที่ลูกค้าหวัง! เลือกมุกแถแก้สถานการณ์' }),
-      ]);
       if (res.excuseUsed && res.excuseOutcome) {
-        excuseCard.appendChild(h('div', {
-          class: 'dialogue-box',
-          style: 'margin-top:6px;',
-          text: res.excuseOutcome.reply,
+        const out = res.excuseOutcome;
+        const outcomeOk = Boolean(out.success);
+        const deltaChips = [];
+        deltaChips.push(h('span', {
+          class: `result-delta-chip ${Number(out.pageRiskDelta || 0) > 0 ? 'is-bad' : 'is-good'}`,
+          text: `เพจแฉ ${fmtSignedNum(out.pageRiskDelta || 0, '%')}`,
         }));
+        deltaChips.push(h('span', {
+          class: `result-delta-chip ${Number(out.reputationDelta || 0) < 0 ? 'is-bad' : 'is-good'}`,
+          text: `ชื่อเสียง ${fmtSignedNum(out.reputationDelta || 0, ' ดาว', 2)}`,
+        }));
+        if (Number(out.refundAmount || 0) > 0) {
+          deltaChips.push(h('span', {
+            class: 'result-delta-chip is-warn',
+            text: `คืนเงิน -${fmtMoney(out.refundAmount)}`,
+          }));
+        }
+
+        lowerSection = h('section', { class: `result-bluff-outcome ${outcomeOk ? 'is-ok' : 'is-fail'}` }, [
+          h('div', { class: 'result-bluff-outcome-head' }, [
+            h('span', {
+              class: `result-bluff-status ${outcomeOk ? 'is-ok' : 'is-fail'}`,
+              text: outcomeOk ? 'แถรอดหวุดหวิด!' : (out.countered ? 'โดนสวนกลับเต็ม ๆ!' : 'ลูกค้าไม่เชื่อ!'),
+            }),
+            out.excuseLabel ? h('span', { class: 'result-bluff-used', text: `มุกที่ใช้: ${out.excuseLabel}` }) : null,
+          ]),
+          h('div', { class: 'result-speech-bubble is-bluff', text: `“${out.reply}”` }),
+          h('div', { class: 'result-delta-row' }, deltaChips),
+        ]);
       } else {
-        excuseCard.appendChild(h('div', { class: 'topic-list', style: 'margin-top:8px;' }, (data?.reviews?.excuses || []).map((ex) => h('button', {
-          type: 'button',
-          class: 'btn btn-coral paper-press',
-          text: ex.label,
-          onClick: () => {
-            const out = applyExcuse(state, data, ex.id);
-            audio.play(out.outcome?.success ? 'click' : 'oops');
-            persist();
-            render();
-          },
-        }))));
+        const excuseMeta = {
+          wait_7_days: { hint: 'เสี่ยงเพจแฉ +18% · แพ้คนรีบใช้หน้า', tone: 'warn' },
+          room_lighting: { hint: 'เสี่ยงเพจแฉ +15% · แพ้สายรีวิว', tone: 'warn' },
+          free_fix_refund: { hint: `คืนเงิน ${fmtMoney(Math.round(Number(res.agreedPrice || 0) * 0.35))} · รอดสูง 92%`, tone: 'safe' },
+        };
+        const excuseBtns = (data?.reviews?.excuses || []).map((ex) => {
+          const meta = excuseMeta[ex.id] || { hint: 'เสี่ยงเพจแฉตามเคส', tone: 'warn' };
+          return h('button', {
+            type: 'button',
+            class: `result-bluff-btn paper-press is-${meta.tone}`,
+            'data-excuse-id': ex.id,
+            onClick: () => {
+              const out = applyExcuse(state, data, ex.id);
+              audio.play(out.outcome?.success ? 'click' : 'oops');
+              persist();
+              render();
+            },
+          }, [
+            h('span', { class: 'result-bluff-btn-title', text: ex.label }),
+            h('span', { class: 'result-bluff-btn-hint', text: meta.hint }),
+          ]);
+        });
+
+        lowerSection = h('section', { class: 'result-bluff-card' }, [
+          h('div', { class: 'result-bluff-head' }, [
+            h('h3', { class: 'result-bluff-title', text: 'งานต่ำกว่าที่ลูกค้าหวัง! เลือกมุกแถแก้สถานการณ์' }),
+          ]),
+          h('div', { class: 'result-bluff-list' }, excuseBtns),
+        ]);
       }
-      nodes.push(excuseCard);
+    } else {
+      const firstReaction = res.firstReaction || getClientFirstReaction(safeMode, res.stars, {
+        isFestive: Boolean(res.isFestive || client?.festive),
+        isVip: Boolean(res.clientTier === 'vip' || client?.tier === 'vip'),
+      });
+      const repDelta = Number.isFinite(Number(res.repDelta))
+        ? Number(res.repDelta)
+        : (res.stars >= 5 ? 0.16 : res.stars === 4 ? 0.08 : 0);
+      const pageDelta = Number.isFinite(Number(res.pageRiskDelta)) ? Number(res.pageRiskDelta) : (res.stars === 5 ? -3 : 0);
+      const inspDelta = Number.isFinite(Number(res.inspectRiskDelta)) ? Number(res.inspectRiskDelta) : 0;
+
+      const xmasDone = (state.christmasCompletedIds || []).length;
+      const delayedNote = res.delayedScheduled
+        ? 'เตือน: ของที่ใช้มีสิทธิ์ออกอาการและโดนรีวิวย้อนหลังในอีก 3–7 วัน'
+        : 'รีวิวย้อนหลังจะเข้าในอีก 3–7 วัน เพื่อติดตามผลหลังทำ';
+
+      lowerSection = h('section', { class: 'result-reaction-card' }, [
+        h('div', { class: 'result-reaction-head' }, [
+          h('h3', { class: 'result-reaction-title', text: 'ปฏิกิริยาลูกค้า & ผลต่อเนื่อง' }),
+          isSpecialClient
+            ? h('span', {
+                class: `result-special-pill ${(res.isFestive || client?.festive) ? 'is-festive' : 'is-vip'}`,
+                text: (res.isFestive || client?.festive) ? 'คริสต์มาส · เก็บลงรีวิวแล้ว' : 'VIP · เก็บลงรีวิวแล้ว',
+              })
+            : h('span', { class: 'result-saved-pill', text: 'เก็บเข้า รีวิว & ผลงาน แล้ว' }),
+        ]),
+        h('div', { class: 'result-speech-bubble', text: `“${firstReaction}”` }),
+        h('div', { class: 'result-impact-grid' }, [
+          h('div', { class: `result-impact-item ${repDelta > 0 ? 'is-good' : (repDelta < 0 ? 'is-bad' : '')}` }, [
+            h('span', { class: 'result-impact-k', text: 'ชื่อเสียง' }),
+            h('strong', { class: 'result-impact-v', text: fmtSignedNum(repDelta, ' ดาว', 2) }),
+          ]),
+          h('div', { class: `result-impact-item ${pageDelta < 0 ? 'is-good' : (pageDelta > 0 ? 'is-bad' : '')}` }, [
+            h('span', { class: 'result-impact-k', text: 'เพจแฉ' }),
+            h('strong', { class: 'result-impact-v', text: fmtSignedNum(pageDelta, '%') }),
+          ]),
+          h('div', { class: `result-impact-item ${inspDelta < 0 ? 'is-good' : (inspDelta > 0 ? 'is-bad' : '')}` }, [
+            h('span', { class: 'result-impact-k', text: 'สายตรวจ' }),
+            h('strong', { class: 'result-impact-v', text: fmtSignedNum(inspDelta, '%') }),
+          ]),
+        ]),
+        h('div', { class: 'result-followup-notes' }, [
+          h('div', { class: `result-followup-line ${res.delayedScheduled ? 'is-warn' : ''}`, text: delayedNote }),
+          (res.isFestive || client?.festive)
+            ? h('div', { class: 'result-followup-line is-festive', text: `ความคืบหน้าไฟคริสต์มาส: ${Math.min(xmasDone, CHRISTMAS_TARGET_COUNT)} / ${CHRISTMAS_TARGET_COUNT} เคส` })
+            : null,
+        ]),
+      ]);
     }
 
-    nodes.push(h('div', { class: 'row-btns' }, [
+    const scrollBody = h('div', { class: 'result-scroll' }, [
+      studioCard,
+      receiptCard,
+      lowerSection,
+    ]);
+
+    const footerBar = h('div', { class: 'result-footer' }, [
       h('button', {
         type: 'button',
-        class: 'btn btn-primary paper-press',
+        class: 'btn btn-primary result-action-btn paper-press',
         text: 'รับเคสถัดไปทันที',
         onClick: () => { audio.play('click'); enterConsultScene(); },
       }),
       h('button', {
         type: 'button',
-        class: 'btn btn-secondary paper-press',
+        class: 'btn btn-secondary result-action-btn paper-press',
         text: 'กลับหน้าตึก',
         onClick: () => { audio.play('click'); scene = 'hub'; render(); },
       }),
-    ]));
+    ]);
 
-    sceneRoot.append(...nodes);
+    sceneRoot.appendChild(h('div', { class: 'result-scene' }, [scrollBody, footerBar]));
   }
 
   /* ==================== MODALS ==================== */
@@ -2036,6 +2290,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       sceneRoot.classList.toggle('pitch-mode', isPitchView);
       sceneRoot.classList.toggle('cabinet-prep-mode', isCabinetPrep);
       sceneRoot.classList.toggle('treatment-mode', scene === 'minigame');
+      sceneRoot.classList.toggle('result-mode', scene === 'result');
     }
     if (toastEl) toastEl.classList.toggle('in-consult', isConsultRoom);
 
@@ -2095,6 +2350,11 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
         const gradeSpec = getGradeSpec(data, gradeId) || getGradeSpec(data, 'clinic_std');
         const client = getClientById(data, clientId);
         const courseMap = { inject: 'inj_std', incision: 'inc_std', surgery: 'sur_std' };
+        const courseId = opts.courseId || courseMap[mode] || 'inj_std';
+        const course = (data?.treatments?.courses || []).find((c) => c.id === courseId)
+          || (data?.treatments?.courses || []).find((c) => c.mode === mode)
+          || null;
+        const unitCost = getSupplyUnitCost(data, mode, gradeSpec?.id || gradeId, false);
         state.activeConsult = null;
         state.activeCase = {
           caseId: `qa_mg_${mode}`,
@@ -2102,20 +2362,22 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
           displayName: client?.name || 'ลูกค้าคลินิก',
           roleLabel: client?.role || '',
           mode,
-          courseId: courseMap[mode] || 'inj_std',
-          courseName: `เคสทดสอบโหมด${mode}`,
-          courseShortName: mode,
+          courseId: course?.id || courseId,
+          courseName: course?.name || resolveCourseDisplayLabel(data, { courseId, mode }),
+          courseShortName: course?.shortName || resolveCourseDisplayLabel(data, { courseId, mode }),
           pitchStyleId: 'direct',
-          agreedPrice: 3000,
-          expectedGrade: 4,
-          expectedStars: 3.8,
+          agreedPrice: course?.price || 3000,
+          expectedGrade: course?.expectedGrade || 4,
+          expectedStars: course?.expectedStars || 3.8,
           revealedSecrets: [],
           loadout: {
             gradeId: gradeSpec?.id || gradeId,
             gradeNum: gradeSpec?.grade || 4,
             gradeName: gradeSpec?.name || 'ของแท้คลินิกมาตรฐาน',
             trickIds: [],
-            effectiveCost: 850,
+            unitCost,
+            flatFees: 0,
+            effectiveCost: unitCost,
             scoreBonus: gradeSpec?.scoreBonus || 0,
             jitter: Math.max(0, gradeSpec?.jitter || 0),
             extraTargets: 0,
@@ -2133,33 +2395,74 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
         return;
       }
       if (nextScene === 'result') {
+        const mode = MODES.includes(opts.mode) ? opts.mode : 'inject';
+        const clientId = opts.clientId || 'cli_rush_date';
+        const client = getClientById(data, clientId);
+        const stars = Number.isFinite(Number(opts.stars)) ? Number(opts.stars) : 2;
+        const score = Number.isFinite(Number(opts.score)) ? Number(opts.score) : (stars >= 5 ? 94 : stars === 4 ? 82 : stars === 3 ? 62 : 38);
+        const courseMap = { inject: 'inj_gold', incision: 'inc_std', surgery: 'sur_std' };
+        const courseId = opts.courseId || courseMap[mode] || 'inj_gold';
+        const course = (data?.treatments?.courses || []).find((c) => c.id === courseId)
+          || (data?.treatments?.courses || []).find((c) => c.mode === mode)
+          || null;
+        const gradeId = opts.gradeId || (stars <= 2 ? 'counterfeit' : 'clinic_std');
+        const gradeSpec = getGradeSpec(data, gradeId) || getGradeSpec(data, 'clinic_std');
+        const unitCost = getSupplyUnitCost(data, mode, gradeSpec.id, false);
+        const trickIds = Array.isArray(opts.trickIds) ? opts.trickIds : (stars <= 2 && mode === 'inject' ? ['dilute_saline'] : []);
+        const effectiveCost = Number.isFinite(Number(opts.effectiveCost)) ? Number(opts.effectiveCost) : unitCost;
+        const agreedPrice = Number.isFinite(Number(opts.agreedPrice)) ? Number(opts.agreedPrice) : (course?.price || 5800);
+        const vipTip = client?.tier === 'vip' && stars >= 4 ? 1200 : (stars === 5 ? 450 : 0);
+        const revenue = agreedPrice + vipTip;
+        const failStyle = stars <= 2
+          ? (opts.failStyle || (mode === 'surgery' ? 'crooked_nose' : mode === 'incision' ? 'uneven_brow' : 'one_cheek'))
+          : null;
+        const faceMood = stars >= 4 ? 'glow' : (stars === 3 ? 'ok' : 'wild_fail');
+        const expectedGrade = course?.expectedGrade || 4;
+        const isSwappedDown = gradeSpec.grade < expectedGrade || gradeSpec.grade <= 2 || trickIds.length > 0;
+
         state.lastResult = {
-          caseId: 'qa_res',
-          clientId: 'cli_rush_date',
-          clientName: 'คุณเมย์ · สาวนัดเดตคืนนี้',
-          clientSecrets: ['urgent_tonight', 'influencer_leak'],
-          mode: 'inject',
-          courseName: 'กล่องทอง (ฉีด)',
-          gradeName: 'ของปลอมตลาดมืด',
-          gradeNum: 1,
+          caseId: `qa_res_${mode}`,
+          clientId,
+          displayName: client?.name || 'คุณเมย์',
+          roleLabel: client?.role || 'สาวนัดเดตคืนนี้',
+          clientName: client?.name || 'คุณเมย์',
+          clientTier: client?.tier || 'normal',
+          isFestive: Boolean(client?.festive),
+          clientSecrets: client?.secrets || ['urgent_tonight', 'influencer_leak'],
+          mode,
+          courseId: course?.id || courseId,
+          courseName: resolveCourseDisplayLabel(data, { courseId: course?.id || courseId, courseName: course?.shortName, mode }),
+          gradeId: gradeSpec.id,
+          gradeName: gradeSpec.name,
+          gradeNum: gradeSpec.grade,
+          expectedGrade,
+          isSwappedDown,
           openedMystery: false,
-          trickIds: ['dilute_saline'],
-          agreedPrice: 5800,
-          effectiveCost: 150,
-          vipTip: 0,
+          trickIds,
+          agreedPrice,
+          effectiveCost,
+          flatFees: 0,
+          costSourceNote: 'หักตอนซื้อสต็อกแล้ว',
+          vipTip,
           fixBonus: 0,
-          profit: 5650,
-          score: 38,
-          stars: 2,
-          faceMood: 'wild_fail',
-          failStyle: 'one_cheek',
-          legendTitle: 'แก้มป่องข้างเดียว',
-          needsExcuse: true,
+          revenue,
+          cashDelta: revenue,
+          profit: revenue - effectiveCost,
+          score,
+          stars,
+          repDelta: stars >= 5 ? 0.16 : stars === 4 ? 0.08 : stars === 3 ? 0 : -0.18,
+          pageRiskDelta: stars >= 5 ? -3 : stars <= 2 ? 12 : 0,
+          inspectRiskDelta: isSwappedDown ? 8 : 0,
+          faceMood,
+          failStyle,
+          legendTitle: resolveResultTitle(mode, stars, failStyle, 0),
+          firstReaction: getClientFirstReaction(mode, stars, { isFestive: Boolean(client?.festive), isVip: client?.tier === 'vip' }),
+          needsExcuse: typeof opts.needsExcuse === 'boolean' ? opts.needsExcuse : stars <= 2,
           excuseUsed: false,
           excuseOutcome: null,
-          boxCaught: false,
-          boxCheckMessage: '',
-          delayedScheduled: true,
+          boxCaught: Boolean(opts.boxCaught),
+          boxCheckMessage: opts.boxCheckMessage || '',
+          delayedScheduled: isSwappedDown,
           christmasJustUnlocked: false,
           isFixJob: false,
         };

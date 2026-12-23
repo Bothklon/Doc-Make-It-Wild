@@ -12,7 +12,7 @@ import {
 
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
-export const GAME_VERSION = '0.1.9';
+export const GAME_VERSION = '0.2.0';
 export const SAVE_VERSION = 1;
 
 export const GRADE_IDS = Object.freeze([
@@ -842,6 +842,8 @@ export function selectCabinetLoadout(state, data, { gradeId = 'clinic_std', tric
     gradeName: gradeSpec.name,
     openedMystery,
     trickIds: validTricks.map((t) => t.id),
+    unitCost,
+    flatFees,
     effectiveCost,
     scoreBonus: safeNum(gradeSpec.scoreBonus, 0) + trickScorePenalty + (boxCaught ? -22 : 0),
     jitter: Math.max(0, safeNum(gradeSpec.jitter, 0) - nurseAssistBonus),
@@ -999,26 +1001,172 @@ export function scoreSurgerySteps(input = {}, cfg = {}) {
  * COMPLETE PROCEDURE, EXCUSES & DELAYED BACKLASH
  * =========================== */
 
-function pickFunnyFailLabel(state, data) {
-  const list = data?.reviews?.legendaryFaces?.funnyFail || ['หน้าแข็งยิ้มค้าง', 'แก้มป่องข้างเดียว', 'ดั้งเอียงสู้ชีวิต', 'คิ้วข้างสูงข้างต่ำ'];
-  return list[nextInt(state, 0, list.length - 1)];
+export const MODE_LABELS_TH = Object.freeze({
+  inject: 'ฉีด',
+  incision: 'ลงมีด',
+  surgery: 'ผ่าตัด',
+});
+
+export const RESULT_TITLES_BY_MODE = Object.freeze({
+  inject: Object.freeze({
+    perfect: Object.freeze([
+      'หน้าใสออร่าอัพกูจอง',
+      'แก้มฟูละมุนไร้รอยเข็ม',
+      'ผิวตึงเนียนเป๊ะทุกมุมกล้อง',
+    ]),
+    ok: Object.freeze([
+      'หน้าใสพอไหวสไตล์ห้องแถว',
+      'แก้มตึงเบา ๆ พอออกงานได้',
+    ]),
+    funnyFail: Object.freeze([
+      'แก้มป่องข้างเดียว',
+      'หน้าแข็งยิ้มค้าง',
+      'หน้าผากตึงจนเลิกคิ้วไม่ได้',
+    ]),
+  }),
+  incision: Object.freeze({
+    perfect: Object.freeze([
+      'ทรงตาละมุนคมกริบ',
+      'ตาหวานไร้รอยปะ',
+      'ชั้นตาสวยเป๊ะระดับอัพกูจอง',
+    ]),
+    ok: Object.freeze([
+      'ชั้นตาพอไหวสไตล์ห้องแถว',
+      'ทรงตาหวานเบา ๆ รอยุบอีกนิด',
+    ]),
+    funnyFail: Object.freeze([
+      'คิ้วลอยคนละฝั่ง',
+      'คิ้วข้างสูงข้างต่ำ',
+      'ชั้นตาคนละเบอร์แบบงง ๆ',
+    ]),
+  }),
+  surgery: Object.freeze({
+    perfect: Object.freeze([
+      'ดั้งคมสู้แสงริงไลต์',
+      'ทรงหน้าวีไลน์ระดับไอดอล',
+      'สันจมูกเป๊ะทุกองศา',
+    ]),
+    ok: Object.freeze([
+      'ทรงหน้าพอไหวสไตล์ห้องแถว',
+      'ดั้งตั้งเบา ๆ พอถ่ายรูปได้',
+    ]),
+    funnyFail: Object.freeze([
+      'ดั้งเอียงสู้ชีวิต',
+      'สันจมูกเฉียงรับลมหนาว',
+      'เฝือกดั้งเด่นกว่าหน้า',
+    ]),
+  }),
+});
+
+const FAIL_STYLE_TITLE_MAP = Object.freeze({
+  inject: Object.freeze({
+    one_cheek: 'แก้มป่องข้างเดียว',
+    stiff_smile: 'หน้าแข็งยิ้มค้าง',
+  }),
+  incision: Object.freeze({
+    uneven_brow: 'คิ้วลอยคนละฝั่ง',
+  }),
+  surgery: Object.freeze({
+    crooked_nose: 'ดั้งเอียงสู้ชีวิต',
+  }),
+});
+
+/** Pure helper: guarantees Thai course label with Thai mode suffix (never leaks raw inject/incision/surgery). */
+export function resolveCourseDisplayLabel(data, { courseId = null, courseName = '', mode = 'inject' } = {}) {
+  const safeMode = MODES.includes(mode) ? mode : 'inject';
+  const modeTh = MODE_LABELS_TH[safeMode] || 'ฉีด';
+  const courses = data?.treatments?.courses || [];
+
+  if (courseId) {
+    const matched = courses.find((c) => c.id === courseId);
+    if (matched?.shortName && !/\b(inject|incision|surgery)\b/i.test(matched.shortName)) {
+      return matched.shortName;
+    }
+  }
+
+  const raw = String(courseName || '').trim();
+  const hasRawModeToken = /\b(inject|incision|surgery)\b/i.test(raw);
+  if (raw && !hasRawModeToken) {
+    return raw.includes(`(${modeTh})`) ? raw : `${raw} (${modeTh})`;
+  }
+
+  const fallbackCourse = courses.find((c) => c.mode === safeMode && c.tier === 'standard')
+    || courses.find((c) => c.mode === safeMode);
+  if (fallbackCourse?.shortName) return fallbackCourse.shortName;
+  return `มาตรฐาน (${modeTh})`;
 }
 
-function pickPerfectLabel(state, data) {
-  const list = data?.reviews?.legendaryFaces?.perfect || ['หน้าใสออร่าอัพกูจอง'];
-  return list[nextInt(state, 0, list.length - 1)];
+/** Pure helper: returns mode-matched visual failStyle so inject never gets crooked_nose, etc. */
+export function resolveModeFailStyle(mode, state = null) {
+  const safeMode = MODES.includes(mode) ? mode : 'inject';
+  if (safeMode === 'incision') return 'uneven_brow';
+  if (safeMode === 'surgery') return 'crooked_nose';
+  const pool = ['one_cheek', 'stiff_smile'];
+  const idx = state ? nextInt(state, 0, pool.length - 1) : 0;
+  return pool[idx];
+}
+
+/** Pure helper: resolves a mode-matched Thai result title (no cross-mode leaks). */
+export function resolveResultTitle(mode, stars, failStyle = null, pickIdx = 0) {
+  const safeMode = MODES.includes(mode) ? mode : 'inject';
+  const s = safeNum(stars, 3);
+  const bucket = RESULT_TITLES_BY_MODE[safeMode] || RESULT_TITLES_BY_MODE.inject;
+  if (s <= 2) {
+    const mapped = failStyle && FAIL_STYLE_TITLE_MAP[safeMode]?.[failStyle];
+    if (mapped) return mapped;
+    const list = bucket.funnyFail;
+    return list[Math.abs(Math.floor(safeNum(pickIdx, 0))) % list.length];
+  }
+  if (s >= 4) {
+    const list = bucket.perfect;
+    return list[Math.abs(Math.floor(safeNum(pickIdx, 0))) % list.length];
+  }
+  const list = bucket.ok;
+  return list[Math.abs(Math.floor(safeNum(pickIdx, 0))) % list.length];
+}
+
+/** Pure helper: first mirror reaction line for the client reaction card (3-5 stars). */
+export function getClientFirstReaction(mode, stars, { isFestive = false, isVip = false } = {}) {
+  const safeMode = MODES.includes(mode) ? mode : 'inject';
+  const s = safeNum(stars, 3);
+  if (s >= 4) {
+    if (isFestive) {
+      return 'ทันงานคริสต์มาสคืนนี้พอดีเลยค่ะหมอ! ถ่ายรูปใต้ไฟย่านอัพกูจองต้องปังสุดในซอยแน่!';
+    }
+    if (isVip) {
+      return 'งานเนียนมากค่ะหมอ สมราคาจริง ๆ เดี๋ยวลงสตอรี่แท็กคลินิกพร้อมให้ทิปพิเศษเลย!';
+    }
+    if (safeMode === 'surgery') {
+      return 'โอ้โห สันจมูกกับกรอบหน้าคมกริบมากค่ะหมอ! หันมุมไหนก็สู้แสงริงไลต์ได้สบาย!';
+    }
+    if (safeMode === 'incision') {
+      return 'ชั้นตาหวานละมุนสุด ๆ เลยค่ะหมอ แทบไม่เห็นรอยปะเลย มือเบาเกินคาดมาก!';
+    }
+    return 'หน้าตึงใสออร่าพุ่งทันทีเลยค่ะหมอ เพื่อนต้องทักแน่ว่าแอบไปนอนเต็มอิ่มมาจากไหน!';
+  }
+  if (safeMode === 'surgery') {
+    return 'ทรงก็พอโอเคอยู่นะคะหมอ ขอรอดูตอนยุบอีกนิด หวังว่าถ่ายรูปออกมาจะตรงปกนะ';
+  }
+  if (safeMode === 'incision') {
+    return 'ชั้นตาดูพอไหวอยู่ค่ะหมอ แต่มันแอบตึง ๆ นิดหน่อย ขอรอดูอีก 2-3 วันนะคะ';
+  }
+  return 'ก็ดูใสขึ้นนิดนึงนะคะหมอ ยังไม่ว้าวมากแต่พอออกไปเจอเพื่อนได้อยู่ค่ะ';
 }
 
 export function completeProcedure(state, data, minigameResult = { score: 75 }) {
   const activeCase = state.activeCase;
   if (!activeCase) return { ok: false, error: 'NO_ACTIVE_CASE' };
   const client = getClientById(data, activeCase.clientId);
+  const safeMode = MODES.includes(activeCase.mode) ? activeCase.mode : 'inject';
+  const defaultUnitCost = getSupplyUnitCost(data, safeMode, 'clinic_std', false);
   const loadout = activeCase.loadout || {
     gradeId: 'clinic_std',
     gradeNum: 4,
     gradeName: 'ของแท้คลินิกมาตรฐาน',
     trickIds: [],
-    effectiveCost: getSupplyUnitCost(data, activeCase.mode, 'clinic_std', false),
+    unitCost: defaultUnitCost,
+    flatFees: 0,
+    effectiveCost: defaultUnitCost,
     pageRisk: 0,
     inspectRisk: 0,
     delayedChance: 0,
@@ -1041,7 +1189,9 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
   const fixBonus = isFixJob && stars >= 4 ? 800 : 0;
   const vipTip = client?.tier === 'vip' && stars >= 4 ? 1200 : (stars === 5 ? 450 : 0);
   const revenue = activeCase.agreedPrice + vipTip + fixBonus;
-  const profit = revenue - loadout.effectiveCost;
+  const effectiveCost = Math.max(80, Math.round(safeNum(loadout.effectiveCost, defaultUnitCost)));
+  const flatFees = Math.max(0, Math.round(safeNum(loadout.flatFees, 0)));
+  const profit = revenue - effectiveCost;
 
   state.cash = Math.round(state.cash + revenue);
   state.stats.casesDone += 1;
@@ -1057,15 +1207,28 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
   }
 
   // Reputation & Risks
-  const repDelta = stars >= 5 ? 0.16 : stars === 4 ? 0.08 : stars === 3 ? 0 : stars === 2 ? -0.18 : -0.32;
-  state.reputation = Number(clamp(state.reputation + repDelta, 1.0, 5.0).toFixed(2));
+  const repBefore = state.reputation;
+  const pageBefore = state.pageRisk;
+  const inspectBefore = state.inspectRisk;
+  const repDeltaRaw = stars >= 5 ? 0.16 : stars === 4 ? 0.08 : stars === 3 ? 0 : stars === 2 ? -0.18 : -0.32;
+  state.reputation = Number(clamp(state.reputation + repDeltaRaw, 1.0, 5.0).toFixed(2));
   state.pageRisk = clamp(state.pageRisk + Math.max(-6, loadout.pageRisk) + (stars <= 2 ? 8 : stars === 5 ? -3 : 0), 0, 100);
   state.inspectRisk = clamp(state.inspectRisk + Math.max(-5, loadout.inspectRisk), 0, 100);
 
+  const repDelta = Number((state.reputation - repBefore).toFixed(2));
+  const pageRiskDelta = Math.round(state.pageRisk - pageBefore);
+  const inspectRiskDelta = Math.round(state.inspectRisk - inspectBefore);
+
   const belowExpectation = stars <= 2 || stars < Math.floor(activeCase.expectedStars);
   const faceMood = stars >= 4 ? 'glow' : stars === 3 ? 'ok' : 'wild_fail';
-  const failStyle = stars <= 2 ? ['stiff_smile', 'one_cheek', 'crooked_nose', 'uneven_brow'][nextInt(state, 0, 3)] : null;
-  const legendTitle = stars >= 4 ? pickPerfectLabel(state, data) : (stars <= 2 ? pickFunnyFailLabel(state, data) : 'พอไหวสไตล์ห้องแถว');
+  const failStyle = stars <= 2 ? resolveModeFailStyle(safeMode, state) : null;
+  const titlePickIdx = nextInt(state, 0, 2);
+  const legendTitle = resolveResultTitle(safeMode, stars, failStyle, titlePickIdx);
+  const resolvedCourseLabel = resolveCourseDisplayLabel(data, {
+    courseId: activeCase.courseId,
+    courseName: activeCase.courseShortName || activeCase.courseName,
+    mode: safeMode,
+  });
 
   const displayName = activeCase.displayName || client?.name || 'ลูกค้าคลินิก';
   const roleLabel = activeCase.roleLabel || client?.role || '';
@@ -1080,7 +1243,7 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
     displayName,
     roleLabel,
     clientName: displayName,
-    mode: activeCase.mode,
+    mode: safeMode,
     stars,
     faceMood,
     failStyle,
@@ -1121,7 +1284,7 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
       roleLabel,
       clientName: displayName,
       gradeName: loadout.gradeName,
-      courseName: activeCase.courseShortName,
+      courseName: resolvedCourseLabel,
       severity: loadout.gradeNum <= 2 ? 'high' : 'medium',
     });
     delayedScheduled = true;
@@ -1152,6 +1315,18 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
     }
   }
 
+  const expectedGrade = safeNum(activeCase.expectedGrade, 4);
+  const trickIds = Array.isArray(loadout.trickIds) ? loadout.trickIds : [];
+  const isSwappedDown = Boolean(
+    loadout.openedMystery
+    || safeNum(loadout.gradeNum, 4) < expectedGrade
+    || safeNum(loadout.gradeNum, 4) <= 2
+    || trickIds.length > 0
+  );
+  const costSourceNote = flatFees > 0
+    ? `หักสต็อก + ทริกสด ${flatFees.toLocaleString('th-TH')} บ.`
+    : 'หักตอนซื้อสต็อกแล้ว';
+
   const result = {
     caseId: activeCase.caseId,
     clientId: activeCase.clientId,
@@ -1160,23 +1335,40 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
     displayName,
     roleLabel,
     clientName: displayName,
+    clientTier: client?.tier || 'normal',
+    isFestive: Boolean(client?.festive),
     clientSecrets: client?.secrets || [],
-    mode: activeCase.mode,
-    courseName: activeCase.courseShortName,
+    mode: safeMode,
+    courseId: activeCase.courseId || null,
+    courseName: resolvedCourseLabel,
+    gradeId: loadout.gradeId || 'clinic_std',
     gradeName: loadout.gradeName,
     gradeNum: loadout.gradeNum,
+    expectedGrade,
+    isSwappedDown,
     openedMystery: Boolean(loadout.openedMystery),
-    trickIds: loadout.trickIds || [],
+    trickIds,
     agreedPrice: activeCase.agreedPrice,
-    effectiveCost: loadout.effectiveCost,
+    effectiveCost,
+    flatFees,
+    costSourceNote,
     vipTip,
     fixBonus,
+    revenue,
+    cashDelta: revenue,
     profit,
     score: finalScore,
     stars,
+    repDelta,
+    pageRiskDelta,
+    inspectRiskDelta,
     faceMood,
     failStyle,
     legendTitle,
+    firstReaction: getClientFirstReaction(safeMode, stars, {
+      isFestive: Boolean(client?.festive),
+      isVip: client?.tier === 'vip',
+    }),
     needsExcuse: belowExpectation,
     excuseUsed: false,
     excuseOutcome: null,
@@ -1204,9 +1396,15 @@ export function applyExcuse(state, data, excuseId) {
   const secrets = res.clientSecrets || [];
   const countered = (excuse.counteredBy || []).some((s) => secrets.includes(s));
 
+  const pageBefore = state.pageRisk;
+  const repBefore = state.reputation;
+  let refundAmount = 0;
+
   if (excuse.refundRatio) {
     const refund = Math.round(res.agreedPrice * safeNum(excuse.refundRatio, 0.35));
+    const prevCash = state.cash;
     state.cash = Math.max(0, Math.round(state.cash - refund));
+    refundAmount = Math.max(0, prevCash - state.cash);
     res.profit -= refund;
   }
 
@@ -1214,9 +1412,14 @@ export function applyExcuse(state, data, excuseId) {
     state.pageRisk = clamp(state.pageRisk + safeNum(excuse.pageRiskFail, 16), 0, 100);
     state.reputation = Number(clamp(state.reputation + safeNum(excuse.reputationFail, -0.3), 1.0, 5.0).toFixed(2));
     res.excuseOutcome = {
+      excuseId: excuse.id,
+      excuseLabel: excuse.shortLabel || excuse.label,
       success: false,
       countered: true,
       reply: excuse.replyCountered,
+      pageRiskDelta: Math.round(state.pageRisk - pageBefore),
+      reputationDelta: Number((state.reputation - repBefore).toFixed(2)),
+      refundAmount,
     };
     return { ok: true, outcome: res.excuseOutcome };
   }
@@ -1225,17 +1428,27 @@ export function applyExcuse(state, data, excuseId) {
   if (succeeded) {
     state.pageRisk = clamp(state.pageRisk + safeNum(excuse.pageRiskSuccess, 0), 0, 100);
     res.excuseOutcome = {
+      excuseId: excuse.id,
+      excuseLabel: excuse.shortLabel || excuse.label,
       success: true,
       countered: false,
       reply: excuse.replySuccess,
+      pageRiskDelta: Math.round(state.pageRisk - pageBefore),
+      reputationDelta: Number((state.reputation - repBefore).toFixed(2)),
+      refundAmount,
     };
   } else {
     state.pageRisk = clamp(state.pageRisk + safeNum(excuse.pageRiskFail, 12), 0, 100);
     state.reputation = Number(clamp(state.reputation + safeNum(excuse.reputationFail, -0.2), 1.0, 5.0).toFixed(2));
     res.excuseOutcome = {
+      excuseId: excuse.id,
+      excuseLabel: excuse.shortLabel || excuse.label,
       success: false,
       countered: false,
       reply: excuse.replyCountered,
+      pageRiskDelta: Math.round(state.pageRisk - pageBefore),
+      reputationDelta: Number((state.reputation - repBefore).toFixed(2)),
+      refundAmount,
     };
   }
   return { ok: true, outcome: res.excuseOutcome };
