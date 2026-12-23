@@ -58,13 +58,9 @@ import {
   CONSULT_STAGE_H,
 } from './consult-svg.js';
 import { resolveClientLook } from './character-gen.js';
-import {
-  createClinicRoofSvg,
-  createClinicStreetSvg,
-  createRoomInteriorSvg,
-  createConstructionSlotSvg,
-} from './clinic-svg.js';
-import { mountMinigame } from './minigames.js';
+import { createClinicRoofSvg, createClinicStreetSvg, createRoomInteriorSvg, createConstructionSlotSvg } from './clinic-svg.js';
+import { createTreatmentBackdropSvg, createTreatmentBibSvg } from './treatment-svg.js';
+import { mountMinigame, getActiveRafCount } from './minigames.js';
 import { GUIDE_SECTIONS } from './guide.js';
 
 function h(tag, attrs = {}, children = []) {
@@ -1577,7 +1573,6 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
           clearToast();
           if (r.loadout.boxCaught) {
             audio.play('boxCheck');
-            showToast(r.loadout.boxCheckMessage);
           } else {
             audio.play('click');
           }
@@ -1599,25 +1594,108 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       return;
     }
 
-    const modeLabel = data?.treatments?.modes?.[activeCase.mode]?.label || activeCase.mode;
-    const header = h('div', { class: 'paper-card' }, [
-      h('div', { class: 'card-top' }, [
-        h('span', { text: `ห้องหัตถการ · โหมด${modeLabel}` }),
-        h('span', { class: 'lv-tag', text: activeCase.loadout.gradeName }),
+    clearToast();
+    const mode = activeCase.mode || 'inject';
+    const modeLabel = data?.treatments?.modes?.[mode]?.label || mode;
+    const client = getClientById(data, activeCase.clientId);
+    const look = resolveClientLook(activeCase, data?.clients, data?.archetypes);
+    const rawDisplayName = activeCase.displayName || client?.name || 'ลูกค้าใหม่';
+    const shortDisplayName = rawDisplayName.includes('·') ? rawDisplayName.split('·')[0].trim() : rawDisplayName;
+    const gradeSpec = getGradeSpec(data, activeCase.loadout.gradeId);
+    const gradeShortLabel = gradeSpec?.shortName || activeCase.loadout.gradeName || 'แท้มาตรฐาน';
+
+    // 1. Compact Treatment Topbar (flex-shrink: 0)
+    const topbar = h('div', { class: 'treatment-topbar', 'data-treatment-topbar': 'true' }, [
+      h('div', { class: 'treatment-title-col' }, [
+        h('div', { class: 'treatment-client-name', text: shortDisplayName }),
+        h('div', { class: 'treatment-mode-sub', text: `ห้องหัตถการ · โหมด${modeLabel}` }),
       ]),
-      activeCase.loadout.boxCheckMessage
-        ? h('div', { class: 'card-sub', style: 'color:#A94B34;font-weight:700;', text: activeCase.loadout.boxCheckMessage })
-        : h('div', { class: 'card-sub', text: `คอร์ส: ${activeCase.courseName}` }),
+      h('div', { class: 'treatment-supply-pill', 'data-supply-badge': activeCase.loadout.gradeId || 'clinic_std' }, [
+        createSupplyBoxSvg(activeCase.loadout.gradeId || 'clinic_std', { size: 24 }),
+        h('span', { class: 'treatment-supply-label', text: gradeShortLabel }),
+      ]),
     ]);
 
-    const mgHost = h('div', { class: 'minigame-wrap paper-card' });
-    sceneRoot.append(header, mgHost);
+    // 2. Single-location Bust Warning Banner (NEVER duplicated in bottom toast!)
+    const bustBanner = activeCase.loadout.boxCheckMessage
+      ? h('div', {
+        class: 'treatment-bust-banner',
+        'data-bust-banner': 'true',
+        role: 'alert',
+        text: activeCase.loadout.boxCheckMessage,
+      })
+      : null;
+
+    // 3. Instruction & Live Progress Strip (flex-shrink: 0)
+    const statusTextEl = h('span', { class: 'treatment-status-text', text: 'เตรียมลงมือ...' });
+    const progressLabelEl = h('span', { class: 'treatment-progress-label', text: '' });
+    const progressFillEl = h('div', { class: 'treatment-progress-fill', style: 'width:0%' });
+    const instructionBar = h('div', { class: 'treatment-instruction-bar', 'data-treatment-instruction': 'true' }, [
+      h('div', { class: 'treatment-instruction-row' }, [statusTextEl, progressLabelEl]),
+      h('div', { class: 'treatment-progress-track', 'aria-hidden': 'true' }, [progressFillEl]),
+    ]);
+
+    // 4. 3-Layer Papercut Treatment Stage (Layer 1: Bed/Room -> Layer 2: Real Client Bust + Bib -> Layer 3: Minigame SVG)
+    let currentExpr = activeCase.loadout.boxCaught ? 'suspicious' : 'neutral';
+    const faceSlot = h('div', { class: 'treatment-face-slot', 'data-real-face': 'true' });
+    const mountClientFace = (expr) => {
+      clearNode(faceSlot);
+      faceSlot.appendChild(createFaceSvg(look, {
+        mode: 'consult',
+        mood: 'neutral',
+        expression: expr,
+        procedureMode: mode,
+        clues: [],
+        compact: false,
+      }));
+    };
+    mountClientFace(currentExpr);
+
+    const alignedFrame = h('div', { class: 'treatment-aligned-frame', 'data-aligned-frame': 'true' }, [
+      faceSlot,
+      createTreatmentBibSvg({ mode }),
+    ]);
+
+    const stageWrap = h('div', { class: `treatment-stage-wrap mode-${mode}`, 'data-treatment-stage': 'true' }, [
+      createTreatmentBackdropSvg({ mode }),
+      alignedFrame,
+    ]);
+
+    // 5. Fixed Bottom Secondary Action Button (flex-shrink: 0, >= 44px, bottom <= 844px)
+    const autoBtn = h('button', {
+      type: 'button',
+      class: 'btn btn-secondary paper-press treatment-auto-btn',
+      'data-act': 'auto-minigame',
+      text: 'ให้คลินิกจัดการออโต้',
+    });
+    const footer = h('div', { class: 'treatment-footer', 'data-treatment-footer': 'true' }, [autoBtn]);
+
+    const shell = h('div', { class: 'treatment-shell', 'data-treatment-shell': 'true' }, [
+      topbar,
+      bustBanner,
+      instructionBar,
+      stageWrap,
+      footer,
+    ]);
+    sceneRoot.append(shell);
 
     cleanupMinigame();
-    activeMinigameHandle = mountMinigame(mgHost, {
-      mode: activeCase.mode,
+    activeMinigameHandle = mountMinigame(alignedFrame, {
+      mode,
       loadout: activeCase.loadout,
+      stageHost: alignedFrame,
+      autoBtn,
       onSound: (s) => audio.play(s),
+      onStatusChange: (msg) => { statusTextEl.textContent = msg; },
+      onProgressChange: (pct, label) => {
+        progressFillEl.style.width = `${Math.round(pct)}%`;
+        if (label !== undefined) progressLabelEl.textContent = label;
+      },
+      onExpressionChange: (nextExpr) => {
+        if (!nextExpr || nextExpr === currentExpr) return;
+        currentExpr = nextExpr;
+        mountClientFace(currentExpr);
+      },
       onComplete: (scoreObj) => {
         const res = completeProcedure(state, data, scoreObj);
         if (res.ok) {
@@ -1957,6 +2035,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       sceneRoot.classList.toggle('consult-mode', isConsultRoom);
       sceneRoot.classList.toggle('pitch-mode', isPitchView);
       sceneRoot.classList.toggle('cabinet-prep-mode', isCabinetPrep);
+      sceneRoot.classList.toggle('treatment-mode', scene === 'minigame');
     }
     if (toastEl) toastEl.classList.toggle('in-consult', isConsultRoom);
 
@@ -1977,6 +2056,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
     render,
     showToast,
     getState: () => state,
+    getActiveRafCount: () => getActiveRafCount(),
     setSceneForQa: (nextScene, opts = {}) => {
       cleanupMinigame();
       if (opts.tab) activeTab = opts.tab;
@@ -2010,11 +2090,17 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       }
       if (nextScene === 'minigame') {
         const mode = opts.mode || 'inject';
+        const clientId = opts.clientId || 'cli_office_bride';
+        const gradeId = opts.gradeId || 'clinic_std';
+        const gradeSpec = getGradeSpec(data, gradeId) || getGradeSpec(data, 'clinic_std');
+        const client = getClientById(data, clientId);
         const courseMap = { inject: 'inj_std', incision: 'inc_std', surgery: 'sur_std' };
         state.activeConsult = null;
         state.activeCase = {
           caseId: `qa_mg_${mode}`,
-          clientId: 'cli_office_bride',
+          clientId,
+          displayName: client?.name || 'ลูกค้าคลินิก',
+          roleLabel: client?.role || '',
           mode,
           courseId: courseMap[mode] || 'inj_std',
           courseName: `เคสทดสอบโหมด${mode}`,
@@ -2025,21 +2111,21 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
           expectedStars: 3.8,
           revealedSecrets: [],
           loadout: {
-            gradeId: 'clinic_std',
-            gradeNum: 4,
-            gradeName: 'ของแท้คลินิกมาตรฐาน',
+            gradeId: gradeSpec?.id || gradeId,
+            gradeNum: gradeSpec?.grade || 4,
+            gradeName: gradeSpec?.name || 'ของแท้คลินิกมาตรฐาน',
             trickIds: [],
             effectiveCost: 850,
-            scoreBonus: 0,
-            jitter: 0,
+            scoreBonus: gradeSpec?.scoreBonus || 0,
+            jitter: Math.max(0, gradeSpec?.jitter || 0),
             extraTargets: 0,
             snagPenalty: 0,
             corridorScale: 1,
             pageRisk: 0,
             inspectRisk: 0,
             delayedChance: 0,
-            boxCaught: false,
-            boxCheckMessage: '',
+            boxCaught: Boolean(opts.boxCaught),
+            boxCheckMessage: opts.boxCheckMessage || '',
           },
         };
         scene = 'minigame';

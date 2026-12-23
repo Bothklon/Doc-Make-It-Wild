@@ -12,7 +12,7 @@ import {
 
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
-export const GAME_VERSION = '0.1.8';
+export const GAME_VERSION = '0.1.9';
 export const SAVE_VERSION = 1;
 
 export const GRADE_IDS = Object.freeze([

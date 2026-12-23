@@ -1,9 +1,10 @@
 /**
- * 3 Single-Handed Papercut SVG Minigames (inject / incision / surgery)
- * - Runs ~5-8s per round; rAF stops immediately on finish or destroy
- * - touch-action: none ONLY on the minigame <svg>
- * - Binds pointerup / pointercancel on window with activePointers guard + blur/visibilitychange/pagehide cleanup
- * - Pure scoring delegated to src/engine.js
+ * 3 Single-Handed Papercut SVG Minigames (inject / incision / surgery) — Doc, Make It Wild! (v0.1.9)
+ * - Overlay coordinates aligned 1:1 with createFaceSvg viewBox="44 36 200 218" (real client bust sits underneath)
+ * - Inject mode features Borderless Layered Papercut Syringe Poke FX with grade-matched liquid colors (0 blood)
+ * - Strict iOS Safari hardening: touch-action: none ONLY on <svg>, window pointerup/pointercancel, activePointers guard,
+ *   blur/visibilitychange/pagehide cleanup, cancelAnimationFrame + clearTimeout on transition timer
+ * - Pure scoring delegated to src/engine.js (unchanged formulas & balance)
  */
 
 import {
@@ -15,10 +16,169 @@ import {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-function sEl(tag, attrs = {}) {
+/** Active rAF loop counter for QA verification (must return to 0 outside minigame). */
+let activeRafCount = 0;
+
+export function getActiveRafCount() {
+  return activeRafCount;
+}
+
+/**
+ * Liquid color mapping for all 6 supply grade IDs from data/supplies.json.
+ * Strictly zero blood-red tones; all splash droplets use liquid color or soft aqua.
+ */
+export const SUPPLY_LIQUID_PALETTES = Object.freeze({
+  counterfeit: Object.freeze({
+    id: 'counterfeit',
+    label: 'ส้มขุ่น',
+    fill: '#E08242',
+    highlight: '#F5B076',
+    droplet: '#E89354',
+    plunger: '#D97B62',
+  }),
+  grey_import: Object.freeze({
+    id: 'grey_import',
+    label: 'เหลืองตุ่น',
+    fill: '#D8B14A',
+    highlight: '#F1D47E',
+    droplet: '#E0BD5C',
+    plunger: '#C9A148',
+  }),
+  economy_near_exp: Object.freeze({
+    id: 'economy_near_exp',
+    label: 'เขียวมินต์อ่อน',
+    fill: '#7AC4AE',
+    highlight: '#B2E2D3',
+    droplet: '#85CCB7',
+    plunger: '#5E9E8C',
+  }),
+  clinic_std: Object.freeze({
+    id: 'clinic_std',
+    label: 'เขียวมินต์ใส',
+    fill: '#4CA692',
+    highlight: '#86D3C1',
+    droplet: '#5BB6A2',
+    plunger: '#3E8A79',
+  }),
+  premium_vip: Object.freeze({
+    id: 'premium_vip',
+    label: 'ทองแชมเปญ',
+    fill: '#E9BF56',
+    highlight: '#FCE4A2',
+    droplet: '#F0CA6C',
+    plunger: '#D6A135',
+  }),
+  secret_lab: Object.freeze({
+    id: 'secret_lab',
+    label: 'ฟ้าอมทองประกาย',
+    fill: '#64C6DE',
+    highlight: '#B8ECFA',
+    droplet: '#77D2E8',
+    plunger: '#E9BF56',
+  }),
+});
+
+export function getSupplyLiquidPalette(gradeId) {
+  return SUPPLY_LIQUID_PALETTES[gradeId] || SUPPLY_LIQUID_PALETTES.clinic_std;
+}
+
+/**
+ * Pure deterministic helper computing syringe poke pose & FX parameters for Inject mode.
+ * @param {'perfect'|'good'|'miss'} tier
+ * @param {{ x: number, y: number, side?: 'left'|'right' }} target
+ * @param {{ x?: number, y?: number }} [tapOffset]
+ * @param {'left'|'right'} [side]
+ */
+export function computeSyringePokePose(tier, target = { x: 144, y: 141 }, tapOffset = { x: 0, y: 0 }, side = null) {
+  const tx = Number.isFinite(Number(target?.x)) ? Number(target.x) : 144;
+  const ty = Number.isFinite(Number(target?.y)) ? Number(target.y) : 141;
+  const resolvedSide = side === 'left' || side === 'right'
+    ? side
+    : (target?.side === 'left' || target?.side === 'right'
+      ? target.side
+      : (tx < 140 ? 'left' : 'right'));
+  const dir = resolvedSide === 'left' ? -1 : 1; // -1 enters from upper-left, +1 enters from upper-right
+  const baseAngle = dir * 35; // symmetric: -35 deg (left) or +35 deg (right)
+
+  const rawDx = Number.isFinite(Number(tapOffset?.x)) ? Number(tapOffset.x) : 0;
+  const rawDy = Number.isFinite(Number(tapOffset?.y)) ? Number(tapOffset.y) : 0;
+
+  if (tier === 'perfect') {
+    return {
+      tier: 'perfect',
+      side: resolvedSide,
+      tipX: tx,
+      tipY: ty,
+      offsetX: 0,
+      offsetY: 0,
+      angleDeg: baseAngle,
+      tiltDeltaDeg: 0,
+      plunger: 1,
+      sparkles: 3,
+      droplets: [],
+      shake: false,
+      expression: 'happy',
+      label: 'เป๊ะ!',
+    };
+  }
+
+  if (tier === 'good') {
+    const fallbackDx = dir * 5;
+    const fallbackDy = 3;
+    const dx = Math.abs(rawDx) > 0.5 ? clamp(rawDx, -8, 8) : fallbackDx;
+    const dy = Math.abs(rawDy) > 0.5 ? clamp(rawDy, -8, 8) : fallbackDy;
+    return {
+      tier: 'good',
+      side: resolvedSide,
+      tipX: Number((tx + dx).toFixed(2)),
+      tipY: Number((ty + dy).toFixed(2)),
+      offsetX: Number(dx.toFixed(2)),
+      offsetY: Number(dy.toFixed(2)),
+      angleDeg: baseAngle + dir * 4,
+      tiltDeltaDeg: 4,
+      plunger: 0.65,
+      sparkles: 1,
+      droplets: [],
+      shake: false,
+      expression: 'neutral',
+      label: 'พอไหว',
+    };
+  }
+
+  // tier === 'miss'
+  const missDx = Math.abs(rawDx) > 1 ? clamp(rawDx, -12, 12) : dir * 10;
+  const missDy = Math.abs(rawDy) > 1 ? clamp(rawDy, -10, 10) : 6;
+  const tiltDeltaDeg = 15; // strictly within 12..18 deg
+  return {
+    tier: 'miss',
+    side: resolvedSide,
+    tipX: Number((tx + missDx).toFixed(2)),
+    tipY: Number((ty + missDy).toFixed(2)),
+    offsetX: Number(missDx.toFixed(2)),
+    offsetY: Number(missDy.toFixed(2)),
+    angleDeg: baseAngle + dir * tiltDeltaDeg,
+    tiltDeltaDeg,
+    plunger: 0.35,
+    sparkles: 0,
+    droplets: [
+      { dx: -dir * 9, dy: -8, r: 2.6 },
+      { dx: -dir * 14, dy: -2, r: 2.0 },
+    ],
+    shake: true,
+    expression: 'awkward',
+    label: 'เฉี่ยว!',
+  };
+}
+
+function sEl(tag, attrs = {}, children = []) {
   const n = document.createElementNS(SVG_NS, tag);
   for (const [k, v] of Object.entries(attrs)) {
-    if (v !== null && v !== undefined) n.setAttribute(k, String(v));
+    if (v === null || v === undefined) continue;
+    n.setAttribute(k, String(v));
+  }
+  const list = Array.isArray(children) ? children : [children];
+  for (const c of list) {
+    if (c) n.appendChild(c);
   }
   return n;
 }
@@ -26,59 +186,162 @@ function sEl(tag, attrs = {}) {
 function getSvgPoint(svg, clientX, clientY) {
   const rect = svg.getBoundingClientRect();
   const vb = svg.viewBox.baseVal;
-  const x = ((clientX - rect.left) / Math.max(1, rect.width)) * vb.width;
-  const y = ((clientY - rect.top) / Math.max(1, rect.height)) * vb.height;
+  const x = vb.x + ((clientX - rect.left) / Math.max(1, rect.width)) * vb.width;
+  const y = vb.y + ((clientY - rect.top) / Math.max(1, rect.height)) * vb.height;
   return { x, y };
 }
 
-function drawBasePaperFace(svg) {
-  svg.append(
-    sEl('rect', { x: 0, y: 0, width: 320, height: 270, rx: 14, fill: '#F7EFE0' }),
-    sEl('path', {
-      d: 'M86,62 L92,168 L128,218 L160,228 L192,218 L228,168 L234,62 C234,34 202,22 160,22 C118,22 86,34 86,62 Z',
-      fill: '#F5D6BE',
-      stroke: '#2C2520',
-      'stroke-width': 2.4,
-    }),
-    sEl('ellipse', { cx: 126, cy: 108, rx: 12, ry: 7, fill: '#FFFDF9', stroke: '#2C2520', 'stroke-width': 1.8 }),
-    sEl('circle', { cx: 126, cy: 108, r: 4, fill: '#2C2520' }),
-    sEl('ellipse', { cx: 194, cy: 108, rx: 12, ry: 7, fill: '#FFFDF9', stroke: '#2C2520', 'stroke-width': 1.8 }),
-    sEl('circle', { cx: 194, cy: 108, r: 4, fill: '#2C2520' }),
-    sEl('path', { d: 'M160,112 L154,142 L166,144', fill: 'none', stroke: '#8C624A', 'stroke-width': 2.2, 'stroke-linecap': 'round' }),
-    sEl('path', { d: 'M138,176 Q160,188 182,176', fill: 'none', stroke: '#2C2520', 'stroke-width': 2.2, 'stroke-linecap': 'round' })
-  );
+function createStarPolygon(cx, cy, outerR, innerR, fill) {
+  const pts = [];
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i * Math.PI) / 4;
+    const r = i % 2 === 0 ? outerR : innerR;
+    pts.push(`${(cx + Math.cos(a) * r).toFixed(1)},${(cy + Math.sin(a) * r).toFixed(1)}`);
+  }
+  return sEl('polygon', { points: pts.join(' '), fill, stroke: 'none' });
 }
 
 /**
- * Mounts one of the 3 SVG minigames into `container`.
- * Returns { destroy(), finishAuto() }.
+ * Draws a cute Borderless Layered Papercut Cartoon Syringe whose blunt rounded tip sits at local (0, 0)
+ * and barrel extends upward along -Y so rotating around (0,0) aims naturally at the cheek/target.
  */
-export function mountMinigame(container, { mode = 'inject', loadout = {}, onComplete, onSound } = {}) {
-  while (container.firstChild) container.removeChild(container.firstChild);
+function createPapercutSyringeGroup(palette, plungerRatio = 0.2) {
+  const g = sEl('g', {
+    class: 'syringe-poke-group',
+    'data-syringe-fx': 'true',
+    'data-liquid-grade': palette.id,
+    'data-liquid-color': palette.fill,
+  });
+
+  // Barrel geometry: tip at y=0, blunt rounded tip y=0..-9, barrel y=-9..-47, plunger slides inward
+  const liquidMaxH = 26;
+  const liquidH = Math.max(4, liquidMaxH * (1 - clamp(plungerRatio, 0, 1) * 0.78));
+  const liquidY = -10 - liquidH;
+  const plungerShift = clamp(plungerRatio, 0, 1) * 18;
+
+  // Flat layered shadow behind barrel (no filter/blur)
+  const shadowLayer = sEl('g', { transform: 'translate(2.2 2.6)', opacity: '0.16' }, [
+    sEl('rect', { x: -7.5, y: -46, width: 15, height: 37, rx: 5, fill: '#142030', stroke: 'none' }),
+    sEl('rect', { x: -2.2, y: -10, width: 4.4, height: 10, rx: 2.2, fill: '#142030', stroke: 'none' }),
+  ]);
+
+  // Plunger rod & pastel thumb cap
+  const plungerGroup = sEl('g', {
+    class: 'syringe-plunger',
+    transform: `translate(0 ${plungerShift.toFixed(1)})`,
+  }, [
+    sEl('rect', { x: -2.3, y: -62, width: 4.6, height: 22, rx: 2, fill: '#DCE6E2', stroke: 'none' }),
+    sEl('rect', { x: -8, y: -66, width: 16, height: 5.5, rx: 2.7, fill: palette.plunger, stroke: 'none' }),
+    sEl('rect', { x: -5.5, y: -42, width: 11, height: 3.4, rx: 1.5, fill: '#4A7C6F', stroke: 'none' }),
+  ]);
+
+  // Cute blunt rounded cartoon nozzle tip (non-scary beauty applicator tip)
+  const tipGroup = sEl('g', {}, [
+    sEl('rect', { x: -3.2, y: -12, width: 6.4, height: 6, rx: 2.4, fill: '#C8DBD4', stroke: 'none' }),
+    sEl('rect', { x: -1.7, y: -7, width: 3.4, height: 7.5, rx: 1.7, fill: '#94B3A9', stroke: 'none' }),
+  ]);
+
+  // Translucent chubby barrel + grade-matched liquid + diagonal paper sheen + faint scale ticks
+  const barrelGroup = sEl('g', {}, [
+    sEl('rect', { x: -7.5, y: -46, width: 15, height: 36, rx: 5, fill: '#F7FBF9', 'fill-opacity': '0.92', stroke: 'none' }),
+    // Liquid chamber (matches real supply grade color)
+    sEl('rect', {
+      x: -5.6,
+      y: liquidY.toFixed(1),
+      width: 11.2,
+      height: liquidH.toFixed(1),
+      rx: 3,
+      fill: palette.fill,
+      'data-syringe-liquid': 'true',
+      stroke: 'none',
+    }),
+    // Liquid top highlight
+    sEl('rect', {
+      x: -4.2,
+      y: (liquidY + 1.2).toFixed(1),
+      width: 3.2,
+      height: Math.max(2, liquidH - 2.4).toFixed(1),
+      rx: 1.5,
+      fill: palette.highlight,
+      opacity: '0.78',
+      stroke: 'none',
+    }),
+    // Barrel finger flange
+    sEl('rect', { x: -10.5, y: -48, width: 21, height: 4.5, rx: 2.2, fill: '#E3ECE8', stroke: 'none' }),
+    // Diagonal white reflection strip
+    sEl('polygon', { points: '-5.8,-42 -2.6,-42 -4.8,-13 -6.4,-13', fill: '#FFFFFF', opacity: '0.52', stroke: 'none' }),
+    // Faint measurement scale ticks (borderless rects)
+    sEl('rect', { x: 2.6, y: -38, width: 3.4, height: 1.1, rx: 0.5, fill: '#6D857E', opacity: '0.55', stroke: 'none' }),
+    sEl('rect', { x: 2.6, y: -31, width: 4.2, height: 1.1, rx: 0.5, fill: '#6D857E', opacity: '0.55', stroke: 'none' }),
+    sEl('rect', { x: 2.6, y: -24, width: 3.4, height: 1.1, rx: 0.5, fill: '#6D857E', opacity: '0.55', stroke: 'none' }),
+    sEl('rect', { x: 2.6, y: -17, width: 4.2, height: 1.1, rx: 0.5, fill: '#6D857E', opacity: '0.55', stroke: 'none' }),
+  ]);
+
+  g.append(shadowLayer, plungerGroup, tipGroup, barrelGroup);
+  return { group: g, plungerGroup };
+}
+
+/**
+ * Mounts one of the 3 SVG minigames onto a layered stage host.
+ * Backward compatible with mountMinigame(container, opts) and supports split hosts:
+ * { mode, loadout, onComplete, onSound, onExpressionChange, onStatusChange, onProgressChange, stageHost, autoBtn }
+ */
+export function mountMinigame(container, {
+  mode = 'inject',
+  loadout = {},
+  onComplete,
+  onSound,
+  onExpressionChange,
+  onStatusChange,
+  onProgressChange,
+  stageHost = null,
+  autoBtn = null,
+} = {}) {
+  const host = stageHost || container;
+  let internalStatus = null;
+  let internalAutoBtn = autoBtn;
+
+  if (!stageHost) {
+    while (container.firstChild) container.removeChild(container.firstChild);
+    internalStatus = document.createElement('div');
+    internalStatus.className = 'minigame-status';
+    internalAutoBtn = document.createElement('button');
+    internalAutoBtn.type = 'button';
+    internalAutoBtn.className = 'btn btn-secondary minigame-auto-btn';
+    internalAutoBtn.textContent = 'ให้คลินิกจัดการออโต้';
+  }
 
   const svg = sEl('svg', {
-    viewBox: '0 0 320 270',
+    viewBox: '44 36 200 218',
     class: `minigame-svg minigame-${mode}`,
     role: 'application',
     'aria-label': `มินิเกม ${mode}`,
   });
-  // Strict guardrail: touch-action: none ONLY on minigame SVG
+  // Strict iOS Safari guardrail: touch-action: none ONLY on the minigame <svg>
   svg.style.touchAction = 'none';
-  drawBasePaperFace(svg);
 
-  const statusLine = document.createElement('div');
-  statusLine.className = 'minigame-status';
+  if (stageHost) {
+    host.appendChild(svg);
+  } else {
+    container.append(internalStatus, svg, internalAutoBtn);
+  }
 
-  const autoBtn = document.createElement('button');
-  autoBtn.type = 'button';
-  autoBtn.className = 'btn btn-secondary minigame-auto-btn';
-  autoBtn.textContent = 'ให้คลินิกจัดการออโต้';
-
-  container.append(statusLine, svg, autoBtn);
+  const setStatus = (msg) => {
+    if (internalStatus) internalStatus.textContent = msg;
+    if (typeof onStatusChange === 'function') onStatusChange(msg);
+  };
+  const setProgress = (pct, label) => {
+    if (typeof onProgressChange === 'function') onProgressChange(clamp(pct, 0, 100), label);
+  };
+  const setExpr = (expr) => {
+    if (typeof onExpressionChange === 'function') onExpressionChange(expr);
+  };
 
   let destroyed = false;
   let finished = false;
   let rafId = 0;
+  let transitionTimer = null;
+  let exprResetTimer = null;
   const activePointers = new Set();
   const cleanups = [];
 
@@ -87,10 +350,42 @@ export function mountMinigame(container, { mode = 'inject', loadout = {}, onComp
     cleanups.push(() => window.removeEventListener(type, fn, opts));
   }
 
+  function startRaf(loopFn) {
+    if (destroyed || finished || rafId) return;
+    activeRafCount += 1;
+    const wrapped = (now) => {
+      if (destroyed || finished) {
+        rafId = 0;
+        activeRafCount = Math.max(0, activeRafCount - 1);
+        return;
+      }
+      const keepGoing = loopFn(now);
+      if (keepGoing === false || destroyed || finished) {
+        rafId = 0;
+        activeRafCount = Math.max(0, activeRafCount - 1);
+        return;
+      }
+      rafId = requestAnimationFrame(wrapped);
+    };
+    rafId = requestAnimationFrame(wrapped);
+  }
+
   function stopLoop() {
     if (rafId) {
       cancelAnimationFrame(rafId);
       rafId = 0;
+      activeRafCount = Math.max(0, activeRafCount - 1);
+    }
+  }
+
+  function clearTimers() {
+    if (transitionTimer) {
+      clearTimeout(transitionTimer);
+      transitionTimer = null;
+    }
+    if (exprResetTimer) {
+      clearTimeout(exprResetTimer);
+      exprResetTimer = null;
     }
   }
 
@@ -98,6 +393,7 @@ export function mountMinigame(container, { mode = 'inject', loadout = {}, onComp
     if (destroyed) return;
     destroyed = true;
     stopLoop();
+    clearTimers();
     activePointers.clear();
     for (const fn of cleanups) {
       try { fn(); } catch {}
@@ -113,74 +409,265 @@ export function mountMinigame(container, { mode = 'inject', loadout = {}, onComp
   }
 
   function finishAuto() {
+    if (finished || destroyed) return;
+    stopLoop();
+    clearTimers();
+    activePointers.clear();
     const baseAuto = clamp(Math.round(74 + (Number(loadout.scoreBonus) || 0) * 0.5), 25, 92);
     const stars = baseAuto >= 88 ? 5 : baseAuto >= 72 ? 4 : baseAuto >= 54 ? 3 : 2;
     if (onSound) onSound('tap');
     complete({ score: baseAuto, stars, autoResolved: true });
   }
 
-  autoBtn.addEventListener('click', finishAuto);
+  if (internalAutoBtn) {
+    internalAutoBtn.addEventListener('click', finishAuto);
+    cleanups.push(() => internalAutoBtn.removeEventListener('click', finishAuto));
+  }
 
-  // Expose active pointer state for QA verification
+  // Expose QA inspection hooks
   svg.__getActivePointerCount = () => activePointers.size;
+  svg.__getActiveRafCount = () => activeRafCount;
 
   const jitter = Math.max(0, Number(loadout.jitter) || 0);
   const scoreBonus = Number(loadout.scoreBonus) || 0;
+  const palette = getSupplyLiquidPalette(loadout.gradeId);
 
-  /* ---------------- MODE 1: INJECT ---------------- */
+  /* ---------------- MODE 1: INJECT (4+ cheek/forehead/chin targets + Syringe Poke FX) ---------------- */
   if (mode === 'inject') {
+    // Coordinates strictly avoid eyes (y: 109..125) on createFaceSvg viewBox="44 36 200 218"
     const baseTargets = [
-      { x: 118, y: 146 },
-      { x: 202, y: 146 },
-      { x: 160, y: 74 },
-      { x: 160, y: 196 },
+      { x: 116, y: 141, side: 'left', area: 'แก้มซ้าย' },
+      { x: 172, y: 141, side: 'right', area: 'แก้มขวา' },
+      { x: 144, y: 84, side: 'right', area: 'หน้าผาก' },
+      { x: 144, y: 164, side: 'left', area: 'คาง' },
+      { x: 122, y: 88, side: 'left', area: 'ขมับซ้าย' },
     ];
-    const targetCount = clamp(3 + (Number(loadout.extraTargets) || 0), 2, 4);
+    const extra = Math.max(0, Number(loadout.extraTargets) || 0);
+    const targetCount = clamp(4 + extra, 4, 5);
     const targets = baseTargets.slice(0, targetCount);
+
     let idx = 0;
     const taps = [];
     let phase = 0;
+    let tapLockUntil = 0;
+    let activePoke = null; // { startMs, durationMs, pose, node, plungerNode, fxGroup }
 
-    const ringGroup = sEl('g');
-    const goalCircle = sEl('circle', { cx: targets[0].x, cy: targets[0].y, r: 18, fill: 'rgba(74,124,111,0.18)', stroke: '#3E7A69', 'stroke-width': 2.6, 'stroke-dasharray': '4 3' });
-    const shrinkRing = sEl('circle', { cx: targets[0].x, cy: targets[0].y, r: 44, fill: 'none', stroke: '#E07A5F', 'stroke-width': 3.5 });
-    const centerDot = sEl('circle', { cx: targets[0].x, cy: targets[0].y, r: 5, fill: '#3E7A69' });
+    const stampsLayer = sEl('g', { 'data-layer': 'stamps' });
+    const ringGroup = sEl('g', { 'data-layer': 'target-ring' });
+    const fxLayer = sEl('g', { 'data-layer': 'syringe-fx' });
+
+    const goalR = clamp(12.5 + (scoreBonus > 0 ? 1.8 : 0), 11, 15);
+    const goalCircle = sEl('circle', {
+      cx: targets[0].x,
+      cy: targets[0].y,
+      r: goalR.toFixed(1),
+      fill: 'rgba(74,124,111,0.18)',
+      stroke: '#3E7A69',
+      'stroke-width': 2.0,
+      'stroke-dasharray': '3.5 2.5',
+    });
+    const shrinkRing = sEl('circle', {
+      cx: targets[0].x,
+      cy: targets[0].y,
+      r: '28',
+      fill: 'none',
+      stroke: '#E07A5F',
+      'stroke-width': 2.6,
+    });
+    const centerDot = sEl('circle', {
+      cx: targets[0].x,
+      cy: targets[0].y,
+      r: '3.2',
+      fill: '#3E7A69',
+      stroke: 'none',
+    });
     ringGroup.append(goalCircle, shrinkRing, centerDot);
-    svg.appendChild(ringGroup);
+    svg.append(stampsLayer, ringGroup, fxLayer);
 
-    statusLine.textContent = `แตะตอนวงสีส้มหดพอดีเส้นประ (จุด 1/${targetCount})`;
+    setStatus(`แตะตอนวงส้มหดพอดีเส้นประ · ${targets[0].area} (จุด 1/${targetCount})`);
+    setProgress(0, `0/${targetCount} จุด`);
 
     let lastTs = performance.now();
-    const speed = 1.25 + jitter * 0.9;
+    const speed = 1.18 + jitter * 0.85;
 
-    function tick(now) {
-      if (destroyed || finished) return;
+    function spawnPokeFx(pose, nowMs) {
+      while (fxLayer.firstChild) fxLayer.removeChild(fxLayer.firstChild);
+
+      const fxWrap = sEl('g', { 'data-poke-tier': pose.tier });
+      const { group: syrGroup, plungerGroup } = createPapercutSyringeGroup(palette, 0.1);
+      syrGroup.setAttribute('transform', `translate(${pose.tipX} ${pose.tipY}) rotate(${pose.angleDeg})`);
+
+      // Soft impact ripple ring (no red blood)
+      const rippleCol = pose.tier === 'miss' ? '#E89B54' : (pose.tier === 'perfect' ? '#58B09C' : '#E8B84B');
+      const ripple = sEl('circle', {
+        cx: pose.tipX,
+        cy: pose.tipY,
+        r: '6',
+        fill: 'none',
+        stroke: rippleCol,
+        'stroke-width': 1.4,
+        opacity: '0.85',
+      });
+      fxWrap.appendChild(ripple);
+
+      // Sparkles for perfect/good
+      if (pose.sparkles > 0) {
+        const offsets = [
+          [-12, -10, 5.2],
+          [12, -8, 4.4],
+          [0, -15, 3.8],
+        ].slice(0, pose.sparkles);
+        for (const [ox, oy, sr] of offsets) {
+          fxWrap.appendChild(createStarPolygon(pose.tipX + ox, pose.tipY + oy, sr, sr * 0.42, '#F5C451'));
+        }
+      }
+
+      // Splash droplets for miss (uses liquid color or soft aqua — NEVER blood red!)
+      for (const d of pose.droplets) {
+        fxWrap.appendChild(sEl('circle', {
+          cx: (pose.tipX + d.dx).toFixed(1),
+          cy: (pose.tipY + d.dy).toFixed(1),
+          r: String(d.r),
+          fill: palette.droplet,
+          'data-splash-droplet': 'true',
+          'data-droplet-color': palette.droplet,
+          stroke: 'none',
+        }));
+      }
+
+      // Floating short feedback badge
+      const pillBg = pose.tier === 'perfect' ? '#3E7A69' : (pose.tier === 'good' ? '#C78A22' : '#D97B48');
+      const badgeY = Math.max(48, pose.tipY - 22);
+      const badgeG = sEl('g', { transform: `translate(${pose.tipX} ${badgeY})`, 'data-poke-label': pose.label }, [
+        sEl('rect', { x: -20, y: -9, width: 40, height: 17, rx: 8.5, fill: pillBg, stroke: 'none' }),
+        (() => {
+          const t = sEl('text', {
+            x: 0,
+            y: 3,
+            'text-anchor': 'middle',
+            fill: '#FFFDF8',
+            'font-size': '9.5',
+            'font-weight': '800',
+            stroke: 'none',
+          });
+          t.textContent = pose.label;
+          return t;
+        })(),
+      ]);
+
+      fxWrap.append(syrGroup, badgeG);
+      fxLayer.appendChild(fxWrap);
+
+      activePoke = {
+        startMs: nowMs,
+        durationMs: 380,
+        pose,
+        syrGroup,
+        plungerGroup,
+        ripple,
+        fxWrap,
+      };
+    }
+
+    startRaf((now) => {
       const dt = Math.min(0.05, (now - lastTs) / 1000);
       lastTs = now;
-      phase = (phase + dt * speed) % 1;
-      const jOffset = jitter > 0 ? Math.sin(now * 0.025) * jitter * 6 : 0;
-      const r = clamp(48 - phase * 38 + jOffset, 8, 52);
-      shrinkRing.setAttribute('r', r.toFixed(1));
-      rafId = requestAnimationFrame(tick);
-    }
-    rafId = requestAnimationFrame(tick);
+
+      if (idx < targetCount) {
+        phase = (phase + dt * speed) % 1;
+        const jOffset = jitter > 0 ? Math.sin(now * 0.028) * jitter * 4.2 : 0;
+        const r = clamp(30 - phase * 23 + jOffset, 5.5, 33);
+        shrinkRing.setAttribute('r', r.toFixed(1));
+        if (jitter >= 0.25) {
+          const jx = Math.sin(now * 0.032) * jitter * 2.2;
+          const jy = Math.cos(now * 0.027) * jitter * 1.6;
+          shrinkRing.setAttribute('cx', (targets[idx].x + jx).toFixed(1));
+          shrinkRing.setAttribute('cy', (targets[idx].y + jy).toFixed(1));
+        }
+      }
+
+      if (activePoke) {
+        const p = clamp((now - activePoke.startMs) / activePoke.durationMs, 0, 1);
+        const { pose, syrGroup, plungerGroup, ripple, fxWrap } = activePoke;
+        // Approach -> press -> slight lift
+        const travel = p < 0.28
+          ? (1 - p / 0.28) * 14
+          : (p > 0.78 ? ((p - 0.78) / 0.22) * 8 : 0);
+        const shakeAngle = pose.shake && p >= 0.2 && p <= 0.75 ? Math.sin(p * 38) * 4.5 : 0;
+        const rad = ((pose.angleDeg - 90) * Math.PI) / 180;
+        const bx = pose.tipX + Math.cos(rad) * travel;
+        const by = pose.tipY + Math.sin(rad) * travel;
+        syrGroup.setAttribute('transform', `translate(${bx.toFixed(1)} ${by.toFixed(1)}) rotate(${(pose.angleDeg + shakeAngle).toFixed(1)})`);
+
+        const plungeP = p < 0.25 ? 0 : clamp((p - 0.25) / 0.45, 0, 1);
+        plungerGroup.setAttribute('transform', `translate(0 ${(plungeP * pose.plunger * 18).toFixed(1)})`);
+        ripple.setAttribute('r', (6 + p * 14).toFixed(1));
+        ripple.setAttribute('opacity', (1 - p).toFixed(2));
+        if (p > 0.82) {
+          fxWrap.setAttribute('opacity', ((1 - p) / 0.18).toFixed(2));
+        }
+        if (p >= 1) {
+          while (fxLayer.firstChild) fxLayer.removeChild(fxLayer.firstChild);
+          activePoke = null;
+        }
+      }
+
+      return true;
+    });
 
     const onDown = (e) => {
-      if (finished || destroyed) return;
-      activePointers.add(e.pointerId);
-      const curR = Number(shrinkRing.getAttribute('r')) || 30;
-      const errorRatio = Math.abs(curR - 18) / 26;
-      taps.push({ errorRatio });
-      if (onSound) onSound('tap');
+      if (finished || destroyed || idx >= targetCount) return;
+      const nowMs = performance.now();
+      if (nowMs < tapLockUntil) return; // 180ms rapid-tap guard
+      tapLockUntil = nowMs + 180;
 
-      // Stamp cute star sticker at tapped spot
-      svg.appendChild(sEl('circle', { cx: targets[idx].x, cy: targets[idx].y, r: 7, fill: '#F2C14E', stroke: '#8A5B14', 'stroke-width': 1.4 }));
+      activePointers.add(e.pointerId);
+      const curTarget = targets[idx];
+      const pt = getSvgPoint(svg, e.clientX, e.clientY);
+      const curR = Number(shrinkRing.getAttribute('r')) || 22;
+      const errorRatio = Math.abs(curR - goalR) / 16.5;
+      taps.push({ errorRatio });
+
+      const tier = errorRatio <= 0.28 ? 'perfect' : (errorRatio <= 0.62 ? 'good' : 'miss');
+      const pose = computeSyringePokePose(
+        tier,
+        curTarget,
+        { x: pt.x - curTarget.x, y: pt.y - curTarget.y },
+        curTarget.side
+      );
+
+      if (onSound) onSound(tier === 'miss' ? 'oops' : 'tap');
+      setExpr(pose.expression);
+      if (exprResetTimer) clearTimeout(exprResetTimer);
+      exprResetTimer = setTimeout(() => {
+        if (!destroyed && !finished) setExpr('neutral');
+      }, 420);
+
+      spawnPokeFx(pose, nowMs);
+
+      // Leave cute star or mini star plaster on completed point
+      if (tier === 'miss') {
+        stampsLayer.appendChild(sEl('g', { transform: `translate(${curTarget.x} ${curTarget.y}) rotate(-12)` }, [
+          sEl('rect', { x: -7, y: -3, width: 14, height: 6, rx: 2, fill: '#F3DFB8', stroke: 'none' }),
+          createStarPolygon(0, 0, 2.4, 1.1, '#E07A5F'),
+        ]));
+      } else {
+        stampsLayer.appendChild(createStarPolygon(curTarget.x, curTarget.y, 4.6, 2.1, '#F2C14E'));
+      }
 
       idx += 1;
+      setProgress((idx / targetCount) * 100, `${idx}/${targetCount} จุด`);
+
       if (idx >= targetCount) {
-        complete(scoreInjectionTaps(taps, { expectedTargets: targetCount, scoreBonus }));
+        ringGroup.setAttribute('visibility', 'hidden');
+        setStatus(`ฉีดครบ ${targetCount}/${targetCount} จุดแล้ว กำลังเช็กผล...`);
+        transitionTimer = setTimeout(() => {
+          transitionTimer = null;
+          complete(scoreInjectionTaps(taps, { expectedTargets: targetCount, scoreBonus }));
+        }, 380);
         return;
       }
+
       goalCircle.setAttribute('cx', targets[idx].x);
       goalCircle.setAttribute('cy', targets[idx].y);
       shrinkRing.setAttribute('cx', targets[idx].x);
@@ -188,7 +675,7 @@ export function mountMinigame(container, { mode = 'inject', loadout = {}, onComp
       centerDot.setAttribute('cx', targets[idx].x);
       centerDot.setAttribute('cy', targets[idx].y);
       phase = 0;
-      statusLine.textContent = `แตะตอนวงสีส้มหดพอดีเส้นประ (จุด ${idx + 1}/${targetCount})`;
+      setStatus(`แตะตอนวงส้มหดพอดีเส้นประ · ${targets[idx].area} (จุด ${idx + 1}/${targetCount})`);
     };
 
     const onUpOrCancel = (e) => {
@@ -196,49 +683,107 @@ export function mountMinigame(container, { mode = 'inject', loadout = {}, onComp
       activePointers.delete(e.pointerId);
     };
 
+    const onInterrupt = () => {
+      activePointers.clear();
+      stopLoop();
+      clearTimers();
+    };
+
     svg.addEventListener('pointerdown', onDown);
     cleanups.push(() => svg.removeEventListener('pointerdown', onDown));
     addWindowListener('pointerup', onUpOrCancel);
     addWindowListener('pointercancel', onUpOrCancel);
-    addWindowListener('blur', () => activePointers.clear());
-    addWindowListener('pagehide', () => activePointers.clear());
-    const onVis = () => { if (document.hidden) activePointers.clear(); };
+    addWindowListener('blur', onInterrupt);
+    addWindowListener('pagehide', onInterrupt);
+    const onVis = () => { if (document.hidden) onInterrupt(); };
     document.addEventListener('visibilitychange', onVis);
     cleanups.push(() => document.removeEventListener('visibilitychange', onVis));
   }
 
-  /* ---------------- MODE 2: INCISION ---------------- */
+  /* ---------------- MODE 2: INCISION (Brow/Eyelid Comedy Guide + Cosmetic Stylus) ---------------- */
   else if (mode === 'incision') {
+    // Arch cleanly ABOVE brows/eyes (y=94..102) on createFaceSvg viewBox="44 36 200 218"
     const waypoints = [
-      { x: 96, y: 126 },
-      { x: 120, y: 112 },
-      { x: 148, y: 108 },
-      { x: 176, y: 114 },
-      { x: 204, y: 126 },
-      { x: 224, y: 138 },
+      { x: 106, y: 102 },
+      { x: 124, y: 95 },
+      { x: 144, y: 93 },
+      { x: 164, y: 95 },
+      { x: 182, y: 102 },
     ];
-    const corridorWidth = Math.round(28 * (Number(loadout.corridorScale) || 1));
+    const corridorWidth = Math.round(16 * (Number(loadout.corridorScale) || 1));
     const pathD = waypoints.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' ');
 
-    svg.append(
-      sEl('path', { d: pathD, fill: 'none', stroke: 'rgba(186,143,93,0.34)', 'stroke-width': corridorWidth, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
-      sEl('path', { d: pathD, fill: 'none', stroke: '#8F6438', 'stroke-width': 3, 'stroke-dasharray': '7 6', 'stroke-linecap': 'round' }),
-      sEl('circle', { cx: waypoints[0].x, cy: waypoints[0].y, r: 9, fill: '#4A7C6F', stroke: '#FFF9EF', 'stroke-width': 2 }),
-      sEl('circle', { cx: waypoints[waypoints.length - 1].x, cy: waypoints[waypoints.length - 1].y, r: 9, fill: '#E07A5F', stroke: '#FFF9EF', 'stroke-width': 2 })
-    );
+    const guideLane = sEl('path', {
+      d: pathD,
+      fill: 'none',
+      stroke: 'rgba(74,124,111,0.22)',
+      'stroke-width': corridorWidth,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+    });
+    const guideDash = sEl('path', {
+      d: pathD,
+      fill: 'none',
+      stroke: '#D97156',
+      'stroke-width': 2.2,
+      'stroke-dasharray': '4.5 3.5',
+      'stroke-linecap': 'round',
+    });
+    // Direction chevron arrow along midpoint
+    const dirArrow = sEl('polygon', {
+      points: '141,89 148,93 141,97 143,93',
+      fill: '#3E7A69',
+      stroke: 'none',
+    });
+    const startDot = sEl('circle', { cx: waypoints[0].x, cy: waypoints[0].y, r: 6.5, fill: '#4A7C6F', stroke: '#FFFDF8', 'stroke-width': 1.4 });
+    const endDot = sEl('circle', { cx: waypoints[waypoints.length - 1].x, cy: waypoints[waypoints.length - 1].y, r: 6.5, fill: '#E07A5F', stroke: '#FFFDF8', 'stroke-width': 1.4 });
 
-    const tracePath = sEl('path', { d: '', fill: 'none', stroke: '#2F6F5E', 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
-    svg.appendChild(tracePath);
+    const tracePath = sEl('path', {
+      d: '',
+      fill: 'none',
+      stroke: '#3E8A79',
+      'stroke-width': 3.2,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      'data-incision-trace': 'true',
+    });
 
-    statusLine.textContent = 'ลากนิ้วเดียวจากจุดเขียวไปจุดส้มตามเส้นรอยปะกระดาษคราฟต์';
+    // Cute cosmetic pen / cotton swab cursor following finger (0 blood)
+    const stylusGroup = sEl('g', {
+      visibility: 'hidden',
+      'data-cosmetic-stylus': 'true',
+    }, [
+      sEl('polygon', { points: '0,0 5,-8 14,-22 10,-25 1,-11', fill: '#F3DFC1', stroke: 'none' }),
+      sEl('circle', { cx: 0, cy: 0, r: 3.2, fill: '#FFFDF8', stroke: 'none' }),
+      sEl('polygon', { points: '10,-25 14,-22 18,-28 14,-31', fill: '#4A7C6F', stroke: 'none' }),
+    ]);
+
+    const sparkLayer = sEl('g');
+    svg.append(guideLane, guideDash, dirArrow, startDot, endDot, tracePath, sparkLayer, stylusGroup);
+
+    setStatus('ลากนิ้วเดียวตามเส้นประเหนือคิ้ว จากจุดเขียวไปจุดส้ม');
+    setProgress(0, 'พร้อมลากแนว');
+
     const samples = [];
     let drawingPointerId = null;
+    let lastSparkIdx = 0;
+
+    const minDistToWaypoints = (pt) => {
+      let best = Infinity;
+      for (const w of waypoints) {
+        const d = Math.hypot(pt.x - w.x, pt.y - w.y);
+        if (d < best) best = d;
+      }
+      return best;
+    };
 
     const finishTrace = () => {
       if (drawingPointerId === null) return;
       drawingPointerId = null;
       activePointers.clear();
+      stylusGroup.setAttribute('visibility', 'hidden');
       if (samples.length >= 2) {
+        setProgress(100, 'ลากครบแล้ว');
         complete(scoreIncisionPath(samples, waypoints, corridorWidth, {
           scoreBonus,
           snagPenalty: Number(loadout.snagPenalty) || 0,
@@ -248,13 +793,17 @@ export function mountMinigame(container, { mode = 'inject', loadout = {}, onComp
     };
 
     const onDown = (e) => {
-      if (finished || destroyed) return;
+      if (finished || destroyed || drawingPointerId !== null) return;
       activePointers.add(e.pointerId);
       drawingPointerId = e.pointerId;
       samples.length = 0;
+      lastSparkIdx = 0;
+      while (sparkLayer.firstChild) sparkLayer.removeChild(sparkLayer.firstChild);
       const pt = getSvgPoint(svg, e.clientX, e.clientY);
       samples.push(pt);
       tracePath.setAttribute('d', `M${pt.x.toFixed(1)},${pt.y.toFixed(1)}`);
+      stylusGroup.setAttribute('visibility', 'visible');
+      stylusGroup.setAttribute('transform', `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`);
       if (onSound) onSound('paperCut');
     };
 
@@ -264,6 +813,16 @@ export function mountMinigame(container, { mode = 'inject', loadout = {}, onComp
       samples.push(pt);
       const prev = tracePath.getAttribute('d') || '';
       tracePath.setAttribute('d', `${prev} L${pt.x.toFixed(1)},${pt.y.toFixed(1)}`);
+      stylusGroup.setAttribute('transform', `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`);
+
+      const offLane = minDistToWaypoints(pt) > corridorWidth * 0.95;
+      tracePath.setAttribute('stroke', offLane ? '#E89B54' : '#3E8A79');
+      if (!offLane && samples.length - lastSparkIdx >= 6) {
+        lastSparkIdx = samples.length;
+        sparkLayer.appendChild(createStarPolygon(pt.x, pt.y - 5, 3.2, 1.4, '#F5C451'));
+      }
+      const prog = clamp(((pt.x - waypoints[0].x) / (waypoints[waypoints.length - 1].x - waypoints[0].x)) * 100, 5, 98);
+      setProgress(prog, offLane ? 'ระวังออกนอกเลน!' : 'แนวเนียนสวย');
     };
 
     const onUpOrCancel = (e) => {
@@ -277,6 +836,9 @@ export function mountMinigame(container, { mode = 'inject', loadout = {}, onComp
     const onInterrupt = () => {
       activePointers.clear();
       drawingPointerId = null;
+      stylusGroup.setAttribute('visibility', 'hidden');
+      stopLoop();
+      clearTimers();
     };
 
     svg.addEventListener('pointerdown', onDown);
@@ -291,102 +853,141 @@ export function mountMinigame(container, { mode = 'inject', loadout = {}, onComp
     cleanups.push(() => document.removeEventListener('visibilitychange', onVis));
   }
 
-  /* ---------------- MODE 3: SURGERY (3 STEPS) ---------------- */
+  /* ---------------- MODE 3: SURGERY (Nose Bridge Splint + Bottom Rhythm Gauge, 0 Eye Obstruction) ---------------- */
   else {
-    let step = 1; // 1: align piece, 2: tension gauge, 3: place 3 star tapes
-    let alignError = 24;
-    let tensionDelta = 0.25;
+    let step = 1; // 1: align kraft nose guide, 2: rhythm tension gauge, 3: 3 star plasters
+    let alignError = 20;
+    let tensionDelta = 0.22;
     let stitchesHit = 0;
     const stitchesTotal = 3;
 
-    // Step 1 visuals: center line + sliding nose/cheek paper piece
-    const guideLine = sEl('line', { x1: 160, y1: 56, x2: 160, y2: 202, stroke: '#4A7C6F', 'stroke-width': 2.2, 'stroke-dasharray': '5 4' });
-    const piece = sEl('polygon', { points: '0,-20 12,18 -12,18', fill: '#E8B892', stroke: '#2C2520', 'stroke-width': 2, transform: 'translate(120 132)' });
-    svg.append(guideLine, piece);
+    // Nose bridge guide (centered x=144, y=114..142 — strictly between eyes, never covering them)
+    const guideLine = sEl('line', {
+      x1: 144,
+      y1: 108,
+      x2: 144,
+      y2: 144,
+      stroke: '#4A7C6F',
+      'stroke-width': 1.8,
+      'stroke-dasharray': '3.5 3',
+    });
 
-    // Step 2 visuals: tension gauge bar (hidden until step 2)
-    const gaugeGroup = sEl('g', { visibility: 'hidden' });
-    gaugeGroup.append(
-      sEl('rect', { x: 46, y: 222, width: 228, height: 24, rx: 12, fill: '#E8DEC9', stroke: '#2C2520', 'stroke-width': 2 }),
-      sEl('rect', { x: 132, y: 224, width: 56, height: 20, rx: 8, fill: '#7BA594' })
-    );
-    const gaugeNeedle = sEl('rect', { x: 60, y: 218, width: 10, height: 32, rx: 4, fill: '#E07A5F', stroke: '#2C2520', 'stroke-width': 1.6 });
+    // Translucent kraft nose bridge template piece (borderless papercut)
+    const piece = sEl('g', { transform: 'translate(124 128)', 'data-surgery-piece': 'true' }, [
+      sEl('polygon', { points: '0,-13 8,11 -8,11', fill: 'rgba(20,32,48,0.14)', transform: 'translate(1.2 1.4)', stroke: 'none' }),
+      sEl('polygon', { points: '0,-13 8,11 -8,11', fill: '#E8C59B', stroke: 'none' }),
+      sEl('polygon', { points: '0,-10 4.5,8 -4.5,8', fill: '#F5DFC0', opacity: '0.75', stroke: 'none' }),
+    ]);
+
+    // Step 2: Rhythm gauge at BOTTOM of SVG (y=226..244, strictly over bib/chest, never blocking eyes/nose!)
+    const gaugeGroup = sEl('g', { 'data-surgery-gauge': 'true' }, [
+      sEl('rect', { x: 60, y: 226, width: 168, height: 18, rx: 9, fill: 'rgba(20,32,48,0.14)', transform: 'translate(0 1.5)', stroke: 'none' }),
+      sEl('rect', { x: 60, y: 226, width: 168, height: 18, rx: 9, fill: '#F3EAD8', stroke: 'none' }),
+      sEl('rect', { x: 122, y: 228, width: 44, height: 14, rx: 7, fill: '#69A896', 'data-perfect-zone': 'true', stroke: 'none' }),
+      (() => {
+        const lbl = sEl('text', {
+          x: 144,
+          y: 237.5,
+          'text-anchor': 'middle',
+          fill: '#FFFDF8',
+          'font-size': '7.2',
+          'font-weight': '800',
+          stroke: 'none',
+        });
+        lbl.textContent = 'PERFECT';
+        return lbl;
+      })(),
+    ]);
+    const gaugeNeedle = sEl('rect', { x: 70, y: 223, width: 7, height: 24, rx: 3.5, fill: '#E07A5F', stroke: 'none' });
     gaugeGroup.appendChild(gaugeNeedle);
-    svg.appendChild(gaugeGroup);
 
-    // Step 3 visuals: 3 star plaster targets
-    const tapeGroup = sEl('g', { visibility: 'hidden' });
+    // Step 3: 3 star plaster spots below eyes along nose bridge/sides
+    const tapeGroup = sEl('g', { visibility: 'hidden', 'data-surgery-tapes': 'true' });
     const tapeSpots = [
-      { x: 132, y: 126, done: false },
-      { x: 160, y: 146, done: false },
-      { x: 188, y: 126, done: false },
+      { x: 130, y: 130, done: false },
+      { x: 144, y: 136, done: false },
+      { x: 158, y: 130, done: false },
     ];
     const spotNodes = tapeSpots.map((sp, i) => {
-      const c = sEl('circle', { cx: sp.x, cy: sp.y, r: 16, fill: 'rgba(242,193,78,0.28)', stroke: '#B07B20', 'stroke-width': 2.4, 'stroke-dasharray': '4 3', 'data-tape-idx': i });
+      const c = sEl('circle', {
+        cx: sp.x,
+        cy: sp.y,
+        r: 9,
+        fill: 'rgba(242,193,78,0.28)',
+        stroke: '#B07B20',
+        'stroke-width': 1.6,
+        'stroke-dasharray': '3 2',
+        'data-tape-idx': i,
+      });
       tapeGroup.appendChild(c);
       return c;
     });
-    svg.appendChild(tapeGroup);
 
-    statusLine.textContent = 'ขั้น 1/3: แตะหยุดชิ้นส่วนกระดาษให้ตรงเส้นกลาง';
+    const fxSpark = sEl('g');
+    svg.append(guideLine, piece, tapeGroup, fxSpark, gaugeGroup);
+
+    setStatus('ขั้น 1/3: แตะล็อกแนวเฝือกสันจมูกให้ตรงเส้นประ');
+    setProgress(10, 'ขั้น 1/3');
 
     let animT = 0;
     let lastTs = performance.now();
-    const oscSpeed = 2.1 + jitter * 1.4;
+    const oscSpeed = 2.05 + jitter * 1.3;
 
-    function tick(now) {
-      if (destroyed || finished) return;
+    startRaf((now) => {
       const dt = Math.min(0.05, (now - lastTs) / 1000);
       lastTs = now;
       animT += dt * oscSpeed;
       if (step === 1) {
-        const px = 160 + Math.sin(animT) * 52;
-        piece.setAttribute('transform', `translate(${px.toFixed(1)} 132)`);
+        const px = 144 + Math.sin(animT) * 28;
+        piece.setAttribute('transform', `translate(${px.toFixed(1)} 128)`);
         piece.dataset.curX = px.toFixed(1);
+        const norm = (Math.sin(animT) + 1) / 2;
+        gaugeNeedle.setAttribute('x', (64 + norm * 153).toFixed(1));
       } else if (step === 2) {
-        const norm = (Math.sin(animT * 1.25) + 1) / 2; // 0..1
-        const nx = 52 + norm * 206;
-        gaugeNeedle.setAttribute('x', nx.toFixed(1));
+        const norm = (Math.sin(animT * 1.25) + 1) / 2;
+        gaugeNeedle.setAttribute('x', (64 + norm * 153).toFixed(1));
         gaugeNeedle.dataset.curNorm = norm.toFixed(3);
       }
-      rafId = requestAnimationFrame(tick);
-    }
-    rafId = requestAnimationFrame(tick);
+      return step < 3;
+    });
 
     const onDown = (e) => {
       if (finished || destroyed) return;
       activePointers.add(e.pointerId);
 
       if (step === 1) {
-        const px = Number(piece.dataset.curX || 160);
-        alignError = Math.abs(px - 160);
+        const px = Number(piece.dataset.curX || 144);
+        alignError = Math.abs(px - 144) * 1.4;
         if (onSound) onSound('tap');
+        fxSpark.appendChild(createStarPolygon(144, 114, 5.2, 2.2, '#F5C451'));
         step = 2;
-        gaugeGroup.setAttribute('visibility', 'visible');
-        statusLine.textContent = 'ขั้น 2/3: แตะหยุดเข็มความตึงให้อยู่ในแถบสีเขียว';
+        setStatus('ขั้น 2/3: แตะหยุดตัวชี้เกจให้อยู่ในโซนเขียว PERFECT');
+        setProgress(45, 'ขั้น 2/3');
       } else if (step === 2) {
         const norm = Number(gaugeNeedle.dataset.curNorm || 0.5);
         tensionDelta = Math.abs(norm - 0.5);
         if (onSound) onSound('paperCut');
+        fxSpark.appendChild(createStarPolygon(158, 120, 4.5, 2.0, '#F5C451'));
         step = 3;
         stopLoop();
         tapeGroup.setAttribute('visibility', 'visible');
-        statusLine.textContent = 'ขั้น 3/3: แตะแปะเทปใส/พลาสเตอร์รูปดาวครบ 3 จุด';
+        setStatus('ขั้น 3/3: แตะแปะพลาสเตอร์รูปดาวล็อกเฝือก 3 จุด');
+        setProgress(70, 'ขั้น 3/3');
       } else if (step === 3) {
         const pt = getSvgPoint(svg, e.clientX, e.clientY);
         let hitAny = false;
         tapeSpots.forEach((sp, i) => {
-          if (!sp.done && Math.hypot(pt.x - sp.x, pt.y - sp.y) <= 28) {
+          if (!sp.done && Math.hypot(pt.x - sp.x, pt.y - sp.y) <= 18) {
             sp.done = true;
             stitchesHit += 1;
             hitAny = true;
             spotNodes[i].setAttribute('fill', '#F2C14E');
             spotNodes[i].setAttribute('stroke-dasharray', 'none');
+            fxSpark.appendChild(createStarPolygon(sp.x, sp.y, 4.2, 1.8, '#FFFDF8'));
             if (onSound) onSound('tape');
           }
         });
         if (!hitAny) {
-          // Even if tapped slightly off, advance next pending tape spot so single-hand mobile never sticks
           const nextIdx = tapeSpots.findIndex((s) => !s.done);
           if (nextIdx >= 0) {
             tapeSpots[nextIdx].done = true;
@@ -395,8 +996,13 @@ export function mountMinigame(container, { mode = 'inject', loadout = {}, onComp
             if (onSound) onSound('tape');
           }
         }
-        if (tapeSpots.every((s) => s.done)) {
-          complete(scoreSurgerySteps({ alignError, tensionDelta, stitchesHit, stitchesTotal }, { scoreBonus }));
+        const doneCount = tapeSpots.filter((s) => s.done).length;
+        setProgress(70 + (doneCount / stitchesTotal) * 30, `แปะเทป ${doneCount}/${stitchesTotal}`);
+        if (doneCount >= stitchesTotal) {
+          transitionTimer = setTimeout(() => {
+            transitionTimer = null;
+            complete(scoreSurgerySteps({ alignError, tensionDelta, stitchesHit, stitchesTotal }, { scoreBonus }));
+          }, 260);
         }
       }
     };
@@ -406,13 +1012,19 @@ export function mountMinigame(container, { mode = 'inject', loadout = {}, onComp
       activePointers.delete(e.pointerId);
     };
 
+    const onInterrupt = () => {
+      activePointers.clear();
+      stopLoop();
+      clearTimers();
+    };
+
     svg.addEventListener('pointerdown', onDown);
     cleanups.push(() => svg.removeEventListener('pointerdown', onDown));
     addWindowListener('pointerup', onUpOrCancel);
     addWindowListener('pointercancel', onUpOrCancel);
-    addWindowListener('blur', () => activePointers.clear());
-    addWindowListener('pagehide', () => activePointers.clear());
-    const onVis = () => { if (document.hidden) activePointers.clear(); };
+    addWindowListener('blur', onInterrupt);
+    addWindowListener('pagehide', onInterrupt);
+    const onVis = () => { if (document.hidden) onInterrupt(); };
     document.addEventListener('visibilitychange', onVis);
     cleanups.push(() => document.removeEventListener('visibilitychange', onVis));
   }

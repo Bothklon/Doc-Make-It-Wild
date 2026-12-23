@@ -80,7 +80,7 @@ test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () 
   const a = createInitialState(20261225, data);
   const b = createInitialState(20261225, data);
   assert.deepEqual(a, b);
-  assert.equal(a.gameVersion, '0.1.8');
+  assert.equal(a.gameVersion, '0.1.9');
   assert.equal(GAME_TITLE, 'หมอ....ทำหน้าให้มันส์หน่อย');
   assert.equal(GAME_TITLE_EN, 'Doc, Make It Wild!');
   assert.ok(Number.isFinite(a.cash) && a.cash > 0);
@@ -397,19 +397,20 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   const sw = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
-  assert.equal(pkg.version, '0.1.8');
-  assert.equal(ver.version, '0.1.8');
-  assert.equal(wn.version, '0.1.8');
-  assert.equal(GAME_VERSION, '0.1.8');
-  assert.ok(html.includes('content="0.1.8"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.1.8'"));
-  assert.equal(ver.cache, 'dmiw-v0.1.8');
-  assert.equal(wn.cache, 'dmiw-v0.1.8');
-  assert.ok(html.includes('?v=0.1.8'));
+  assert.equal(pkg.version, '0.1.9');
+  assert.equal(ver.version, '0.1.9');
+  assert.equal(wn.version, '0.1.9');
+  assert.equal(GAME_VERSION, '0.1.9');
+  assert.ok(html.includes('content="0.1.9"'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.1.9'"));
+  assert.equal(ver.cache, 'dmiw-v0.1.9');
+  assert.equal(wn.cache, 'dmiw-v0.1.9');
+  assert.ok(html.includes('?v=0.1.9'));
   assert.ok(sw.includes('./src/clinic-svg.js'));
   assert.ok(sw.includes('./src/character-gen.js'));
   assert.ok(sw.includes('./src/consult-svg.js'));
   assert.ok(sw.includes('./src/supply-svg.js'));
+  assert.ok(sw.includes('./src/treatment-svg.js'));
   assert.ok(sw.includes('./data/archetypes.json'));
   assert.ok(sw.includes('version.json') && sw.includes('/auth/') && sw.includes('/rest/') && sw.includes("cache: 'reload'"));
   assert.ok(html.includes(".endsWith('.github.io')") && html.includes('bothklon.goatcounter.com'));
@@ -950,5 +951,75 @@ test('17. v0.1.8 supply-svg guardrails, mode-matched supply effects, accurate de
   assert.equal(loaded.ok, true);
   assert.equal(loaded.loadout.effectiveCost, estKnown.effectiveCost);
   assert.equal(s.activeCase.agreedPrice - loaded.loadout.effectiveCost, estKnown.projectedProfit);
+});
+
+test('18. v0.1.9 treatment-svg & minigames guardrails, computeSyringePokePose determinism, 6-grade liquid colors, iOS pointer/rAF safety & zero duplicate bust toast', async () => {
+  const treatSvgSrc = readFileSync(resolve(ROOT, 'src/treatment-svg.js'), 'utf8');
+  const mgSrc = readFileSync(resolve(ROOT, 'src/minigames.js'), 'utf8');
+  const uiSrc = readFileSync(resolve(ROOT, 'src/ui.js'), 'utf8');
+
+  for (const [name, src] of [['treatment-svg.js', treatSvgSrc], ['minigames.js', mgSrc]]) {
+    assert.equal(src.includes('.innerHTML'), false, `.innerHTML in ${name}`);
+    assert.equal(src.includes('<filter'), false, `<filter in ${name}`);
+    assert.equal(src.includes('feGaussianBlur'), false, `feGaussianBlur in ${name}`);
+    assert.equal(src.includes('blur('), false, `blur( in ${name}`);
+    assert.equal(src.includes('<canvas'), false, `<canvas in ${name}`);
+    assert.equal(/stroke="#000/.test(src), false, `#000 stroke in ${name}`);
+    assert.equal(/stroke:\s*'#000/.test(src), false, `#000 stroke in ${name}`);
+    assert.equal(/\p{Extended_Pictographic}/u.test(src), false, `emoji in ${name}`);
+    for (const banned of ['ซอย 9', 'หอนี้มีเรื่อง', '99/1', 'ต้าวอ้วน', 'คุณบอย', 'หมอภัทร', 'cs9_', 'mtn_']) {
+      assert.equal(src.includes(banned), false, `banned token ${banned} in ${name}`);
+    }
+  }
+
+  // iOS Safari pointer/rAF/timer hardening checks in src/minigames.js
+  assert.ok(mgSrc.includes("addWindowListener('pointerup'"));
+  assert.ok(mgSrc.includes("addWindowListener('pointercancel'"));
+  assert.ok(mgSrc.includes('activePointers'));
+  assert.ok(mgSrc.includes("addWindowListener('blur'"));
+  assert.ok(mgSrc.includes("addWindowListener('pagehide'"));
+  assert.ok(mgSrc.includes("'visibilitychange'"));
+  assert.ok(mgSrc.includes('cancelAnimationFrame'));
+  assert.ok(mgSrc.includes('clearTimeout(transitionTimer)'));
+
+  // Duplicate bust toast must NOT be emitted when entering minigame
+  assert.equal(uiSrc.includes('showToast(r.loadout.boxCheckMessage)'), false, 'must not duplicate bust warning in bottom toast');
+
+  const treatMod = await import('../src/treatment-svg.js');
+  assert.equal(typeof treatMod.createTreatmentBackdropSvg, 'function');
+  assert.equal(typeof treatMod.createTreatmentBibSvg, 'function');
+
+  const mgMod = await import('../src/minigames.js');
+  assert.equal(typeof mgMod.computeSyringePokePose, 'function');
+  assert.equal(typeof mgMod.getSupplyLiquidPalette, 'function');
+  assert.equal(mgMod.getActiveRafCount(), 0);
+
+  // Deterministic computeSyringePokePose verification across all 3 tiers
+  const pPerf1 = mgMod.computeSyringePokePose('perfect', { x: 116, y: 141 }, { x: 4, y: -3 }, 'left');
+  const pPerf2 = mgMod.computeSyringePokePose('perfect', { x: 116, y: 141 }, { x: 4, y: -3 }, 'left');
+  assert.deepEqual(pPerf1, pPerf2);
+  assert.equal(pPerf1.offsetX, 0);
+  assert.equal(pPerf1.offsetY, 0);
+  assert.equal(pPerf1.plunger, 1);
+  assert.equal(pPerf1.expression, 'happy');
+  assert.equal(pPerf1.droplets.length, 0);
+
+  const pGood = mgMod.computeSyringePokePose('good', { x: 172, y: 141 }, { x: 24, y: -19 }, 'right');
+  assert.ok(Math.abs(pGood.offsetX) <= 8 && Math.abs(pGood.offsetY) <= 8, 'good offset must be clamped <= 8');
+  assert.equal(pGood.plunger, 0.65);
+
+  const pMiss = mgMod.computeSyringePokePose('miss', { x: 116, y: 141 }, { x: -9, y: 5 }, 'left');
+  assert.ok(pMiss.tiltDeltaDeg >= 12 && pMiss.tiltDeltaDeg <= 18, `miss tiltDeltaDeg=${pMiss.tiltDeltaDeg}`);
+  assert.equal(pMiss.droplets.length, 2);
+  assert.equal(pMiss.expression, 'awkward');
+
+  // All 6 supply grades from data/supplies.json mapped to distinct non-blood liquid colors
+  const bloodRedPattern = /^#(8|9|a|b|c|d|e|f)[0-9a-f]0[0-9a-f]0[0-9a-f]$/i;
+  for (const g of data.supplies.grades || []) {
+    const pal = mgMod.getSupplyLiquidPalette(g.id);
+    assert.equal(pal.id, g.id, `missing liquid palette for ${g.id}`);
+    assert.equal(bloodRedPattern.test(pal.fill), false, `blood-like fill on ${g.id}: ${pal.fill}`);
+    assert.equal(bloodRedPattern.test(pal.droplet), false, `blood-like droplet on ${g.id}: ${pal.droplet}`);
+  }
 });
 

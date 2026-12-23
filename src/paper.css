@@ -1405,7 +1405,8 @@ body {
 
 /* Scene 2B: Course Pitch & Deal Close (v0.1.8 Single-Viewport 390x844) */
 .scene-root.pitch-mode,
-.scene-root.cabinet-prep-mode {
+.scene-root.cabinet-prep-mode,
+.scene-root.treatment-mode {
   padding: 0;
   gap: 0;
   overflow: hidden;
@@ -2216,6 +2217,214 @@ body {
   font-size: 12px;
   color: var(--ink-muted);
   line-height: 1.5;
+}
+
+/* Scene 3B: Treatment Room & 3-Layer Papercut Minigames (v0.1.9 Single-Viewport 390x844) */
+.treatment-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg-cream);
+}
+
+.treatment-topbar {
+  flex-shrink: 0;
+  background: var(--card-paper);
+  border-bottom: 1.5px solid #D8C7AE;
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.treatment-title-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.treatment-client-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.45;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.treatment-mode-sub {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--sage-dark);
+  line-height: 1.4;
+}
+
+.treatment-supply-pill {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #F4ECDD;
+  border: 1.5px solid #CBB99F;
+  border-radius: 99px;
+  padding: 2px 9px 2px 5px;
+}
+
+.treatment-supply-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.55;
+  white-space: nowrap;
+}
+
+.treatment-bust-banner {
+  flex-shrink: 0;
+  background: #FBE4DC;
+  border-bottom: 1.5px solid #D97B62;
+  color: #9A2E19;
+  padding: 5px 10px;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.treatment-instruction-bar {
+  flex-shrink: 0;
+  background: var(--gold-soft);
+  border-bottom: 1.5px solid #DFC487;
+  padding: 5px 10px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.treatment-instruction-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.treatment-status-text {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.45;
+}
+
+.treatment-progress-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--sage-dark);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.treatment-progress-track {
+  width: 100%;
+  height: 6px;
+  background: #E8D9B5;
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.treatment-progress-fill {
+  height: 100%;
+  background: var(--sage-main);
+  border-radius: 99px;
+}
+
+.treatment-stage-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #E5F2EC;
+}
+
+.treatment-bg-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.treatment-aligned-frame {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  max-height: 410px;
+  aspect-ratio: 200 / 218;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.treatment-face-slot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.treatment-face-slot .paper-face-svg {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  display: block;
+}
+
+.treatment-bib-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.treatment-aligned-frame .minigame-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  display: block;
+  z-index: 4;
+  touch-action: none;
+}
+
+.treatment-footer {
+  flex-shrink: 0;
+  background: var(--card-paper);
+  border-top: 1.5px solid #D8C7AE;
+  padding: 7px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+}
+
+.treatment-auto-btn {
+  width: 100%;
+  min-height: 44px;
 }
 
 .minigame-wrap {
