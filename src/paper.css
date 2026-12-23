@@ -356,7 +356,14 @@ body {
   flex: 1 1 0;
 }
 
-/* Scene 1: District Bar + Christmas Banner + Papercut Clinic Building Shell (v0.1.2) */
+/* Scene 1: Clinic Hub Stack + True Architectural Cutaway Building (v0.1.3) */
+.clinic-hub-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: -4px;
+}
+
 .district-bar {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -508,12 +515,12 @@ body {
   border-color: #9D6F1B;
 }
 
-/* Flat 2D Papercut Clinic Building Shell */
+/* Flat 2D Papercut Clinic Building Shell — True Flush Cutaway (v0.1.3) */
 .clinic-building-shell {
-  border: 2px solid var(--border-ink);
-  border-radius: 14px;
-  background: #2C5047;
-  box-shadow: 0 4px 0 #CBB99F;
+  border: 2.5px solid var(--border-ink);
+  border-radius: 10px;
+  background: #2F403F;
+  box-shadow: 0 3px 0 #CBB99F;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -529,118 +536,201 @@ body {
 
 .clinic-roof-svg {
   width: 100%;
-  height: 82px;
+  height: 92px;
   display: block;
 }
 
 .clinic-street-svg {
   width: 100%;
-  height: 34px;
+  height: 46px;
   display: block;
 }
 
 .clinic-facade-body {
   position: relative;
-  background: #365C52;
-  padding: 8px 7px 7px;
-  border-top: 2px solid var(--border-ink);
-  border-bottom: 2px solid var(--border-ink);
+  background: #2F403F;
+  padding: 0;
+  border-left: 4px solid #2F403F;
+  border-right: 4px solid #2F403F;
+  border-bottom: 4px solid #2F403F;
   flex-shrink: 0;
 }
 
+.clinic-lintel-bar {
+  background: #2F403F;
+  height: 18px;
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  border-bottom: 2px solid #1F2D2C;
+}
+
 .clinic-floor-badge {
-  position: absolute;
-  top: -10px;
-  left: 8px;
-  z-index: 2;
+  display: inline-flex;
+  align-items: center;
   background: var(--gold-main);
   color: var(--ink);
-  border: 1.8px solid var(--border-ink);
-  border-radius: 6px;
-  box-shadow: 0 2px 0 #1F3831;
+  border: 1.5px solid var(--border-ink);
+  border-radius: 4px;
   font-size: 10px;
   font-weight: 800;
-  line-height: 1.4;
-  padding: 0 6px;
+  line-height: 1.25;
+  padding: 0 5px;
 }
 
 .room-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: 0;
+  padding: 0;
+  border-radius: 0;
+  background: #2F403F;
 }
 
 .room-tile {
-  min-height: 88px;
-  border-radius: 10px;
-  border: 2px solid var(--border-ink);
-  background: var(--card-paper);
-  box-shadow: 0 2px 0 #1F3831;
-  padding: 3px 6px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 2px;
-  text-align: left;
   position: relative;
+  height: 96px;
+  min-height: 96px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: #EFE4CE;
+  overflow: hidden;
+  text-align: left;
   min-width: 0;
+  display: block;
 }
 
-.room-tile.counter {
-  background: #FFF7EB;
-  border-color: var(--coral-dark);
+.room-tile:nth-child(odd) {
+  border-right: 3px solid #2F403F;
 }
 
-.room-tile.lv-max {
+.room-tile:not(:nth-last-child(-n+2)) {
+  border-bottom: 5px solid #2F403F;
+}
+
+.room-tile:active {
+  opacity: 0.92;
+}
+
+.room-interior-svg,
+.room-construction-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Minimalist floating overlays on cutaway wall (zero white card headers) */
+.room-overlay-top {
+  position: absolute;
+  top: 4px;
+  left: 5px;
+  right: 5px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.room-tag-name {
+  background: rgba(255, 253, 248, 0.92);
+  color: var(--ink);
+  border: 1.2px solid var(--border-ink);
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.45;
+  padding: 0 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 72%;
+}
+
+.room-tag-lv {
+  background: var(--sage-soft);
+  color: var(--sage-dark);
+  border: 1.2px solid var(--sage-dark);
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.4;
+  padding: 0 4px;
+  flex-shrink: 0;
+}
+
+.room-tag-lv.lv-2 {
+  background: var(--gold-soft);
+  color: #7D550C;
   border-color: #B6841A;
 }
 
-.room-tile.empty.blueprint-slot {
-  background: #EFE7D6;
-  background-image:
-    linear-gradient(to right, rgba(74, 124, 111, 0.08) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(74, 124, 111, 0.08) 1px, transparent 1px);
-  background-size: 14px 14px;
-  border: 2px solid #8A7A66;
-  box-shadow: 0 2px 0 #1F3831;
-  padding: 6px;
-  align-items: stretch;
-  justify-content: center;
+.room-tag-lv.lv-3 {
+  background: #E8B04B;
+  color: #2A231E;
+  border-color: #7D550C;
 }
 
-.blueprint-inner {
-  flex: 1;
-  border: 1.8px dashed #4A7C6F;
-  border-radius: 7px;
+.room-overlay-bot {
+  position: absolute;
+  bottom: 4px;
+  left: 5px;
+  right: 5px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.room-status-chip {
+  display: inline-block;
+  background: rgba(223, 236, 230, 0.94);
+  color: var(--sage-dark);
+  border: 1.2px solid var(--sage-dark);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.45;
+  padding: 0 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.room-staff-chip {
+  margin-left: auto;
+  background: rgba(255, 253, 248, 0.92);
+  color: var(--ink);
+  border: 1.2px solid var(--border-ink);
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+  padding: 0 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 60%;
+}
+
+.blueprint-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  padding: 6px 4px;
-  position: relative;
+  gap: 0;
+  padding: 6px;
   text-align: center;
-}
-
-.blueprint-tape {
-  position: absolute;
-  width: 14px;
-  height: 5px;
-  background: #DFC8A2;
-  border: 1px solid #9B8A75;
-  border-radius: 1px;
-}
-
-.blueprint-tape.tape-tl {
-  top: -3px;
-  left: 6px;
-  transform: rotate(-12deg);
-}
-
-.blueprint-tape.tape-br {
-  bottom: -3px;
-  right: 6px;
-  transform: rotate(-12deg);
+  pointer-events: none;
 }
 
 .blueprint-title {
@@ -648,6 +738,9 @@ body {
   font-weight: 800;
   color: var(--sage-dark);
   line-height: 1.55;
+  background: rgba(255, 253, 248, 0.84);
+  padding: 0 7px;
+  border-radius: 4px;
 }
 
 .blueprint-price {
@@ -655,24 +748,6 @@ body {
   font-weight: 700;
   color: var(--ink-muted);
   line-height: 1.55;
-}
-
-.room-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  min-width: 0;
-}
-
-.room-name {
-  font-size: 12px;
-  font-weight: 800;
-  line-height: 1.55;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .lv-tag {
@@ -687,78 +762,100 @@ body {
   flex-shrink: 0;
 }
 
-.room-art-frame {
-  position: relative;
-  width: 100%;
-  border-radius: 6px;
-  border: 1.2px solid #C8B59B;
-  overflow: hidden;
-  line-height: 0;
-}
-
-.room-interior-svg {
-  width: 100%;
-  height: 44px;
-  display: block;
-}
-
-.room-meta {
-  font-size: 11px;
-  color: var(--ink-muted);
-  line-height: 1.55;
-}
-
-.room-meta-trim {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.room-status-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  min-width: 0;
-}
-
-.room-status-chip {
-  display: inline-block;
-  background: var(--sage-soft);
-  color: var(--sage-dark);
-  border: 1px solid var(--sage-dark);
-  font-size: 10px;
-  font-weight: 800;
-  line-height: 1.55;
-  padding: 0 6px;
-  border-radius: 99px;
-  white-space: nowrap;
-}
-
 .room-bubble {
   display: inline-block;
   background: var(--coral-main);
   color: #FFFDF8;
   font-size: 10px;
   font-weight: 800;
-  line-height: 1.5;
-  padding: 1px 7px;
-  border-radius: 99px;
-  margin-top: 4px;
+  line-height: 1.45;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1.2px solid var(--border-ink);
 }
 
-.room-bubble-overlay {
-  position: absolute;
-  top: 4px;
-  right: 4px;
+.room-bubble-cutaway {
   margin-top: 0;
-  border: 1.2px solid var(--border-ink);
-  box-shadow: 0 1px 0 var(--coral-dark);
 }
 
 .clinic-cta-row {
-  margin-top: 0;
+  margin-top: 2px;
   flex-shrink: 0;
+}
+
+/* Compact Horizontal Build Modal Rows (v0.1.3) */
+.build-modal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.build-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-cream);
+  border: 2px solid var(--border-ink);
+  border-radius: 10px;
+  padding: 6px 8px;
+}
+
+.build-row-thumb {
+  width: 64px;
+  height: 44px;
+  border: 1.5px solid var(--border-ink);
+  border-radius: 5px;
+  overflow: hidden;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.build-row-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.build-row-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.55;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.build-row-desc {
+  font-size: 11px;
+  color: var(--ink-muted);
+  line-height: 1.55;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.build-row-btn {
+  min-height: 44px;
+  min-width: 78px;
+  padding: 4px 10px;
+  flex-direction: column;
+  gap: 0;
+  flex-shrink: 0;
+}
+
+.build-btn-verb {
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.build-btn-price {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
 }
 
 /* Scene 2: Consult & Interview */

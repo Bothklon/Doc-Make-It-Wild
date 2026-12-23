@@ -50,6 +50,7 @@ import {
   createClinicRoofSvg,
   createClinicStreetSvg,
   createRoomInteriorSvg,
+  createConstructionSlotSvg,
 } from './clinic-svg.js';
 import { mountMinigame } from './minigames.js';
 import { GUIDE_SECTIONS } from './guide.js';
@@ -412,7 +413,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       if (!spec) {
         grid.appendChild(h('button', {
           type: 'button',
-          class: 'room-tile empty blueprint-slot paper-press',
+          class: 'room-tile empty blueprint-slot',
           'data-slot-id': slot.slotId,
           'data-slot-empty': 'true',
           onClick: () => {
@@ -420,11 +421,10 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
             openBuildModal(activeFloorNum, slot);
           },
         }, [
-          h('div', { class: 'blueprint-inner' }, [
-            h('span', { class: 'blueprint-tape tape-tl', 'aria-hidden': 'true' }),
-            h('span', { class: 'blueprint-tape tape-br', 'aria-hidden': 'true' }),
+          createConstructionSlotSvg(),
+          h('div', { class: 'blueprint-overlay' }, [
             h('span', { class: 'blueprint-title', text: '+ สร้างห้อง' }),
-            h('span', { class: 'blueprint-price', text: `เริ่มต้น ${fmtMoney(minBuildCost)}` }),
+            h('span', { class: 'blueprint-price', text: `เริ่ม ${fmtMoney(minBuildCost)}` }),
           ]),
         ]));
       } else {
@@ -434,9 +434,10 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
         });
         grid.appendChild(h('button', {
           type: 'button',
-          class: `room-tile built paper-press ${isCounter ? 'counter' : ''} ${slot.level >= 3 ? 'lv-max' : ''}`,
+          class: `room-tile built ${isCounter ? 'counter' : ''} lv-${slot.level} ${slot.level >= 3 ? 'lv-max' : ''}`,
           'data-slot-id': slot.slotId,
           'data-room-type': slot.roomType,
+          'data-room-level': String(slot.level),
           onClick: () => {
             audio.play('click');
             if (isCounter) {
@@ -448,32 +449,26 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
             }
           },
         }, [
-          h('div', { class: 'room-head' }, [
-            h('span', { class: 'room-name', text: spec.shortName }),
-            h('span', { class: 'lv-tag', text: `Lv.${slot.level}` }),
+          interiorSvg,
+          h('div', { class: 'room-overlay-top' }, [
+            h('span', { class: 'room-tag-name', text: spec.shortName }),
+            h('span', { class: `room-tag-lv lv-${slot.level}`, text: `Lv.${slot.level}` }),
           ]),
-          h('div', { class: 'room-art-frame' }, [
-            interiorSvg,
-            roomPending.length > 0
-              ? h('span', { class: 'room-bubble room-bubble-overlay', text: `รอตรวจ ${roomPending.length}` })
-              : null,
-          ]),
-          isCounter
-            ? h('div', { class: 'room-status-row' }, [
-              h('span', {
-                class: 'room-status-chip',
-                text: pendingCount > 0 ? `คิวรอ ${pendingCount}` : 'พร้อมรับเคส',
-              }),
+          (isCounter || roomPending.length > 0 || assignedStaff)
+            ? h('div', { class: 'room-overlay-bot' }, [
+              isCounter
+                ? h('span', {
+                  class: 'room-status-chip',
+                  text: pendingCount > 0 ? `คิวรอ ${pendingCount}` : 'พร้อมรับเคส',
+                })
+                : (roomPending.length > 0
+                  ? h('span', { class: 'room-bubble room-bubble-cutaway', text: `รอตรวจ ${roomPending.length}` })
+                  : null),
               assignedStaff
-                ? h('span', { class: 'room-meta room-meta-trim', text: assignedStaff.name })
+                ? h('span', { class: 'room-staff-chip', text: assignedStaff.name })
                 : null,
             ])
-            : h('div', {
-              class: 'room-meta room-meta-trim',
-              text: assignedStaff
-                ? `${assignedStaff.name} (${assignedStaff.traitName})`
-                : 'แตะอัปเกรด/ดูห้อง',
-            }),
+            : null,
         ]));
       }
     }
@@ -486,7 +481,9 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
         createClinicRoofSvg({ floorNum: activeFloorNum, lightsUnlocked: xmasLit, xmasCount }),
       ]),
       h('div', { class: 'clinic-facade-body' }, [
-        h('span', { class: 'clinic-floor-badge', 'data-floor-badge': `F${activeFloorNum}`, text: `F${activeFloorNum}` }),
+        h('div', { class: 'clinic-lintel-bar' }, [
+          h('span', { class: 'clinic-floor-badge', 'data-floor-badge': `F${activeFloorNum}`, text: `F${activeFloorNum}` }),
+        ]),
         grid,
       ]),
       h('div', { class: 'clinic-street-wrap' }, [
@@ -517,7 +514,14 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       }) : null,
     ]);
 
-    sceneRoot.append(districtBar, xmasBanner, floorBar, buildingShell, ctaRow);
+    const hubStack = h('div', { class: 'clinic-hub-stack' }, [
+      districtBar,
+      xmasBanner,
+      floorBar,
+      buildingShell,
+      ctaRow,
+    ]);
+    sceneRoot.append(hubStack);
   }
 
   function renderCabinetTab() {
@@ -1251,17 +1255,15 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
     const roomTypes = Object.values(data?.buildings?.roomTypes || {}).filter(
       (r) => r.buildCost > 0 && (!r.allowedFloors || r.allowedFloors.includes(floorNum))
     );
-    const list = h('div', { class: 'staff-list' }, roomTypes.map((r) => h('div', { class: 'select-card' }, [
-      h('div', { class: 'card-top' }, [
-        h('span', { text: r.name }),
-        h('span', { class: 'lv-tag', text: fmtMoney(r.buildCost) }),
+    const list = h('div', { class: 'build-modal-list' }, roomTypes.map((r) => h('div', { class: 'build-row', 'data-build-room': r.id }, [
+      h('div', { class: 'build-row-thumb' }, [createRoomInteriorSvg(r.id, 1)]),
+      h('div', { class: 'build-row-info' }, [
+        h('div', { class: 'build-row-name', text: r.name }),
+        h('div', { class: 'build-row-desc', text: r.effect }),
       ]),
-      h('div', { class: 'card-sub', text: r.effect }),
       h('button', {
         type: 'button',
-        class: 'btn btn-primary paper-press',
-        style: 'margin-top:6px;',
-        text: `สร้างห้องนี้ (${fmtMoney(r.buildCost)})`,
+        class: 'btn btn-primary build-row-btn paper-press',
         onClick: () => {
           const res = buildRoom(state, data, floorNum, slot.slotId, r.id);
           if (!res.ok) {
@@ -1274,7 +1276,10 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
           showToast(res.unlockedFloor ? `สร้าง ${r.name} และเปิดชั้น ${res.unlockedFloor} แล้ว!` : `สร้าง ${r.name} เรียบร้อย!`);
           render();
         },
-      }),
+      }, [
+        h('span', { class: 'build-btn-verb', text: 'สร้าง' }),
+        h('span', { class: 'build-btn-price', text: fmtMoney(r.buildCost) }),
+      ]),
     ])));
     openModal(`ขยายห้อง · ชั้น ${floorNum}`, [list]);
   }
