@@ -58,6 +58,30 @@ function getSafeStorage(customStorage) {
   return null;
 }
 
+function normalizeOptionalSeed(val) {
+  if (val === null || val === undefined || val === '') return null;
+  const n = Number(val);
+  return Number.isFinite(n) ? (n >>> 0) : null;
+}
+
+function normalizeIdentityRecord(rec) {
+  if (!rec || typeof rec !== 'object') return null;
+  const copy = { ...rec };
+  delete copy.look;
+  delete copy.svg;
+  copy.archetypeId = typeof rec.archetypeId === 'string' && rec.archetypeId ? rec.archetypeId : null;
+  copy.lookSeed = normalizeOptionalSeed(rec.lookSeed);
+  if (typeof rec.displayName === 'string' && rec.displayName) {
+    copy.displayName = rec.displayName;
+  } else if (typeof rec.clientName === 'string' && rec.clientName) {
+    copy.displayName = rec.clientName;
+  } else {
+    copy.displayName = null;
+  }
+  copy.roleLabel = typeof rec.roleLabel === 'string' ? rec.roleLabel : '';
+  return copy;
+}
+
 export function normalizeState(raw, data = null) {
   const base = createInitialState(safeNum(raw?.seed, 20261225), data);
   if (!raw || typeof raw !== 'object') return base;
@@ -130,28 +154,40 @@ export function normalizeState(raw, data = null) {
         weeklyWage: Math.max(0, Math.round(safeNum(s?.weeklyWage, 1000))),
       }))
       : [],
-    pendingReviews: Array.isArray(raw.pendingReviews) ? raw.pendingReviews.slice(0, 12) : [],
+    pendingReviews: Array.isArray(raw.pendingReviews)
+      ? raw.pendingReviews.slice(0, 12).map((p) => normalizeIdentityRecord(p)).filter(Boolean)
+      : [],
     reviews: Array.isArray(raw.reviews) ? raw.reviews.slice(0, 30) : [],
     delayedReviews: Array.isArray(raw.delayedReviews)
       ? raw.delayedReviews.slice(0, 20).map((d, i) => ({
         id: String(d?.id || `dly_${i}`),
         dueDay: Math.max(1, Math.floor(safeNum(d?.dueDay, safeNum(raw.day, 1) + 3))),
-        clientName: String(d?.clientName || 'ลูกค้าเก่า'),
+        clientId: typeof d?.clientId === 'string' && d.clientId ? d.clientId : null,
+        archetypeId: typeof d?.archetypeId === 'string' && d.archetypeId ? d.archetypeId : null,
+        lookSeed: normalizeOptionalSeed(d?.lookSeed),
+        displayName: typeof d?.displayName === 'string' && d.displayName ? d.displayName : String(d?.clientName || 'ลูกค้าเก่า'),
+        roleLabel: typeof d?.roleLabel === 'string' ? d.roleLabel : '',
+        clientName: String(d?.displayName || d?.clientName || 'ลูกค้าเก่า'),
         gradeName: String(d?.gradeName || 'ของหิ้ว'),
         courseName: String(d?.courseName || 'คอร์สคลินิก'),
         severity: d?.severity === 'high' ? 'high' : 'medium',
       }))
       : [],
-    album: Array.isArray(raw.album) ? raw.album.slice(0, 24) : [],
+    album: Array.isArray(raw.album)
+      ? raw.album.slice(0, 24).map((a) => normalizeIdentityRecord(a)).filter(Boolean)
+      : [],
+    recentSpawnKeys: Array.isArray(raw.recentSpawnKeys)
+      ? raw.recentSpawnKeys.map(String).filter(Boolean).slice(-8)
+      : [],
     christmasCompletedIds: Array.isArray(raw.christmasCompletedIds)
       ? [...new Set(raw.christmasCompletedIds.map(String))].slice(0, 5)
       : [],
     christmasRewardClaimed: Boolean(raw.christmasRewardClaimed),
     lightsUnlocked: Boolean(raw.lightsUnlocked),
     pinUsedWeek: Math.max(0, Math.floor(safeNum(raw.pinUsedWeek, 0))),
-    activeConsult: raw.activeConsult && typeof raw.activeConsult === 'object' ? raw.activeConsult : null,
-    activeCase: raw.activeCase && typeof raw.activeCase === 'object' ? raw.activeCase : null,
-    lastResult: raw.lastResult && typeof raw.lastResult === 'object' ? raw.lastResult : null,
+    activeConsult: raw.activeConsult && typeof raw.activeConsult === 'object' ? normalizeIdentityRecord(raw.activeConsult) : null,
+    activeCase: raw.activeCase && typeof raw.activeCase === 'object' ? normalizeIdentityRecord(raw.activeCase) : null,
+    lastResult: raw.lastResult && typeof raw.lastResult === 'object' ? normalizeIdentityRecord(raw.lastResult) : null,
     dailyRepDeal: raw.dailyRepDeal && typeof raw.dailyRepDeal === 'object' ? raw.dailyRepDeal : base.dailyRepDeal,
     seenRepDealDay: Math.max(0, Math.floor(safeNum(raw.seenRepDealDay, 0))),
     stats: {

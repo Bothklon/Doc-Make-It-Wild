@@ -1,0 +1,383 @@
+{
+  "version": "0.1.6",
+  "archetypes": [
+    {
+      "id": "office_young",
+      "group": "client",
+      "label": "สาว/หนุ่มออฟฟิศรุ่นใหม่",
+      "allowSilverHair": false,
+      "allowFacialHair": false,
+      "rolePool": [
+        "สาวออฟฟิศสายเดดไลน์",
+        "นักการตลาดย่านอโศก",
+        "กราฟิกดีไซเนอร์เอเจนซี่",
+        "ผู้ช่วยผู้จัดการแบรนด์",
+        "พนักงานออฟฟิศเตรียมออกงาน"
+      ],
+      "allowedGenders": ["f", "m"],
+      "prefixByGender": {
+        "f": ["คุณ", "น้อง", "พี่"],
+        "m": ["คุณ", "พี่", "น้อง"]
+      },
+      "nicknamePool": [
+        "แป้ง", "เมย์", "ฟ้า", "ออม", "มุก", "จูน",
+        "เฟิร์น", "แนน", "มิว", "บีม", "ปาล์ม", "พีช"
+      ],
+      "nicknamePoolByGender": {
+        "f": ["แป้ง", "เมย์", "ฟ้า", "ออม", "มุก", "จูน", "เฟิร์น", "แนน", "มิว"],
+        "m": ["บีม", "ปาล์ม", "พีช", "กันต์", "วิน", "โอ๊ต", "เต้ย"]
+      },
+      "lookPools": {
+        "faceShape": ["oval", "soft_round", "slim_v"],
+        "skinTone": ["fair_pink", "warm_fair", "golden"],
+        "hairStyleByGender": {
+          "f": ["bob", "long", "wave", "ponytail"],
+          "m": ["short_male", "sidepart", "messy"]
+        },
+        "hairColor": ["#2F2420", "#3A2A24", "#4B3126", "#5E3A2C", "#6E3F31"],
+        "outfitByGender": {
+          "f": ["knit", "blazer", "shirt", "turtleneck"],
+          "m": ["shirt", "blazer", "knit", "turtleneck"]
+        },
+        "outfitColor": ["#F2B8B5", "#D9786E", "#6D9485", "#5A857C", "#E8A682", "#537188", "#C88A7E"],
+        "browsByGender": {
+          "f": ["soft", "arch"],
+          "m": ["soft", "flat", "thick"]
+        },
+        "blush": ["#F09B9B", "#F2A5A5", "#E89A94"],
+        "facialMarkByGender": {
+          "f": ["none", "none", "none", "mole"],
+          "m": ["none", "none", "none", "eyebags"]
+        },
+        "accessoryByGender": {
+          "f": ["none", "pearl", "hairclip", "gold_hoop", "glasses"],
+          "m": ["none", "none", "glasses", "watch", "badge_clip"]
+        },
+        "eyes": ["default"],
+        "mouth": ["default"]
+      }
+    },
+    {
+      "id": "grad_late_night",
+      "group": "client",
+      "label": "เด็กจบใหม่/สายนอนดึก",
+      "allowSilverHair": false,
+      "allowFacialHair": false,
+      "rolePool": [
+        "นักศึกษาจบใหม่หางาน",
+        "โปรแกรมเมอร์กะดึก",
+        "ฟรีแลนซ์ตัดต่อปั่นงานโต้รุ่ง",
+        "เด็กฝึกงานสายกาแฟดำ",
+        "นักออกแบบหน้าใหม่สายโต้รุ่ง"
+      ],
+      "allowedGenders": ["f", "m"],
+      "prefixByGender": {
+        "f": ["น้อง", "คุณ"],
+        "m": ["น้อง", "คุณ"]
+      },
+      "nicknamePool": [
+        "มิ้นต์", "เจมส์", "น้ำใส", "ข้าวฟ่าง", "ใบเตย", "พริม",
+        "ปอนด์", "ไนท์", "บอส", "ก้อง", "เนย", "เต้"
+      ],
+      "nicknamePoolByGender": {
+        "f": ["มิ้นต์", "น้ำใส", "ข้าวฟ่าง", "ใบเตย", "พริม", "เนย", "แพร", "พิม"],
+        "m": ["เจมส์", "ปอนด์", "ไนท์", "บอส", "ก้อง", "เต้", "แบงค์"]
+      },
+      "lookPools": {
+        "faceShape": ["oval", "slim_v", "soft_round"],
+        "skinTone": ["fair_pink", "warm_fair", "golden"],
+        "hairStyleByGender": {
+          "f": ["long", "bob", "ponytail", "bun"],
+          "m": ["messy", "short_male", "curly"]
+        },
+        "hairColor": ["#232732", "#272B36", "#3A2A24", "#4B3126", "#593E30"],
+        "outfitByGender": {
+          "f": ["shirt", "knit", "turtleneck", "crew"],
+          "m": ["turtleneck", "crew", "shirt", "knit"]
+        },
+        "outfitColor": ["#4E6E68", "#E8A682", "#5D7B8A", "#7C8F7B", "#B88C74", "#465D70"],
+        "browsByGender": {
+          "f": ["soft", "flat"],
+          "m": ["flat", "soft", "thick"]
+        },
+        "blush": ["#F2A5A5", "#D9A49A", "#C99A88"],
+        "facialMarkByGender": {
+          "f": ["eyebags", "eyebags", "none", "mole"],
+          "m": ["eyebags", "eyebags", "eyebags", "none"]
+        },
+        "accessoryByGender": {
+          "f": ["glasses", "glasses", "hairclip", "star_clip", "none"],
+          "m": ["glasses", "glasses", "glasses", "none"]
+        },
+        "eyes": ["default"],
+        "mouth": ["default"]
+      }
+    },
+    {
+      "id": "corp_suit",
+      "group": "client",
+      "label": "สายองค์กร/เจ้าหน้าที่/พนักงานบริษัท",
+      "allowSilverHair": false,
+      "allowFacialHair": true,
+      "rolePool": [
+        "ผู้ตรวจสอบมาตรฐานองค์กร",
+        "ผู้บริหารฝ่ายปฏิบัติการ",
+        "หัวหน้าแผนกบัญชีอาวุโส",
+        "เจ้าหน้าที่ฝ่ายกฎหมาย",
+        "ที่ปรึกษาธุรกิจสายเป๊ะ"
+      ],
+      "allowedGenders": ["m", "f"],
+      "prefixByGender": {
+        "m": ["คุณ", "พี่"],
+        "f": ["คุณ", "พี่"]
+      },
+      "nicknamePool": [
+        "สุชาติ", "วิชัย", "ธนา", "นพ", "เกียรติ", "เอก",
+        "กานต์", "รัตน์", "ศิริ", "อร", "นุช", "ปุ้ย"
+      ],
+      "nicknamePoolByGender": {
+        "m": ["สุชาติ", "วิชัย", "ธนา", "นพ", "เกียรติ", "เอก", "ศักดิ์", "ชัย"],
+        "f": ["กานต์", "รัตน์", "ศิริ", "อร", "นุช", "ปุ้ย"]
+      },
+      "lookPools": {
+        "faceShape": ["soft_square", "oval"],
+        "skinTone": ["warm_fair", "golden", "honey", "warm_tan"],
+        "hairStyleByGender": {
+          "m": ["sidepart", "short_male"],
+          "f": ["bun", "bob", "ponytail"]
+        },
+        "hairColor": ["#23252B", "#323338", "#3B2F2A", "#2C2826"],
+        "outfitByGender": {
+          "m": ["suit", "shirt", "blazer"],
+          "f": ["blazer", "shirt", "turtleneck"]
+        },
+        "outfitColor": ["#4E5A6B", "#395266", "#3E5860", "#4A5A64", "#5C6875", "#384B59"],
+        "browsByGender": {
+          "m": ["thick", "flat", "sharp"],
+          "f": ["arch", "soft", "flat"]
+        },
+        "blush": ["#C88E76", "#D49A84", "#DF9D94"],
+        "facialMarkByGender": {
+          "m": ["none", "none", "none", "none", "mustache", "eyebags"],
+          "f": ["none", "none", "none", "mole"]
+        },
+        "accessoryByGender": {
+          "m": ["badge_clip", "tie", "glasses", "watch", "none"],
+          "f": ["badge_clip", "glasses", "pearl", "none"]
+        },
+        "eyes": ["default"],
+        "mouth": ["default"]
+      }
+    },
+    {
+      "id": "uncle_boss",
+      "group": "client",
+      "label": "เฮีย/ลุงสายเปย์วัยผู้ใหญ่",
+      "allowSilverHair": true,
+      "allowFacialHair": true,
+      "rolePool": [
+        "เจ้าของโรงพิมพ์ย่านตลาด",
+        "เถ้าแก่ร้านทองสายเปย์",
+        "เสี่ยรับเหมาใจปล้ำ",
+        "เจ้าของโกดังนำเข้า",
+        "นายห้างอสังหาสายเนี้ยบ"
+      ],
+      "allowedGenders": ["m"],
+      "prefixByGender": {
+        "m": ["เฮีย", "ลุง", "ป๋า", "คุณ"]
+      },
+      "nicknamePool": [
+        "ต๋อง", "ชัย", "เฮง", "ฮวด", "สมบัติ", "เปี๊ยก",
+        "ตง", "หงวน", "โชค", "วัฒน์", "เส็ง", "มานะ"
+      ],
+      "nicknamePoolByGender": {
+        "m": ["ต๋อง", "ชัย", "เฮง", "ฮวด", "สมบัติ", "เปี๊ยก", "ตง", "หงวน", "โชค", "วัฒน์", "เส็ง", "มานะ"]
+      },
+      "lookPools": {
+        "faceShape": ["soft_square", "soft_round", "oval"],
+        "skinTone": ["golden", "honey", "warm_tan", "warm_fair"],
+        "hairStyleByGender": {
+          "m": ["sidepart", "fluffy_elder", "short_male"]
+        },
+        "hairColor": ["#565452", "#75787E", "#989BA1", "#3B3938", "#2B2A29"],
+        "outfitByGender": {
+          "m": ["suit", "blazer", "shirt"]
+        },
+        "outfitColor": ["#42636B", "#3B4F5C", "#5E5044", "#4D5F56", "#6A4E4B", "#2F4554"],
+        "browsByGender": {
+          "m": ["thick", "flat"]
+        },
+        "blush": ["#D9947A", "#CC8A72", "#DF9B84"],
+        "facialMarkByGender": {
+          "m": ["mustache", "mustache", "beard", "none", "eyebags"]
+        },
+        "accessoryByGender": {
+          "m": ["watch", "glasses", "tie", "sunglasses", "none"]
+        },
+        "eyes": ["default"],
+        "mouth": ["default"]
+      }
+    },
+    {
+      "id": "sales_pro",
+      "group": "client",
+      "label": "สายเซลล์/บริการ/ฝ่ายขาย",
+      "allowSilverHair": false,
+      "allowFacialHair": false,
+      "rolePool": [
+        "เซลล์ขายรถหรูยอดขายอันดับหนึ่ง",
+        "นักรีวิวบิวตี้สายละเอียด",
+        "ที่ปรึกษาความงามประจำเคาน์เตอร์",
+        "ฝ่ายขายคอนโดหรูย่านทองหล่อ",
+        "ผู้จัดการฝ่ายลูกค้าสัมพันธ์"
+      ],
+      "allowedGenders": ["f", "m"],
+      "prefixByGender": {
+        "f": ["คุณ", "พี่"],
+        "m": ["คุณ", "พี่"]
+      },
+      "nicknamePool": [
+        "นัท", "เบลล์", "แอน", "กิ๊ฟ", "แคท", "ดรีม",
+        "ปุ๊ก", "มิน", "บาส", "มาร์ค", "ท็อป", "เอ็ม"
+      ],
+      "nicknamePoolByGender": {
+        "f": ["เบลล์", "แอน", "กิ๊ฟ", "แคท", "ดรีม", "ปุ๊ก", "มิน", "อิง"],
+        "m": ["นัท", "บาส", "มาร์ค", "ท็อป", "เอ็ม", "พีท", "กอล์ฟ"]
+      },
+      "lookPools": {
+        "faceShape": ["slim_v", "oval", "soft_square"],
+        "skinTone": ["fair_pink", "warm_fair", "golden", "honey"],
+        "hairStyleByGender": {
+          "f": ["ponytail", "bob", "bun", "long"],
+          "m": ["short_male", "sidepart"]
+        },
+        "hairColor": ["#242126", "#3F2D24", "#4D3428", "#302624", "#5B3B2E"],
+        "outfitByGender": {
+          "f": ["blazer", "shirt", "knit"],
+          "m": ["blazer", "shirt", "suit"]
+        },
+        "outfitColor": ["#395266", "#6D9485", "#4D7380", "#8E6B6B", "#527870", "#C27D70"],
+        "browsByGender": {
+          "f": ["arch", "soft"],
+          "m": ["sharp", "thick", "soft"]
+        },
+        "blush": ["#ED9B9B", "#D4927A", "#E89994"],
+        "facialMarkByGender": {
+          "f": ["none", "none", "mole"],
+          "m": ["none", "none", "none"]
+        },
+        "accessoryByGender": {
+          "f": ["glasses", "pearl", "earring", "badge_clip", "none"],
+          "m": ["tie", "watch", "glasses", "badge_clip", "none"]
+        },
+        "eyes": ["default"],
+        "mouth": ["default"]
+      }
+    },
+    {
+      "id": "glam_shopper",
+      "group": "client",
+      "label": "เจ๊สายแซ่บ/ขาช้อป/สายส่อง",
+      "allowSilverHair": false,
+      "allowFacialHair": false,
+      "rolePool": [
+        "เจ้าของซาลอนซอยข้าง ๆ",
+        "ขาช้อปแบรนด์เนมย่านอัพกูจอง",
+        "แม่ค้าสายแฟชั่นเปิดท้ายหรู",
+        "เซเลบวงไพ่สายส่องคลินิก",
+        "เจ้าของร้านทำเล็บสุดจี๊ด"
+      ],
+      "allowedGenders": ["f"],
+      "prefixByGender": {
+        "f": ["เจ๊", "คุณ", "พี่"]
+      },
+      "nicknamePool": [
+        "เกด", "เจนนี่", "ลูกหว้า", "ปอย", "แตงโม", "เชอร์รี่",
+        "วิกกี้", "แอม", "โบว์", "เปรี้ยว", "กุ้ง", "นก"
+      ],
+      "nicknamePoolByGender": {
+        "f": ["เกด", "เจนนี่", "ลูกหว้า", "ปอย", "แตงโม", "เชอร์รี่", "วิกกี้", "แอม", "โบว์", "เปรี้ยว", "กุ้ง", "นก"]
+      },
+      "lookPools": {
+        "faceShape": ["oval", "slim_v", "soft_round"],
+        "skinTone": ["fair_pink", "warm_fair", "golden"],
+        "hairStyleByGender": {
+          "f": ["wave", "glam_wave", "bob", "long"]
+        },
+        "hairColor": ["#7A3C36", "#66302E", "#4A2923", "#8A4A36", "#3E2622"],
+        "outfitByGender": {
+          "f": ["turtleneck", "blazer", "knit"]
+        },
+        "outfitColor": ["#B85A56", "#C86258", "#9E4F60", "#D1865A", "#4A786D", "#A85C72"],
+        "browsByGender": {
+          "f": ["arch", "sharp"]
+        },
+        "blush": ["#E89390", "#F09096", "#E68A84"],
+        "facialMarkByGender": {
+          "f": ["mole", "mole", "none"]
+        },
+        "accessoryByGender": {
+          "f": ["sunglasses", "gold_hoop", "earring", "scarf", "pearl"]
+        },
+        "eyes": ["default"],
+        "mouth": ["default"]
+      }
+    },
+    {
+      "id": "sporty_casual",
+      "group": "client",
+      "label": "สายลุย/ฟรีแลนซ์/ช่างเทคนิค",
+      "allowSilverHair": false,
+      "allowFacialHair": false,
+      "rolePool": [
+        "ครีเอเตอร์สายท่องเที่ยว",
+        "ช่างภาพอิสระสายลุย",
+        "เทรนเนอร์ฟิตเนสย่านนี้",
+        "ช่างเทคนิคสตูดิโอไฟ",
+        "บาริสต้าสายแคมป์ปิ้ง"
+      ],
+      "allowedGenders": ["m", "f"],
+      "prefixByGender": {
+        "m": ["คุณ", "พี่", "น้อง"],
+        "f": ["คุณ", "พี่", "น้อง"]
+      },
+      "nicknamePool": [
+        "ต้น", "ภูมิ", "เจ", "กัปตัน", "แมน", "ดิว",
+        "อาร์ต", "แฟรงก์", "จ๋า", "ทราย", "ป่าน", "ตูน"
+      ],
+      "nicknamePoolByGender": {
+        "m": ["ต้น", "ภูมิ", "เจ", "กัปตัน", "แมน", "ดิว", "อาร์ต", "แฟรงก์"],
+        "f": ["จ๋า", "ทราย", "ป่าน", "ตูน", "เกรซ", "ไผ่"]
+      },
+      "lookPools": {
+        "faceShape": ["slim_v", "oval", "soft_square"],
+        "skinTone": ["golden", "honey", "warm_tan", "warm_fair"],
+        "hairStyleByGender": {
+          "m": ["curly", "short_male", "messy"],
+          "f": ["ponytail", "bob", "bun"]
+        },
+        "hairColor": ["#3B2E26", "#2B2523", "#4A3628", "#332A26"],
+        "outfitByGender": {
+          "m": ["crew", "shirt", "turtleneck"],
+          "f": ["crew", "shirt", "knit"]
+        },
+        "outfitColor": ["#567E75", "#4D6F7D", "#7A8C66", "#C48A5A", "#4A665E", "#697A87"],
+        "browsByGender": {
+          "m": ["thick", "flat", "sharp"],
+          "f": ["soft", "flat"]
+        },
+        "blush": ["#D99A84", "#CE927C", "#E49E8E"],
+        "facialMarkByGender": {
+          "m": ["none", "none", "none", "eyebags"],
+          "f": ["none", "none", "none"]
+        },
+        "accessoryByGender": {
+          "m": ["camera", "none", "none", "badge_clip"],
+          "f": ["camera", "none", "none", "hairclip"]
+        },
+        "eyes": ["default"],
+        "mouth": ["default"]
+      }
+    }
+  ]
+}

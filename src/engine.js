@@ -3,9 +3,16 @@
  * Pure deterministic game logic (zero DOM dependencies, Node.js testable).
  */
 
+import {
+  deriveSeed,
+  pickClientAppearance,
+  pushRecentSpawnKeys,
+  MAX_RECENT_SPAWN_KEYS,
+} from './character-gen.js';
+
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
-export const GAME_VERSION = '0.1.5';
+export const GAME_VERSION = '0.1.6';
 export const SAVE_VERSION = 1;
 
 export const GRADE_IDS = Object.freeze([
@@ -175,6 +182,7 @@ export function createInitialState(seed = 20261225, data = null) {
     reviews: [],
     delayedReviews: [],
     album: [],
+    recentSpawnKeys: [],
     christmasCompletedIds: [],
     christmasRewardClaimed: false,
     lightsUnlocked: false,
@@ -345,9 +353,23 @@ export function startConsult(state, data, preferredClientId = null) {
     }
   }
 
+  const spawnSeed = deriveSeed(nextInt(state, 1, 0x7fffffff), `consult:${chosen.id}`);
+  const appearance = pickClientAppearance(chosen, data?.archetypes, spawnSeed, state.recentSpawnKeys);
+  if (!appearance.isFixedHero) {
+    state.recentSpawnKeys = pushRecentSpawnKeys(
+      state.recentSpawnKeys,
+      [appearance.spawnKey, appearance.nameKey],
+      MAX_RECENT_SPAWN_KEYS
+    );
+  }
+
   state.activeConsult = {
     consultId: nextId(state, 'con'),
     clientId: chosen.id,
+    archetypeId: appearance.archetypeId,
+    lookSeed: appearance.lookSeed,
+    displayName: appearance.displayName,
+    roleLabel: appearance.roleLabel,
     mode: effectiveMode,
     patience: clamp(safeNum(chosen.patience, 90), 20, 100),
     maxPatience: clamp(safeNum(chosen.patience, 90), 20, 100),
@@ -360,7 +382,7 @@ export function startConsult(state, data, preferredClientId = null) {
   };
   state.activeCase = null;
 
-  return { ok: true, consult: state.activeConsult, client: chosen };
+  return { ok: true, consult: state.activeConsult, client: chosen, appearance };
 }
 
 export function inspectClue(state, data, clueId) {
@@ -507,6 +529,10 @@ export function pitchCourse(state, data, courseId, pitchStyleId = 'direct') {
   state.activeCase = {
     caseId: nextId(state, 'case'),
     clientId: client.id,
+    archetypeId: consult.archetypeId || null,
+    lookSeed: consult.lookSeed ?? null,
+    displayName: consult.displayName || client.name,
+    roleLabel: consult.roleLabel || client.role || '',
     mode: course.mode,
     courseId: course.id,
     courseName: course.name,
@@ -935,12 +961,19 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
   const failStyle = stars <= 2 ? ['stiff_smile', 'one_cheek', 'crooked_nose', 'uneven_brow'][nextInt(state, 0, 3)] : null;
   const legendTitle = stars >= 4 ? pickPerfectLabel(state, data) : (stars <= 2 ? pickFunnyFailLabel(state, data) : 'พอไหวสไตล์ห้องแถว');
 
-  // Record in album (capped to keep save JSON compact)
+  const displayName = activeCase.displayName || client?.name || 'ลูกค้าคลินิก';
+  const roleLabel = activeCase.roleLabel || client?.role || '';
+
+  // Record in album (capped to keep save JSON compact — never store SVG or look object)
   state.album.unshift({
     id: nextId(state, 'alb'),
     day: state.day,
     clientId: activeCase.clientId,
-    clientName: client?.name || 'ลูกค้าคลินิก',
+    archetypeId: activeCase.archetypeId || null,
+    lookSeed: activeCase.lookSeed ?? null,
+    displayName,
+    roleLabel,
+    clientName: displayName,
     mode: activeCase.mode,
     stars,
     faceMood,
@@ -960,7 +993,7 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
     id: nextId(state, 'rev'),
     day: state.day,
     profile,
-    clientName: client?.name || 'ลูกค้าคลินิก',
+    clientName: displayName,
     stars,
     text: reviewText,
     resolved: false,
@@ -975,7 +1008,12 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
     state.delayedReviews.push({
       id: nextId(state, 'dly'),
       dueDay,
-      clientName: client?.name || 'ลูกค้าเก่า',
+      clientId: activeCase.clientId,
+      archetypeId: activeCase.archetypeId || null,
+      lookSeed: activeCase.lookSeed ?? null,
+      displayName,
+      roleLabel,
+      clientName: displayName,
       gradeName: loadout.gradeName,
       courseName: activeCase.courseShortName,
       severity: loadout.gradeNum <= 2 ? 'high' : 'medium',
@@ -1011,7 +1049,11 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
   const result = {
     caseId: activeCase.caseId,
     clientId: activeCase.clientId,
-    clientName: client?.name || 'ลูกค้าคลินิก',
+    archetypeId: activeCase.archetypeId || null,
+    lookSeed: activeCase.lookSeed ?? null,
+    displayName,
+    roleLabel,
+    clientName: displayName,
     clientSecrets: client?.secrets || [],
     mode: activeCase.mode,
     courseName: activeCase.courseShortName,
@@ -1173,6 +1215,16 @@ export function generateStaffPendingWork(state, data) {
     const stars = scoreToStars(score);
     const cost = getSupplyUnitCost(data, mode, usedGradeId, false);
 
+    const staffSpawnSeed = deriveSeed(nextInt(state, 1, 0x7fffffff), `pending:${client?.id || 'cli_office_bride'}`);
+    const appearance = pickClientAppearance(client, data?.archetypes, staffSpawnSeed, state.recentSpawnKeys);
+    if (!appearance.isFixedHero) {
+      state.recentSpawnKeys = pushRecentSpawnKeys(
+        state.recentSpawnKeys,
+        [appearance.spawnKey, appearance.nameKey],
+        MAX_RECENT_SPAWN_KEYS
+      );
+    }
+
     const item = {
       id: nextId(state, 'pnd'),
       day: state.day,
@@ -1181,7 +1233,11 @@ export function generateStaffPendingWork(state, data) {
       staffTrait: doc.traitName,
       staffExcuse: trait?.excuse || 'ทำเต็มที่แล้วครับหมอ',
       clientId: client?.id || 'cli_office_bride',
-      clientName: client?.name || 'ลูกค้าทั่วไป',
+      archetypeId: appearance.archetypeId,
+      lookSeed: appearance.lookSeed,
+      displayName: appearance.displayName,
+      roleLabel: appearance.roleLabel,
+      clientName: appearance.displayName,
       mode,
       courseId: course.id,
       courseName: course.shortName,
@@ -1222,7 +1278,12 @@ export function approvePendingReview(state, data, pendingId) {
     state.delayedReviews.push({
       id: nextId(state, 'dly'),
       dueDay: state.day + nextInt(state, 3, 6),
-      clientName: item.clientName,
+      clientId: item.clientId || null,
+      archetypeId: item.archetypeId || null,
+      lookSeed: item.lookSeed ?? null,
+      displayName: item.displayName || item.clientName,
+      roleLabel: item.roleLabel || '',
+      clientName: item.displayName || item.clientName,
       gradeName: item.usedGradeName,
       courseName: item.courseName,
       severity: 'medium',
@@ -1250,6 +1311,10 @@ export function startFixPendingReview(state, data, pendingId) {
   state.activeCase = {
     caseId: nextId(state, 'fix'),
     clientId: item.clientId,
+    archetypeId: item.archetypeId || null,
+    lookSeed: item.lookSeed ?? null,
+    displayName: item.displayName || item.clientName,
+    roleLabel: item.roleLabel || '',
     mode: item.mode,
     courseId: item.courseId,
     courseName: `งานแก้ด่วน · ${item.courseName}`,

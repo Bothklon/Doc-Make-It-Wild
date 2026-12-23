@@ -46,6 +46,7 @@ import { exportSaveCode, importSaveCode, clearSave } from './save.js';
 import { CLOUD_NOT_ENABLED_MSG } from './cloud-save.js';
 import { createIcon } from './ui-icons.js';
 import { createFaceSvg } from './face-svg.js';
+import { resolveClientLook } from './character-gen.js';
 import {
   createClinicRoofSvg,
   createClinicStreetSvg,
@@ -690,7 +691,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
           onClick: () => { audio.play('click'); openPendingReviewModal(p); },
         }, [
           h('div', { class: 'card-top' }, [
-            h('span', { text: `${p.clientName}` }),
+            h('span', { text: `${p.displayName || p.clientName}` }),
             h('span', { class: 'tag-pill', text: `${p.stars} ดาว` }),
           ]),
           h('div', { class: 'card-sub', text: `ทำโดย ${p.staffName} (${p.staffTrait}) · ใช้ ${p.usedGradeName}` }),
@@ -828,7 +829,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
             h('span', { text: a.legendTitle }),
             h('span', { class: 'lv-tag', text: `${a.stars} ดาว` }),
           ]),
-          h('div', { class: 'card-sub', text: `${a.clientName} · วัน ${a.day}` }),
+          h('div', { class: 'card-sub', text: `${a.displayName || a.clientName}${a.roleLabel ? ` · ${a.roleLabel}` : ''} · วัน ${a.day}` }),
         ]))),
     ]);
 
@@ -860,6 +861,12 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       return;
     }
     const client = getClientById(data, consult.clientId);
+    const look = resolveClientLook(consult, data?.clients, data?.archetypes);
+    const clientHeading = consult.displayName
+      ? (consult.displayName.includes('·') || !consult.roleLabel
+        ? consult.displayName
+        : `${consult.displayName} · ${consult.roleLabel}`)
+      : (client?.name || 'ลูกค้าใหม่');
     const secretLabels = data?.consultTopics?.secretLabels || {};
     const patiencePct = Math.round((consult.patience / Math.max(1, consult.maxPatience)) * 100);
 
@@ -870,7 +877,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
         onClick: () => { audio.play('click'); scene = 'hub'; render(); },
       }, [createIcon('back', 16), h('span', { text: 'กลับตึก' })]),
       h('div', { style: 'text-align:right;' }, [
-        h('div', { style: 'font-size:13px;font-weight:800;', text: client?.name || 'ลูกค้าใหม่' }),
+        h('div', { style: 'font-size:13px;font-weight:800;', text: clientHeading }),
         h('div', { style: 'display:flex;gap:4px;justify-content:flex-end;margin-top:2px;' }, [
           client?.festive ? h('span', { class: 'tag-pill festive', text: 'เคสคริสต์มาส' }) : null,
           client?.tier === 'vip' ? h('span', { class: 'tag-pill vip', text: 'แขก VIP' }) : null,
@@ -879,7 +886,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       ]),
     ]);
 
-    const portrait = createFaceSvg(client?.look || {}, {
+    const portrait = createFaceSvg(look, {
       mode: 'consult',
       mood: consult.walkedOut ? 'wild_fail' : 'neutral',
       expression: consult.walkedOut ? 'annoyed' : (consult.patience < 45 ? 'suspicious' : 'neutral'),
@@ -1224,7 +1231,12 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       return;
     }
     const client = getClientById(data, res.clientId);
-    const look = client?.look || {};
+    const look = resolveClientLook(res, data?.clients, data?.archetypes);
+    const resultClientLabel = res.displayName
+      ? (res.displayName.includes('·') || !res.roleLabel
+        ? res.displayName
+        : `${res.displayName} · ${res.roleLabel}`)
+      : (res.clientName || client?.name || 'ลูกค้าคลินิก');
 
     const baGrid = h('div', { class: 'ba-grid' }, [
       h('div', { class: 'ba-box' }, [
@@ -1242,7 +1254,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
         h('span', { text: res.legendTitle }),
         h('span', { class: 'stars-row', text: `${res.stars} / 5 ดาว (${res.score} คะแนน)` }),
       ]),
-      h('div', { class: 'card-sub', style: 'margin-top:4px;', text: `คอร์สที่ขาย: ${res.courseName} | ของที่ใช้จริง: ${res.gradeName}` }),
+      h('div', { class: 'card-sub', style: 'margin-top:4px;', text: `ลูกค้า: ${resultClientLabel}` }),
+      h('div', { class: 'card-sub', style: 'margin-top:2px;', text: `คอร์สที่ขาย: ${res.courseName} | ของที่ใช้จริง: ${res.gradeName}` }),
       h('div', { class: 'card-sub', text: `รายรับ ${fmtMoney(res.agreedPrice + res.vipTip + res.fixBonus)} · ต้นทุน ${fmtMoney(res.effectiveCost)} · กำไรสุทธิ ${fmtMoney(res.profit)}` }),
       res.boxCheckMessage ? h('div', { class: 'card-sub', style: 'color:#A94B34;font-weight:700;margin-top:4px;', text: res.boxCheckMessage }) : null,
       res.christmasJustUnlocked ? h('div', { class: 'tag-pill festive', style: 'margin-top:6px;', text: 'ปลดล็อกไฟคริสต์มาสเต็มตึก + โบนัส 3,500 บ.!' }) : null,
@@ -1369,8 +1382,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
   }
 
   function openPendingReviewModal(item) {
-    const client = getClientById(data, item.clientId);
-    const face = createFaceSvg(client?.look || {}, {
+    const look = resolveClientLook(item, data?.clients, data?.archetypes);
+    const face = createFaceSvg(look, {
       mode: 'after',
       mood: item.faceMood,
       procedureMode: item.mode,
@@ -1430,7 +1443,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
         }),
       ]),
     ];
-    openModal(`ตรวจงานลูกน้อง · ${item.clientName}`, body);
+    openModal(`ตรวจงานลูกน้อง · ${item.displayName || item.clientName}`, body);
   }
 
   function openAccountModal() {

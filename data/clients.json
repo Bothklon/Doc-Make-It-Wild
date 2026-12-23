@@ -2,6 +2,7 @@
   "clients": [
     {
       "id": "cli_office_bride",
+      "archetypeId": "office_young",
       "name": "คุณแป้ง · สาวออฟฟิศว่าที่เจ้าสาว",
       "role": "สาวออฟฟิศก่อนงานแต่ง",
       "tier": "normal",
@@ -19,6 +20,7 @@
     },
     {
       "id": "cli_sugar_uncle",
+      "archetypeId": "uncle_boss",
       "name": "เฮียต๋อง · ลุงสายเปย์แอบเมีย",
       "role": "เจ้าของโรงพิมพ์ย่านตลาด",
       "tier": "normal",
@@ -36,6 +38,7 @@
     },
     {
       "id": "cli_night_owl",
+      "archetypeId": "grad_late_night",
       "name": "คุณเจมส์ · หนุ่มนอนดึกใต้ตาดำ",
       "role": "โปรแกรมเมอร์กะดึก",
       "tier": "normal",
@@ -53,6 +56,7 @@
     },
     {
       "id": "cli_fresh_grad",
+      "archetypeId": "grad_late_night",
       "name": "น้องมิ้นต์ · เด็กจบใหม่ขอหน้าตรงปกเรซูเม่",
       "role": "นักศึกษาจบใหม่หางาน",
       "tier": "normal",
@@ -70,6 +74,7 @@
     },
     {
       "id": "cli_smile_sales",
+      "archetypeId": "sales_pro",
       "name": "คุณนัท · พนักงานขายขอหน้ายิ้มตลอดเวลา",
       "role": "เซลล์ขายรถหรู",
       "tier": "normal",
@@ -87,6 +92,7 @@
     },
     {
       "id": "cli_rush_date",
+      "archetypeId": "office_young",
       "name": "คุณเมย์ · สาวนัดเดตคืนนี้",
       "role": "กราฟิกดีไซเนอร์",
       "tier": "normal",
@@ -104,6 +110,7 @@
     },
     {
       "id": "cli_qr_hunter",
+      "archetypeId": "sales_pro",
       "name": "คุณเบลล์ · สายสแกน QR ตรวจกล่อง",
       "role": "นักรีวิวบิวตี้สายละเอียด",
       "tier": "normal",
@@ -121,6 +128,7 @@
     },
     {
       "id": "cli_undercover_insp",
+      "archetypeId": "corp_suit",
       "name": "คุณสุชาติ · ลูกค้ามาดนิ่งขอดูใบอนุญาต",
       "role": "ชายวัยกลางคนถือแฟ้ม",
       "tier": "normal",
@@ -138,6 +146,7 @@
     },
     {
       "id": "cli_rival_spy",
+      "archetypeId": "glam_shopper",
       "name": "เจ๊เกด · ลูกค้าร้านคู่แข่งแอบสืบ",
       "role": "เจ้าของซาลอนซอยข้าง ๆ",
       "tier": "normal",
@@ -155,6 +164,7 @@
     },
     {
       "id": "cli_nose_dream",
+      "archetypeId": "sporty_casual",
       "name": "คุณต้น · หนุ่มสายคอนเทนต์ขอสันดั้งพุ่ง",
       "role": "ครีเอเตอร์สายท่องเที่ยว",
       "tier": "normal",
@@ -172,6 +182,7 @@
     },
     {
       "id": "vip_drama_actor",
+      "fixedLook": true,
       "name": "คุณภาคิน · อดีตพระเอกละครเย็น",
       "role": "แขก VIP · นักแสดงคัมแบ็ก",
       "tier": "vip",
@@ -190,6 +201,7 @@
     },
     {
       "id": "vip_2am_queen",
+      "fixedLook": true,
       "name": "เจ๊ดาหลา · เจ้าแม่ไลฟ์สดตีสอง",
       "role": "แขก VIP · แม่ค้าไลฟ์สดเงินล้าน",
       "tier": "vip",
@@ -208,6 +220,7 @@
     },
     {
       "id": "xmas_date_couple",
+      "fixedLook": true,
       "name": "คุณพลอยใส · คู่รักรีบปังก่อนเดต 25 ธ.ค.",
       "role": "เคสคริสต์มาส · นัดถ่ายรูปต้นคริสต์มาส",
       "tier": "festive",
@@ -225,6 +238,7 @@
     },
     {
       "id": "xmas_red_uncle",
+      "fixedLook": true,
       "name": "คุณลุงแซม · คุณลุงชุดแดงขอเก็บใต้ตา",
       "role": "เคสคริสต์มาส · เพิ่งส่งของรอบโลก",
       "tier": "festive",
@@ -242,6 +256,7 @@
     },
     {
       "id": "xmas_tree_streamer",
+      "fixedLook": true,
       "name": "น้องพาย · สตรีมเมอร์ต้นคริสต์มาส",
       "role": "เคสคริสต์มาส · ขอหน้าขึ้นกล้องคืนไลฟ์",
       "tier": "festive",

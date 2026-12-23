@@ -46,6 +46,16 @@ import {
   MAX_SAVE_BYTES,
   TRANSFER_PREFIX,
 } from '../src/save.js';
+import {
+  deriveSeed,
+  generateLookFromArchetype,
+  pickClientAppearance,
+  resolveClientLook,
+  buildArchetypesById,
+  buildClientsById,
+  MAX_RECENT_SPAWN_KEYS,
+} from '../src/character-gen.js';
+import { SKIN_TONES } from '../src/face-svg.js';
 import { CLOUD_CONFIG } from '../src/cloud-config.js';
 import { isCloudEnabled, syncCloudSave } from '../src/cloud-save.js';
 
@@ -67,7 +77,7 @@ test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () 
   const a = createInitialState(20261225, data);
   const b = createInitialState(20261225, data);
   assert.deepEqual(a, b);
-  assert.equal(a.gameVersion, '0.1.5');
+  assert.equal(a.gameVersion, '0.1.6');
   assert.equal(GAME_TITLE, 'หมอ....ทำหน้าให้มันส์หน่อย');
   assert.equal(GAME_TITLE_EN, 'Doc, Make It Wild!');
   assert.ok(Number.isFinite(a.cash) && a.cash > 0);
@@ -384,16 +394,18 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   const sw = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
-  assert.equal(pkg.version, '0.1.5');
-  assert.equal(ver.version, '0.1.5');
-  assert.equal(wn.version, '0.1.5');
-  assert.equal(GAME_VERSION, '0.1.5');
-  assert.ok(html.includes('content="0.1.5"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.1.5'"));
-  assert.equal(ver.cache, 'dmiw-v0.1.5');
-  assert.equal(wn.cache, 'dmiw-v0.1.5');
-  assert.ok(html.includes('?v=0.1.5'));
+  assert.equal(pkg.version, '0.1.6');
+  assert.equal(ver.version, '0.1.6');
+  assert.equal(wn.version, '0.1.6');
+  assert.equal(GAME_VERSION, '0.1.6');
+  assert.ok(html.includes('content="0.1.6"'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.1.6'"));
+  assert.equal(ver.cache, 'dmiw-v0.1.6');
+  assert.equal(wn.cache, 'dmiw-v0.1.6');
+  assert.ok(html.includes('?v=0.1.6'));
   assert.ok(sw.includes('./src/clinic-svg.js'));
+  assert.ok(sw.includes('./src/character-gen.js'));
+  assert.ok(sw.includes('./data/archetypes.json'));
   assert.ok(sw.includes('version.json') && sw.includes('/auth/') && sw.includes('/rest/') && sw.includes("cache: 'reload'"));
   assert.ok(html.includes(".endsWith('.github.io')") && html.includes('bothklon.goatcounter.com'));
 
@@ -561,5 +573,218 @@ test('14. v0.1.5 papercut character busts: 15 unique client looks, mode-matched 
     fps.add(fp);
   }
   assert.equal(fps.size, 15);
+});
+
+test('15. v0.1.6 archetypes, deterministic character-gen, 70-sample diversity & constraints, recentSpawnKeys <= 8, legacy save fallback & <60KB', () => {
+  const genSrc = readFileSync(resolve(ROOT, 'src/character-gen.js'), 'utf8');
+  assert.equal(genSrc.includes('Math.random'), false, 'character-gen.js must never call Math.random()');
+  assert.equal(genSrc.includes('.innerHTML'), false);
+  assert.equal(genSrc.includes('<filter'), false);
+  assert.equal(genSrc.includes('blur('), false);
+  assert.equal(genSrc.includes('requestAnimationFrame'), false);
+
+  const archList = data.archetypes?.archetypes || [];
+  assert.equal(archList.length, 7);
+  const archById = buildArchetypesById(data.archetypes);
+  const clientsById = buildClientsById(data.clients);
+
+  const expectedArchIds = [
+    'office_young',
+    'grad_late_night',
+    'corp_suit',
+    'uncle_boss',
+    'sales_pro',
+    'glam_shopper',
+    'sporty_casual',
+  ];
+  for (const id of expectedArchIds) {
+    assert.ok(archById[id], `missing archetype ${id}`);
+  }
+
+  // Valid enums supported by src/face-svg.js
+  const validSkins = new Set(Object.keys(SKIN_TONES));
+  const validFaces = new Set(['oval', 'soft_round', 'soft_square', 'slim_v']);
+  const validHairs = new Set(['bob', 'long', 'wave', 'glam_wave', 'ponytail', 'bun', 'fluffy_elder', 'curly', 'short_male', 'sidepart', 'slick_vip', 'messy']);
+  const validOutfits = new Set(['shirt', 'blazer', 'suit', 'turtleneck', 'knit', 'crew']);
+  const validBrows = new Set(['soft', 'thick', 'flat', 'arch', 'sharp']);
+  const validMarks = new Set(['none', 'mole', 'eyebags', 'mustache', 'beard', 'beard_eyebags']);
+  const validAccessories = new Set(['none', 'glasses', 'sunglasses', 'pearl', 'gold_hoop', 'earring', 'hairclip', 'star_clip', 'scarf', 'tie', 'camera', 'badge_clip', 'watch']);
+  const heroNicknames = ['ภาคิน', 'ดาหลา', 'พลอยใส', 'แซม', 'พาย'];
+  const bannedNicknames = ['ต้าวอ้วน', 'คุณบอย', 'หมอภัทร', 'บอย', 'ภัทร'];
+
+  for (const a of archList) {
+    assert.equal(a.group, 'client');
+    assert.ok(Array.isArray(a.rolePool) && a.rolePool.length >= 3, `rolePool too small on ${a.id}`);
+    assert.ok(Array.isArray(a.nicknamePool) && a.nicknamePool.length >= 10, `nicknamePool < 10 on ${a.id}`);
+    for (const nick of a.nicknamePool) {
+      for (const h of heroNicknames) assert.equal(nick.includes(h), false, `hero name collision "${nick}" in ${a.id}`);
+      for (const b of bannedNicknames) assert.equal(nick.includes(b), false, `banned name collision "${nick}" in ${a.id}`);
+    }
+    const lp = a.lookPools;
+    for (const v of lp.skinTone) assert.ok(validSkins.has(v), `invalid skinTone ${v} in ${a.id}`);
+    for (const v of lp.faceShape) assert.ok(validFaces.has(v), `invalid faceShape ${v} in ${a.id}`);
+    for (const g of Object.keys(lp.hairStyleByGender || {})) {
+      for (const v of lp.hairStyleByGender[g]) assert.ok(validHairs.has(v), `invalid hairStyle ${v} in ${a.id}`);
+    }
+    for (const g of Object.keys(lp.outfitByGender || {})) {
+      for (const v of lp.outfitByGender[g]) assert.ok(validOutfits.has(v), `invalid outfit ${v} in ${a.id}`);
+    }
+    for (const g of Object.keys(lp.browsByGender || {})) {
+      for (const v of lp.browsByGender[g]) assert.ok(validBrows.has(v), `invalid brows ${v} in ${a.id}`);
+    }
+    for (const g of Object.keys(lp.facialMarkByGender || {})) {
+      for (const v of lp.facialMarkByGender[g]) assert.ok(validMarks.has(v), `invalid facialMark ${v} in ${a.id}`);
+    }
+    for (const g of Object.keys(lp.accessoryByGender || {})) {
+      for (const v of lp.accessoryByGender[g]) assert.ok(validAccessories.has(v), `invalid accessory ${v} in ${a.id}`);
+    }
+  }
+
+  // 10 normal clients bound to archetypeId, 5 VIP/festive clients have fixedLook: true
+  const clients = data.clients.clients;
+  const normalClients = clients.filter((c) => c.tier === 'normal' && !c.festive);
+  const heroClients = clients.filter((c) => c.tier === 'vip' || c.festive);
+  assert.equal(normalClients.length, 10);
+  assert.equal(heroClients.length, 5);
+  for (const nc of normalClients) {
+    assert.ok(nc.archetypeId && archById[nc.archetypeId], `normal client ${nc.id} missing valid archetypeId`);
+  }
+  for (const hc of heroClients) {
+    assert.equal(hc.fixedLook, true, `hero client ${hc.id} must have fixedLook: true`);
+    const app1 = pickClientAppearance(hc, archById, 11111, []);
+    const app2 = pickClientAppearance(hc, archById, 99999, []);
+    assert.equal(app1.isFixedHero, true);
+    assert.deepEqual(app1.look, hc.look);
+    assert.deepEqual(app2.look, hc.look);
+    assert.equal(app1.displayName, hc.name);
+  }
+
+  // Determinism check
+  const sampleClient = normalClients[0];
+  const detA = pickClientAppearance(sampleClient, archById, 424242, []);
+  const detB = pickClientAppearance(sampleClient, archById, 424242, []);
+  assert.deepEqual(detA, detB);
+  const resolvedDet = resolveClientLook(
+    { clientId: sampleClient.id, archetypeId: detA.archetypeId, lookSeed: detA.lookSeed },
+    clientsById,
+    archById
+  );
+  assert.deepEqual(resolvedDet, detA.look);
+
+  // 70-sample diversity & guardrail verification (10 samples per archetype)
+  const silverSet = new Set(['#565452', '#75787E', '#989BA1', '#C8C9CC', '#EAE5DC']);
+  const facialHairSet = new Set(['mustache', 'beard', 'beard_eyebags']);
+  const festiveProps = new Set(['santa_hat', 'reindeer_headband', 'santa_ribbon', 'festive_scarf', 'festive_sweater', 'santa_coat']);
+  const sampleFps = new Set();
+
+  for (const arch of archList) {
+    for (let i = 0; i < 10; i += 1) {
+      const seed = deriveSeed(20261225 + i * 7919, `${arch.id}:${i}`);
+      const look = generateLookFromArchetype(arch, seed);
+      if (look.gender !== 'm') {
+        assert.equal(facialHairSet.has(look.facialMark), false, `female got facial hair in ${arch.id}`);
+      }
+      if (arch.allowSilverHair === false) {
+        assert.equal(silverSet.has(String(look.hairColor).toUpperCase()), false, `young archetype ${arch.id} got silver hair`);
+      }
+      assert.equal(look.festiveProp, null);
+      assert.equal(festiveProps.has(look.accessory), false);
+      assert.equal(festiveProps.has(look.outfit), false);
+      sampleFps.add(`${arch.id}|${look.gender}|${look.faceShape}|${look.skinTone}|${look.hairStyle}|${look.hairColor}|${look.outfit}|${look.outfitColor}|${look.accessory || 'none'}`);
+    }
+  }
+  assert.ok(sampleFps.size >= 55, `Expected high diversity across 70 samples, got ${sampleFps.size}`);
+
+  // recentSpawnKeys stays <= 8 and avoids immediate duplicates across consecutive spawns
+  const s = createInitialState(161616, data);
+  const seenNames = [];
+  for (let i = 0; i < 12; i += 1) {
+    const r = startConsult(s, data, 'cli_office_bride');
+    assert.equal(r.ok, true);
+    assert.ok(s.recentSpawnKeys.length <= MAX_RECENT_SPAWN_KEYS);
+    assert.ok(s.activeConsult.lookSeed !== null && Number.isFinite(s.activeConsult.lookSeed));
+    seenNames.push(s.activeConsult.displayName);
+    if (i > 0) {
+      assert.notEqual(seenNames[i], seenNames[i - 1], 'consecutive spawns should avoid repeating same displayName');
+    }
+    s.activeConsult = null;
+  }
+
+  // Legacy save compatibility (missing lookSeed / NaN lookSeed -> null, no NaN, fallback to baseClient.look)
+  const legacySave = normalizeState({
+    day: 5,
+    activeConsult: { consultId: 'con_old', clientId: 'cli_office_bride', mode: 'inject', patience: 90, maxPatience: 100 },
+    album: [{ id: 'alb_old', day: 2, clientId: 'cli_sugar_uncle', clientName: 'เฮียต๋อง', lookSeed: NaN }],
+    recentSpawnKeys: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'],
+  }, data);
+  assert.equal(legacySave.activeConsult.lookSeed, null);
+  assert.equal(legacySave.album[0].lookSeed, null);
+  assert.equal(legacySave.recentSpawnKeys.length, 8);
+  const fallbackLook = resolveClientLook(legacySave.activeConsult, clientsById, archById);
+  assert.deepEqual(fallbackLook, clientsById.cli_office_bride.look);
+
+  // Compact heavy save check (< 60,000 bytes, zero embedded look/svg in history)
+  const heavy = createInitialState(999016, data);
+  for (let i = 0; i < 24; i += 1) {
+    const c = normalClients[i % normalClients.length];
+    const app = pickClientAppearance(c, archById, deriveSeed(999016, `h${i}`), []);
+    heavy.album.push({
+      id: `alb_${i}`,
+      day: i + 1,
+      clientId: c.id,
+      archetypeId: app.archetypeId,
+      lookSeed: app.lookSeed,
+      displayName: app.displayName,
+      roleLabel: app.roleLabel,
+      clientName: app.displayName,
+      mode: c.preferredMode,
+      stars: 5,
+      faceMood: 'glow',
+      failStyle: null,
+      legendTitle: 'หน้าใสออร่าอัพกูจอง',
+    });
+  }
+  for (let i = 0; i < 12; i += 1) {
+    const c = normalClients[i % normalClients.length];
+    const app = pickClientAppearance(c, archById, deriveSeed(888016, `p${i}`), []);
+    heavy.pendingReviews.push({
+      id: `pnd_${i}`,
+      day: i + 1,
+      staffId: 'stf_1',
+      staffName: 'หมอเต้',
+      staffTrait: 'มือเบา',
+      staffExcuse: 'ทำเต็มที่แล้วครับหมอ',
+      clientId: c.id,
+      archetypeId: app.archetypeId,
+      lookSeed: app.lookSeed,
+      displayName: app.displayName,
+      roleLabel: app.roleLabel,
+      clientName: app.displayName,
+      mode: 'inject',
+      courseId: 'inj_std',
+      courseName: 'โบท็อกซ์',
+      agreedPrice: 3000,
+      usedGradeId: 'clinic_std',
+      usedGradeName: 'ของแท้คลินิกมาตรฐาน',
+      swappedByStaff: false,
+      effectiveCost: 850,
+      score: 88,
+      stars: 5,
+      faceMood: 'glow',
+      failStyle: null,
+    });
+  }
+  for (let i = 0; i < 30; i += 1) {
+    heavy.reviews.push({ id: `rev_${i}`, day: i + 1, profile: 'praise', clientName: `คุณลูกค้า ${i}`, stars: 5, text: 'รีวิวทดสอบความยาวข้อความภาษาไทยเพื่อให้แน่ใจว่าขนาดเซฟไม่เกินงบ', resolved: false, pinned: false });
+  }
+  for (let i = 0; i < 20; i += 1) {
+    heavy.delayedReviews.push({ id: `dly_${i}`, dueDay: i + 5, clientId: 'cli_office_bride', archetypeId: 'office_young', lookSeed: 12345 + i, displayName: 'คุณแป้ง', roleLabel: 'สาวออฟฟิศ', clientName: 'คุณแป้ง', gradeName: 'ของหิ้วไร้ อย.', courseName: 'กล่องทอง (ฉีด)', severity: 'high' });
+  }
+  heavy.recentSpawnKeys = ['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8'];
+  const heavyBytes = getSaveByteLength(heavy);
+  assert.ok(heavyBytes < MAX_SAVE_BYTES, `Heavy v0.1.6 save (${heavyBytes} bytes) must be < ${MAX_SAVE_BYTES}`);
+  const serialized = JSON.stringify(normalizeState(heavy, data));
+  assert.equal(serialized.includes('<svg'), false);
+  assert.equal(serialized.includes('"look":'), false);
 });
 

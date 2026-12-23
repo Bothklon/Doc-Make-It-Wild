@@ -8,6 +8,7 @@ const FILES = {
   treatments: 'data/treatments.json',
   supplies: 'data/supplies.json',
   clients: 'data/clients.json',
+  archetypes: 'data/archetypes.json',
   consultTopics: 'data/consult-topics.json',
   staff: 'data/staff.json',
   reviews: 'data/reviews.json',
