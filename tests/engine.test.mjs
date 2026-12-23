@@ -77,7 +77,7 @@ test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () 
   const a = createInitialState(20261225, data);
   const b = createInitialState(20261225, data);
   assert.deepEqual(a, b);
-  assert.equal(a.gameVersion, '0.1.6');
+  assert.equal(a.gameVersion, '0.1.7');
   assert.equal(GAME_TITLE, 'หมอ....ทำหน้าให้มันส์หน่อย');
   assert.equal(GAME_TITLE_EN, 'Doc, Make It Wild!');
   assert.ok(Number.isFinite(a.cash) && a.cash > 0);
@@ -394,17 +394,18 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   const sw = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
-  assert.equal(pkg.version, '0.1.6');
-  assert.equal(ver.version, '0.1.6');
-  assert.equal(wn.version, '0.1.6');
-  assert.equal(GAME_VERSION, '0.1.6');
-  assert.ok(html.includes('content="0.1.6"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.1.6'"));
-  assert.equal(ver.cache, 'dmiw-v0.1.6');
-  assert.equal(wn.cache, 'dmiw-v0.1.6');
-  assert.ok(html.includes('?v=0.1.6'));
+  assert.equal(pkg.version, '0.1.7');
+  assert.equal(ver.version, '0.1.7');
+  assert.equal(wn.version, '0.1.7');
+  assert.equal(GAME_VERSION, '0.1.7');
+  assert.ok(html.includes('content="0.1.7"'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.1.7'"));
+  assert.equal(ver.cache, 'dmiw-v0.1.7');
+  assert.equal(wn.cache, 'dmiw-v0.1.7');
+  assert.ok(html.includes('?v=0.1.7'));
   assert.ok(sw.includes('./src/clinic-svg.js'));
   assert.ok(sw.includes('./src/character-gen.js'));
+  assert.ok(sw.includes('./src/consult-svg.js'));
   assert.ok(sw.includes('./data/archetypes.json'));
   assert.ok(sw.includes('version.json') && sw.includes('/auth/') && sw.includes('/rest/') && sw.includes("cache: 'reload'"));
   assert.ok(html.includes(".endsWith('.github.io')") && html.includes('bothklon.goatcounter.com'));
@@ -786,5 +787,70 @@ test('15. v0.1.6 archetypes, deterministic character-gen, 70-sample diversity & 
   const serialized = JSON.stringify(normalizeState(heavy, data));
   assert.equal(serialized.includes('<svg'), false);
   assert.equal(serialized.includes('"look":'), false);
+});
+
+test('16. v0.1.7 consult room SVG guardrails, 15 clients tabletop props, spoiler hiding, live dialogue & expression', async () => {
+  const consultSvgSrc = readFileSync(resolve(ROOT, 'src/consult-svg.js'), 'utf8');
+  assert.equal(consultSvgSrc.includes('.innerHTML'), false);
+  assert.equal(consultSvgSrc.includes('<filter'), false);
+  assert.equal(consultSvgSrc.includes('feGaussianBlur'), false);
+  assert.equal(consultSvgSrc.includes('blur('), false);
+  assert.equal(consultSvgSrc.includes('requestAnimationFrame'), false);
+  assert.equal(/stroke="#(000|1|2)/.test(consultSvgSrc), false);
+  assert.equal(/stroke:\s*'#(000|1|2)/.test(consultSvgSrc), false);
+  const heavyStrokes = [...consultSvgSrc.matchAll(/'stroke-width':\s*([0-9.]+)/g)].filter((m) => Number(m[1]) >= 1.5);
+  assert.equal(heavyStrokes.length, 0, `unexpected heavy strokes in consult-svg.js: ${heavyStrokes.map((m) => m[0]).join(', ')}`);
+
+  const consultMod = await import('../src/consult-svg.js');
+  assert.equal(typeof consultMod.createConsultBackdropSvg, 'function');
+  assert.equal(typeof consultMod.createConsultForegroundSvg, 'function');
+  assert.equal(typeof consultMod.resolveConsultPropPositions, 'function');
+
+  // Every client (all 15) has propType & spotReply on all clues, and tabletop positions stay inside 390x256
+  const clients = data.clients.clients || [];
+  assert.equal(clients.length, 15);
+  for (const c of clients) {
+    assert.ok(Array.isArray(c.clues) && c.clues.length >= 2, `client ${c.id} missing clues`);
+    const placed = consultMod.resolveConsultPropPositions(c.clues);
+    assert.equal(placed.length, c.clues.length);
+    for (let i = 0; i < placed.length; i += 1) {
+      const p = placed[i];
+      assert.ok(p.clue.propType && typeof p.clue.propType === 'string', `missing propType on ${p.clueId}`);
+      assert.ok(p.clue.spotReply && !p.clue.spotReply.includes('สังเกตเห็น:'), `missing or spoiler spotReply on ${p.clueId}`);
+      assert.ok(p.x >= 60 && p.x <= 340, `prop x out of bounds on ${p.clueId}: ${p.x}`);
+      assert.ok(p.y >= 190 && p.y <= 240, `prop y out of desk bounds on ${p.clueId}: ${p.y}`);
+      if (i > 0) {
+        assert.ok(Math.abs(p.x - placed[i - 1].x) >= 70, `props too close on ${c.id}`);
+      }
+    }
+  }
+
+  // Initial consult without sales staff hides all spoilers; inspecting clue updates live dialogue (no 'สังเกตเห็น:') & expression
+  const st = createInitialState(2026017, data);
+  const start = startConsult(st, data, 'cli_office_bride');
+  assert.equal(start.ok, true);
+  assert.equal(st.activeConsult.revealedSecrets.length, 0);
+  assert.equal(st.activeConsult.lastDialogue, start.client.openingLine);
+  assert.equal(st.activeConsult.consultExpression, 'neutral');
+
+  const clueRes = inspectClue(st, data, start.client.clues[0].id);
+  assert.equal(clueRes.ok, true);
+  assert.equal(st.activeConsult.lastDialogue.includes('สังเกตเห็น:'), false);
+  assert.equal(st.activeConsult.lastDialogue, start.client.clues[0].spotReply);
+  assert.equal(st.activeConsult.consultExpression, 'awkward');
+  assert.ok(st.activeConsult.revealedSecrets.includes(start.client.clues[0].revealsSecret));
+
+  // Asking unlocked secret topic updates dialogue & expression and preserves v0.1.6 appearance fields
+  const askRes = askConsultTopic(st, data, start.client.clues[0].unlockTopicId);
+  assert.equal(askRes.ok, true);
+  assert.notEqual(st.activeConsult.lastDialogue, start.client.clues[0].spotReply);
+  assert.ok(['awkward', 'suspicious', 'annoyed', 'happy', 'neutral'].includes(st.activeConsult.consultExpression));
+  assert.ok(st.activeConsult.archetypeId && Number.isInteger(st.activeConsult.lookSeed));
+
+  // With clinic_sales staff hired, pre-screening still reveals 1 secret on start
+  const stSales = createInitialState(2026018, data);
+  stSales.staff.push({ id: 'stf_sales_1', roleId: 'clinic_sales', name: 'น้องมิลค์', dailyWage: 400, slotId: null });
+  startConsult(stSales, data, 'cli_office_bride');
+  assert.ok(stSales.activeConsult.revealedSecrets.length >= 1);
 });
 

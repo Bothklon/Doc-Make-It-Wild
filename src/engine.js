@@ -12,7 +12,7 @@ import {
 
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
-export const GAME_VERSION = '0.1.6';
+export const GAME_VERSION = '0.1.7';
 export const SAVE_VERSION = 1;
 
 export const GRADE_IDS = Object.freeze([
@@ -378,6 +378,8 @@ export function startConsult(state, data, preferredClientId = null) {
     askedTopicIds: [],
     revealedSecrets,
     lastReply: chosen.openingLine,
+    lastDialogue: chosen.openingLine,
+    consultExpression: 'neutral',
     walkedOut: false,
   };
   state.activeCase = null;
@@ -402,13 +404,18 @@ export function inspectClue(state, data, clueId) {
   if (clue.revealsSecret && !consult.revealedSecrets.includes(clue.revealsSecret)) {
     consult.revealedSecrets.push(clue.revealsSecret);
   }
-  consult.lastReply = `สังเกตเห็น: ${clue.hint}`;
+  const reaction = clue.spotReply || 'เอ๊ะ หมอตาไวจังเลยค่ะ เรื่องนั้นเอาไว้คุยกันดี ๆ นะ';
+  consult.lastReply = reaction;
+  consult.lastDialogue = reaction;
+  consult.consultExpression = consult.patience < 55 ? 'suspicious' : 'awkward';
 
   return {
     ok: true,
     clue,
     unlockedTopicId: clue.unlockTopicId || null,
     revealedSecret: clue.revealsSecret || null,
+    dialogue: reaction,
+    expression: consult.consultExpression,
   };
 }
 
@@ -454,12 +461,15 @@ export function askConsultTopic(state, data, topicId) {
 
   const hit = matchedSecrets.length > 0;
   consult.lastReply = hit ? topic.replyHit : topic.replyMiss;
+  consult.lastDialogue = consult.lastReply;
 
   if (consult.patience <= 0) {
     consult.walkedOut = true;
+    consult.consultExpression = 'annoyed';
     const extraRisk = (client.secrets || []).includes('influencer_leak') ? 8 : 4;
     state.pageRisk = clamp(state.pageRisk + extraRisk, 0, 100);
     consult.lastReply = 'ถามจู้จี้เกินไปแล้วค่ะ! หมดอารมณ์ทำแล้ว ขอกลับก่อนนะคะ!';
+    consult.lastDialogue = consult.lastReply;
     return {
       ok: true,
       hit,
@@ -468,7 +478,20 @@ export function askConsultTopic(state, data, topicId) {
       walkedOut: true,
       pageRiskAdded: extraRisk,
       reply: consult.lastReply,
+      expression: consult.consultExpression,
     };
+  }
+
+  if (consult.patience <= 30) {
+    consult.consultExpression = 'annoyed';
+  } else if (hit && topic.secretOnly) {
+    consult.consultExpression = 'awkward';
+  } else if (hit) {
+    consult.consultExpression = 'suspicious';
+  } else if (consult.patience >= 65) {
+    consult.consultExpression = 'happy';
+  } else {
+    consult.consultExpression = 'neutral';
   }
 
   return {
@@ -478,6 +501,7 @@ export function askConsultTopic(state, data, topicId) {
     patience: consult.patience,
     walkedOut: false,
     reply: consult.lastReply,
+    expression: consult.consultExpression,
   };
 }
 
@@ -518,6 +542,8 @@ export function pitchCourse(state, data, courseId, pitchStyleId = 'direct') {
   if (roll > acceptChance) {
     consult.patience = clamp(consult.patience - 22, 0, consult.maxPatience);
     consult.lastReply = 'ราคาแรงไปหน่อยค่ะหมอ ขอคิดดูก่อน หรือเสนอแพ็กเกจอื่นให้หนูหน่อย';
+    consult.lastDialogue = consult.lastReply;
+    consult.consultExpression = consult.patience <= 0 ? 'annoyed' : 'suspicious';
     if (consult.patience <= 0) {
       consult.walkedOut = true;
       state.pageRisk = clamp(state.pageRisk + 3, 0, 100);

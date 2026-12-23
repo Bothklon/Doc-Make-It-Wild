@@ -46,6 +46,13 @@ import { exportSaveCode, importSaveCode, clearSave } from './save.js';
 import { CLOUD_NOT_ENABLED_MSG } from './cloud-save.js';
 import { createIcon } from './ui-icons.js';
 import { createFaceSvg } from './face-svg.js';
+import {
+  createConsultBackdropSvg,
+  createConsultForegroundSvg,
+  resolveConsultPropPositions,
+  CONSULT_STAGE_W,
+  CONSULT_STAGE_H,
+} from './consult-svg.js';
 import { resolveClientLook } from './character-gen.js';
 import {
   createClinicRoofSvg,
@@ -862,70 +869,131 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
     }
     const client = getClientById(data, consult.clientId);
     const look = resolveClientLook(consult, data?.clients, data?.archetypes);
-    const clientHeading = consult.displayName
-      ? (consult.displayName.includes('·') || !consult.roleLabel
-        ? consult.displayName
-        : `${consult.displayName} · ${consult.roleLabel}`)
-      : (client?.name || 'ลูกค้าใหม่');
+    const rawDisplayName = consult.displayName || client?.name || 'ลูกค้าใหม่';
+    const shortDisplayName = rawDisplayName.includes('·') ? rawDisplayName.split('·')[0].trim() : rawDisplayName;
+    const roleSubtitle = consult.roleLabel || client?.role || '';
     const secretLabels = data?.consultTopics?.secretLabels || {};
     const patiencePct = Math.round((consult.patience / Math.max(1, consult.maxPatience)) * 100);
+    const liveExpression = consult.walkedOut
+      ? 'annoyed'
+      : (consult.consultExpression || (consult.patience < 45 ? 'suspicious' : 'neutral'));
+    const speechText = consult.lastDialogue || consult.lastReply || client?.openingLine || '';
+    const modeLabel = data?.treatments?.modes?.[consult.mode]?.label || consult.mode;
 
-    const header = h('div', { class: 'consult-header' }, [
+    // 1. Compact Topbar (~46px, flex-shrink: 0)
+    const topbar = h('div', { class: 'consult-topbar' }, [
       h('button', {
         type: 'button',
-        class: 'btn btn-secondary paper-press',
+        class: 'btn btn-secondary paper-press consult-back-btn',
         onClick: () => { audio.play('click'); scene = 'hub'; render(); },
-      }, [createIcon('back', 16), h('span', { text: 'กลับตึก' })]),
-      h('div', { style: 'text-align:right;' }, [
-        h('div', { style: 'font-size:13px;font-weight:800;', text: clientHeading }),
-        h('div', { style: 'display:flex;gap:4px;justify-content:flex-end;margin-top:2px;' }, [
-          client?.festive ? h('span', { class: 'tag-pill festive', text: 'เคสคริสต์มาส' }) : null,
-          client?.tier === 'vip' ? h('span', { class: 'tag-pill vip', text: 'แขก VIP' }) : null,
-          h('span', { class: 'lv-tag', text: `โหมด: ${data?.treatments?.modes?.[consult.mode]?.label || consult.mode}` }),
-        ]),
+      }, [createIcon('back', 15), h('span', { text: 'กลับตึก' })]),
+      h('div', { class: 'consult-client-meta' }, [
+        h('div', { class: 'consult-client-name', text: shortDisplayName }),
+        roleSubtitle ? h('div', { class: 'consult-client-role', text: roleSubtitle }) : null,
+      ]),
+      h('div', { class: 'consult-badges' }, [
+        client?.festive ? h('span', { class: 'tag-pill festive', text: 'คริสต์มาส' }) : null,
+        client?.tier === 'vip' ? h('span', { class: 'tag-pill vip', text: 'VIP' }) : null,
+        h('span', { class: 'lv-tag', text: `โหมด: ${modeLabel}` }),
       ]),
     ]);
 
-    const portrait = createFaceSvg(look, {
+    // 2. Full-bleed 390px Consultation Room Stage (~256px, flex-shrink: 0)
+    const backdropSvg = createConsultBackdropSvg({ festive: Boolean(client?.festive) });
+    const portraitSvg = createFaceSvg(look, {
       mode: 'consult',
       mood: consult.walkedOut ? 'wild_fail' : 'neutral',
-      expression: consult.walkedOut ? 'annoyed' : (consult.patience < 45 ? 'suspicious' : 'neutral'),
+      expression: liveExpression,
       procedureMode: consult.mode,
+      clues: [],
+    });
+    const foregroundSvg = createConsultForegroundSvg({
       clues: client?.clues || [],
       inspectedClueIds: consult.inspectedClueIds || [],
-      onClueTap: (clueId) => {
-        const res = inspectClue(state, data, clueId);
-        if (res.ok) {
-          audio.play('tap');
-          persist();
-          showToast(`ปลดล็อกคำใบ้: ${res.clue.label}`);
-          render();
-        }
-      },
+      festive: Boolean(client?.festive),
     });
 
-    const portraitBox = h('div', { class: 'consult-portrait-box' }, [
-      portrait,
+    const propPlacements = resolveConsultPropPositions(client?.clues || []);
+    const hotspots = propPlacements.map((p) => {
+      const inspected = (consult.inspectedClueIds || []).includes(p.clueId);
+      const leftPct = ((p.x / CONSULT_STAGE_W) * 100).toFixed(2);
+      const topPct = ((p.y / CONSULT_STAGE_H) * 100).toFixed(2);
+      return h('button', {
+        type: 'button',
+        class: `consult-prop-hotspot ${inspected ? 'inspected' : 'pending'}`,
+        style: `left:${leftPct}%;top:${topPct}%;`,
+        'data-clue-id': p.clueId,
+        'data-prop-type': p.propType,
+        'data-prop-x': String(p.x),
+        'data-prop-y': String(p.y),
+        'data-inspected': inspected ? 'true' : 'false',
+        'aria-label': inspected ? `ส่องแล้ว: ${p.clue.label}` : 'แตะส่องพิรุธบนโต๊ะ',
+        onClick: () => {
+          const res = inspectClue(state, data, p.clueId);
+          if (res.ok) {
+            audio.play('tap');
+            persist();
+            showToast(`จับพิรุธได้: ${res.clue.label}`);
+            render();
+          }
+        },
+      }, [
+        h('span', { class: 'hotspot-ring', 'aria-hidden': 'true' }, [
+          inspected
+            ? createIcon('check', 14)
+            : h('span', { class: 'hotspot-dot' }),
+        ]),
+      ]);
+    });
+
+    const speechBubble = h('div', {
+      class: 'consult-speech-bubble',
+      'data-consult-dialogue': 'true',
+      role: 'status',
+    }, [
+      h('div', { class: 'consult-speech-text', text: speechText }),
+      h('span', { class: 'consult-speech-tail', 'aria-hidden': 'true' }),
+    ]);
+
+    const roomStage = h('div', {
+      class: `consult-room-stage ${client?.festive ? 'festive' : ''}`,
+      'data-consult-stage': 'true',
+      'data-expression': liveExpression,
+    }, [
+      backdropSvg,
+      h('div', { class: 'consult-client-layer' }, [portraitSvg]),
+      foregroundSvg,
+      speechBubble,
+      ...hotspots,
+    ]);
+
+    // 3. Patience Bar & Revealed Clue Chips Strip (~64px, flex-shrink: 0)
+    const revealedList = consult.revealedSecrets || [];
+    const statusStrip = h('div', { class: 'consult-status-strip' }, [
       h('div', { class: 'patience-wrap' }, [
-        h('div', { class: 'card-top', style: 'font-size:12px;' }, [
-          h('span', { text: 'ความอดทนลูกค้า (แตะวงเส้นประส่องพิรุธได้)' }),
-          h('span', { text: `${consult.patience}/${consult.maxPatience}` }),
+        h('div', { class: 'patience-head' }, [
+          h('span', { text: 'ความอดทนลูกค้า' }),
+          h('span', { class: 'patience-val', text: `${consult.patience}/${consult.maxPatience}` }),
         ]),
         h('div', { class: 'patience-bar' }, [
           h('div', { class: `patience-fill ${patiencePct <= 35 ? 'low' : ''}`, style: `width:${patiencePct}%` }),
         ]),
       ]),
-      h('div', { class: 'dialogue-box', text: consult.lastReply }),
-      (consult.revealedSecrets || []).length > 0
-        ? h('div', { class: 'secret-tags' }, consult.revealedSecrets.map((s) => h('span', { class: 'tag-pill', text: secretLabels[s] || s })))
-        : null,
+      h('div', { class: 'consult-clue-chips', 'data-revealed-count': String(revealedList.length) }, revealedList.length > 0
+        ? revealedList.map((s) => h('span', { class: 'tag-pill', 'data-secret-tag': s, text: secretLabels[s] || s }))
+        : [h('span', { class: 'clue-empty-chip', 'data-empty-clues': 'true', text: 'ยังไม่ได้จับพิรุธ' })]),
     ]);
 
-    const lowerPanel = h('div', { class: 'paper-card' });
+    // 4. Scrollable Interview Topics / Pitch Body (flex: 1; min-height: 0; overflow-y: auto)
+    const scrollBody = h('div', { class: 'consult-topics-scroll' });
+    // 5. Fixed Bottom Action Bar (flex-shrink: 0, always visible <= 844px)
+    const actionBar = h('div', { class: 'consult-action-bar' });
 
     if (consult.walkedOut) {
-      lowerPanel.append(
-        h('div', { class: 'card-sub', style: 'margin-bottom:8px;', text: 'ลูกค้าหมดความอดทนและลุกออกจากร้านไปแล้ว' }),
+      scrollBody.append(
+        h('div', { class: 'consult-walkout-note', text: 'ลูกค้าหมดความอดทนและลุกออกจากร้านไปแล้ว' })
+      );
+      actionBar.append(
         h('button', {
           type: 'button',
           class: 'btn btn-primary paper-press',
@@ -939,9 +1007,10 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       );
     } else if (!consultPitchOpen) {
       const topics = getAvailableConsultTopics(state, data);
-      lowerPanel.append(
-        h('div', { class: 'card-top', style: 'margin-bottom:6px;' }, [
-          h('span', { text: 'สัมภาษณ์จับไต๋ (ถามได้ไม่จำกัดจนกว่าอดทนหมด)' }),
+      scrollBody.append(
+        h('div', { class: 'consult-section-head' }, [
+          h('span', { text: 'สัมภาษณ์จับไต๋' }),
+          h('span', { class: 'consult-section-sub', text: 'แตะพร็อพบนโต๊ะเพื่อปลดล็อก [ลับ]' }),
         ]),
         h('div', { class: 'topic-list' }, topics.map((t) => h('button', {
           type: 'button',
@@ -954,49 +1023,43 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
             render();
           },
         }, [
-          h('span', { text: t.label }),
+          h('span', { class: 'topic-btn-label', text: t.label }),
           h('span', { class: 'lv-tag', text: `-${t.patienceCost}` }),
-        ]))),
-        h('div', { class: 'row-btns', style: 'margin-top:10px;' }, [
-          h('button', {
-            type: 'button',
-            class: 'btn btn-primary paper-press',
-            'data-act': 'open-pitch',
-            text: 'เสนอคอร์ส & ปิดดีล',
-            onClick: () => {
-              audio.play('click');
-              consultPitchOpen = true;
-              render();
-            },
-          }),
-          h('button', {
-            type: 'button',
-            class: 'btn btn-secondary paper-press',
-            text: 'ปฏิเสธเคส',
-            onClick: () => {
-              rejectClient(state);
-              audio.play('click');
-              persist();
-              showToast('เชิญลูกค้าออกจากคิวแล้ว');
-              scene = 'hub';
-              render();
-            },
-          }),
-        ])
+        ])))
+      );
+      actionBar.append(
+        h('button', {
+          type: 'button',
+          class: 'btn btn-primary paper-press consult-btn-pitch',
+          'data-act': 'open-pitch',
+          text: 'เสนอคอร์ส & ปิดดีล',
+          onClick: () => {
+            audio.play('click');
+            consultPitchOpen = true;
+            render();
+          },
+        }),
+        h('button', {
+          type: 'button',
+          class: 'btn btn-secondary paper-press consult-btn-reject',
+          'data-act': 'reject-client',
+          text: 'ปฏิเสธเคส',
+          onClick: () => {
+            rejectClient(state);
+            audio.play('click');
+            persist();
+            showToast('เชิญลูกค้าออกจากคิวแล้ว');
+            scene = 'hub';
+            render();
+          },
+        })
       );
     } else {
-      // Course & Pitch Style selector
       const courses = (data?.treatments?.courses || []).filter((c) => c.mode === consult.mode);
       const pitches = data?.treatments?.pitchStyles || [];
-      lowerPanel.append(
-        h('div', { class: 'card-top', style: 'margin-bottom:6px;' }, [
+      scrollBody.append(
+        h('div', { class: 'consult-section-head' }, [
           h('span', { text: 'เลือกคอร์สที่โฆษณาขาย (ยังไม่หักของจริง!)' }),
-          h('button', {
-            type: 'button',
-            class: 'btn btn-secondary',
-            text: 'กลับไปถามต่อ',
-            onClick: () => { consultPitchOpen = false; render(); },
-          }),
         ]),
         h('div', { class: 'course-list' }, courses.map((c) => h('button', {
           type: 'button',
@@ -1009,7 +1072,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
           ]),
           h('div', { class: 'card-sub', text: c.desc }),
         ]))),
-        h('div', { class: 'card-top', style: 'margin:10px 0 6px;' }, [
+        h('div', { class: 'consult-section-head', style: 'margin-top:8px;' }, [
           h('span', { text: 'เลือกแนวการขาย' }),
         ]),
         h('div', { class: 'row-btns' }, pitches.map((p) => h('button', {
@@ -1017,11 +1080,12 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
           class: `btn paper-press ${selectedPitchId === p.id ? (p.tone === 'red' ? 'btn-coral' : p.tone === 'yellow' ? 'btn-gold' : 'btn-primary') : 'btn-secondary'}`,
           text: `${p.label} (x${p.priceMult})`,
           onClick: () => { selectedPitchId = p.id; audio.play('click'); render(); },
-        }))),
+        })))
+      );
+      actionBar.append(
         h('button', {
           type: 'button',
-          class: 'btn btn-primary paper-press',
-          style: 'width:100%;margin-top:10px;',
+          class: 'btn btn-primary paper-press consult-btn-pitch',
           'data-act': 'confirm-pitch',
           text: 'ปิดดีล & เข้าตู้ยาหลังร้าน',
           onClick: () => {
@@ -1041,11 +1105,17 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
             persist();
             render();
           },
+        }),
+        h('button', {
+          type: 'button',
+          class: 'btn btn-secondary paper-press consult-btn-reject',
+          text: 'กลับไปถามต่อ',
+          onClick: () => { consultPitchOpen = false; render(); },
         })
       );
     }
 
-    sceneRoot.append(h('div', { class: 'consult-stage' }, [header, portraitBox, lowerPanel]));
+    sceneRoot.append(h('div', { class: 'consult-stage' }, [topbar, roomStage, statusStrip, scrollBody, actionBar]));
   }
 
   /* ==================== SCENE 3: CABINET SWAP & MINIGAME ==================== */
@@ -1541,6 +1611,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
     renderHud();
     renderDock();
     clearNode(sceneRoot);
+    if (sceneRoot) sceneRoot.classList.toggle('consult-mode', scene === 'consult');
+    if (toastEl) toastEl.classList.toggle('in-consult', scene === 'consult');
 
     if (scene === 'consult') renderConsultScene();
     else if (scene === 'cabinet_prep') renderCabinetPrepScene();
