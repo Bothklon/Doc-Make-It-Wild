@@ -882,6 +882,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
     const portrait = createFaceSvg(client?.look || {}, {
       mode: 'consult',
       mood: consult.walkedOut ? 'wild_fail' : 'neutral',
+      expression: consult.walkedOut ? 'annoyed' : (consult.patience < 45 ? 'suspicious' : 'neutral'),
+      procedureMode: consult.mode,
       clues: client?.clues || [],
       inspectedClueIds: consult.inspectedClueIds || [],
       onClueTap: (clueId) => {
@@ -1227,11 +1229,11 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
     const baGrid = h('div', { class: 'ba-grid' }, [
       h('div', { class: 'ba-box' }, [
         h('span', { class: 'ba-label', text: 'ก่อนทำ (Before)' }),
-        createFaceSvg(look, { mode: 'before', mood: 'neutral', compact: true }),
+        createFaceSvg(look, { mode: 'before', mood: 'neutral', procedureMode: res.mode, compact: true }),
       ]),
       h('div', { class: 'ba-box' }, [
         h('span', { class: 'ba-label', text: 'หลังทำ (After)' }),
-        createFaceSvg(look, { mode: 'after', mood: res.faceMood, failStyle: res.failStyle, compact: true }),
+        createFaceSvg(look, { mode: 'after', mood: res.faceMood, procedureMode: res.mode, defectType: res.failStyle, failStyle: res.failStyle, compact: true }),
       ]),
     ]);
 
@@ -1371,6 +1373,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
     const face = createFaceSvg(client?.look || {}, {
       mode: 'after',
       mood: item.faceMood,
+      procedureMode: item.mode,
+      defectType: item.failStyle,
       failStyle: item.failStyle,
       compact: true,
     });

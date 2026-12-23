@@ -67,7 +67,7 @@ test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () 
   const a = createInitialState(20261225, data);
   const b = createInitialState(20261225, data);
   assert.deepEqual(a, b);
-  assert.equal(a.gameVersion, '0.1.4');
+  assert.equal(a.gameVersion, '0.1.5');
   assert.equal(GAME_TITLE, 'หมอ....ทำหน้าให้มันส์หน่อย');
   assert.equal(GAME_TITLE_EN, 'Doc, Make It Wild!');
   assert.ok(Number.isFinite(a.cash) && a.cash > 0);
@@ -384,15 +384,15 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   const sw = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
-  assert.equal(pkg.version, '0.1.4');
-  assert.equal(ver.version, '0.1.4');
-  assert.equal(wn.version, '0.1.4');
-  assert.equal(GAME_VERSION, '0.1.4');
-  assert.ok(html.includes('content="0.1.4"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.1.4-r3'"));
-  assert.equal(ver.cache, 'dmiw-v0.1.4-r3');
-  assert.equal(wn.cache, 'dmiw-v0.1.4-r3');
-  assert.ok(html.includes('?v=0.1.4-r3'));
+  assert.equal(pkg.version, '0.1.5');
+  assert.equal(ver.version, '0.1.5');
+  assert.equal(wn.version, '0.1.5');
+  assert.equal(GAME_VERSION, '0.1.5');
+  assert.ok(html.includes('content="0.1.5"'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.1.5'"));
+  assert.equal(ver.cache, 'dmiw-v0.1.5');
+  assert.equal(wn.cache, 'dmiw-v0.1.5');
+  assert.ok(html.includes('?v=0.1.5'));
   assert.ok(sw.includes('./src/clinic-svg.js'));
   assert.ok(sw.includes('version.json') && sw.includes('/auth/') && sw.includes('/rest/') && sw.includes("cache: 'reload'"));
   assert.ok(html.includes(".endsWith('.github.io')") && html.includes('bothklon.goatcounter.com'));
@@ -524,5 +524,42 @@ test('13. v0.1.4-r3 bottom-up F1 row labels above each row, OPEN door clearance,
   // Construction slot copy sits at the top, clear of the timber barrier
   const bpRule = cssSrc.slice(cssSrc.indexOf('.blueprint-overlay {'), cssSrc.indexOf('}', cssSrc.indexOf('.blueprint-overlay {')));
   assert.ok(bpRule.includes('justify-content: flex-start'));
+});
+
+test('14. v0.1.5 papercut character busts: 15 unique client looks, mode-matched 1-2* defects, and face-svg guardrails', async () => {
+  const faceSvgSrc = readFileSync(resolve(ROOT, 'src/face-svg.js'), 'utf8');
+  assert.equal(faceSvgSrc.includes('.innerHTML'), false);
+  assert.equal(faceSvgSrc.includes('<filter'), false);
+  assert.equal(faceSvgSrc.includes('feGaussianBlur'), false);
+  assert.equal(faceSvgSrc.includes('blur('), false);
+  assert.equal(faceSvgSrc.includes('requestAnimationFrame'), false);
+  assert.equal(/stroke:\s*'#000/.test(faceSvgSrc), false);
+  assert.equal(/stroke="#000/.test(faceSvgSrc), false);
+  assert.equal(faceSvgSrc.includes('ซอย 9'), false);
+  assert.equal(faceSvgSrc.includes('cs9_'), false);
+
+  const faceMod = await import('../src/face-svg.js');
+  assert.equal(typeof faceMod.createFaceSvg, 'function');
+  assert.equal(typeof faceMod.resolveDefectType, 'function');
+  assert.ok(Array.isArray(faceMod.EXPRESSIONS) && faceMod.EXPRESSIONS.length >= 5);
+
+  // Mode-matched 1-2 star defects (inject never gets crooked_nose, surgery gets crooked_nose, incision gets uneven_brow)
+  assert.equal(faceMod.resolveDefectType('inject', 'crooked_nose'), 'one_cheek');
+  assert.equal(faceMod.resolveDefectType('inject', 'stiff_smile'), 'stiff_smile');
+  assert.equal(faceMod.resolveDefectType('incision', 'one_cheek'), 'uneven_brow');
+  assert.equal(faceMod.resolveDefectType('surgery', 'one_cheek'), 'crooked_nose');
+
+  // All 15 clients have complete look fields and 15 unique (faceShape+hairStyle+hairColor+outfit) fingerprints
+  const clientsData = JSON.parse(readFileSync(resolve(ROOT, 'data/clients.json'), 'utf8'));
+  const clients = clientsData.clients || [];
+  assert.equal(clients.length, 15);
+  const fps = new Set();
+  for (const c of clients) {
+    assert.ok(c.look && c.look.faceShape && c.look.hairStyle && c.look.hairColor && c.look.outfit, `incomplete look on ${c.id}`);
+    const fp = `${c.look.faceShape}|${c.look.hairStyle}|${c.look.hairColor}|${c.look.outfit}`;
+    assert.equal(fps.has(fp), false, `duplicate look fingerprint "${fp}" on ${c.id}`);
+    fps.add(fp);
+  }
+  assert.equal(fps.size, 15);
 });
 
