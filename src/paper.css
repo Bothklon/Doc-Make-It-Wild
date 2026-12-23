@@ -356,74 +356,135 @@ body {
   flex: 1 1 0;
 }
 
-/* Scene 1: District Bar + Christmas Lights + 2x3 Room Grid */
+/* Scene 1: District Bar + Christmas Banner + Papercut Clinic Building Shell (v0.1.2) */
 .district-bar {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
-  overflow-x: auto;
-  padding-bottom: 2px;
+  flex-shrink: 0;
 }
 
 .district-pill {
   min-height: 44px;
-  padding: 6px 10px;
+  min-width: 0;
+  padding: 4px 5px;
   border-radius: 10px;
   border: 2px solid var(--border-ink);
   background: var(--card-paper);
-  font-size: 12px;
-  font-weight: 700;
+  box-shadow: 0 2px 0 #CBB99F;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.55;
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
+  gap: 3px;
+}
+
+.district-pill-label {
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
 }
 
 .district-pill.active {
   background: var(--sage-main);
   color: #FFFDF8;
+  box-shadow: 0 2px 0 var(--sage-dark);
 }
 
 .district-pill.locked {
-  background: #EDE5D7;
+  background: #EFE7D6;
   color: var(--ink-muted);
   border-style: dashed;
+  border-color: #9B8A75;
+  box-shadow: none;
 }
 
-.apgujeong-sign {
+.xmas-banner {
   background: var(--sage-dark);
   color: #FFF9EF;
   border: 2px solid var(--border-ink);
   border-radius: 12px;
-  padding: 8px 10px;
+  box-shadow: 0 2px 0 #1F3831;
+  padding: 5px 9px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
-.xmas-lights {
+.xmas-banner.lit {
+  background: #2C5047;
+  border-color: #B6841A;
+  box-shadow: 0 2px 0 #8F6412;
+}
+
+.xmas-banner-copy {
   display: flex;
-  gap: 5px;
   align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
 }
 
-.light-bulb {
+.xmas-banner-text {
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.55;
+}
+
+.xmas-banner-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.xmas-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.xmas-dot {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  border: 1.5px solid #2A231E;
+  border: 1.8px solid #F2C14E;
+  background: transparent;
+  display: inline-block;
 }
 
-.light-bulb.red { background: #E07A5F; }
-.light-bulb.gold { background: #F2C14E; }
-.light-bulb.green { background: #7BA594; }
-.light-bulb.lit { box-shadow: 0 0 0 2px #FFF3C4; }
+.xmas-dot.done {
+  background: #F2C14E;
+  border-color: #FFF5DC;
+}
+
+.xmas-dot.done:nth-child(2) {
+  background: #E07A5F;
+}
+
+.xmas-date-tag {
+  background: var(--gold-soft);
+  color: var(--ink);
+  border: 1.5px solid var(--border-ink);
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.55;
+  padding: 0 6px;
+  white-space: nowrap;
+}
 
 .floor-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .floor-tabs {
@@ -439,6 +500,7 @@ body {
   background: var(--card-paper);
   font-weight: 800;
   font-size: 13px;
+  line-height: 1.55;
 }
 
 .floor-btn.active {
@@ -446,40 +508,153 @@ body {
   border-color: #9D6F1B;
 }
 
+/* Flat 2D Papercut Clinic Building Shell */
+.clinic-building-shell {
+  border: 2px solid var(--border-ink);
+  border-radius: 14px;
+  background: #2C5047;
+  box-shadow: 0 4px 0 #CBB99F;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.clinic-roof-wrap,
+.clinic-street-wrap {
+  line-height: 0;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.clinic-roof-svg {
+  width: 100%;
+  height: 82px;
+  display: block;
+}
+
+.clinic-street-svg {
+  width: 100%;
+  height: 34px;
+  display: block;
+}
+
+.clinic-facade-body {
+  position: relative;
+  background: #365C52;
+  padding: 8px 7px 7px;
+  border-top: 2px solid var(--border-ink);
+  border-bottom: 2px solid var(--border-ink);
+  flex-shrink: 0;
+}
+
+.clinic-floor-badge {
+  position: absolute;
+  top: -10px;
+  left: 8px;
+  z-index: 2;
+  background: var(--gold-main);
+  color: var(--ink);
+  border: 1.8px solid var(--border-ink);
+  border-radius: 6px;
+  box-shadow: 0 2px 0 #1F3831;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.4;
+  padding: 0 6px;
+}
+
 .room-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 6px;
 }
 
 .room-tile {
-  min-height: 108px;
-  border-radius: 12px;
+  min-height: 88px;
+  border-radius: 10px;
   border: 2px solid var(--border-ink);
   background: var(--card-paper);
-  box-shadow: 0 3px 0 #D8C7AE;
-  padding: 8px;
+  box-shadow: 0 2px 0 #1F3831;
+  padding: 3px 6px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  gap: 2px;
   text-align: left;
   position: relative;
-}
-
-.room-tile.empty {
-  background: #F6EFE1;
-  border-style: dashed;
-  border-color: #9B8A75;
-  box-shadow: none;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  color: var(--ink-muted);
+  min-width: 0;
 }
 
 .room-tile.counter {
-  background: #FFF6E8;
+  background: #FFF7EB;
   border-color: var(--coral-dark);
+}
+
+.room-tile.lv-max {
+  border-color: #B6841A;
+}
+
+.room-tile.empty.blueprint-slot {
+  background: #EFE7D6;
+  background-image:
+    linear-gradient(to right, rgba(74, 124, 111, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(74, 124, 111, 0.08) 1px, transparent 1px);
+  background-size: 14px 14px;
+  border: 2px solid #8A7A66;
+  box-shadow: 0 2px 0 #1F3831;
+  padding: 6px;
+  align-items: stretch;
+  justify-content: center;
+}
+
+.blueprint-inner {
+  flex: 1;
+  border: 1.8px dashed #4A7C6F;
+  border-radius: 7px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 4px;
+  position: relative;
+  text-align: center;
+}
+
+.blueprint-tape {
+  position: absolute;
+  width: 14px;
+  height: 5px;
+  background: #DFC8A2;
+  border: 1px solid #9B8A75;
+  border-radius: 1px;
+}
+
+.blueprint-tape.tape-tl {
+  top: -3px;
+  left: 6px;
+  transform: rotate(-12deg);
+}
+
+.blueprint-tape.tape-br {
+  bottom: -3px;
+  right: 6px;
+  transform: rotate(-12deg);
+}
+
+.blueprint-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--sage-dark);
+  line-height: 1.55;
+}
+
+.blueprint-price {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  line-height: 1.55;
 }
 
 .room-head {
@@ -487,12 +662,17 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 4px;
+  min-width: 0;
 }
 
 .room-name {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 800;
-  line-height: 1.45;
+  line-height: 1.55;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .lv-tag {
@@ -500,26 +680,85 @@ body {
   color: var(--sage-dark);
   border: 1px solid var(--sage-dark);
   border-radius: 6px;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
-  padding: 1px 6px;
+  line-height: 1.45;
+  padding: 0 5px;
+  flex-shrink: 0;
+}
+
+.room-art-frame {
+  position: relative;
+  width: 100%;
+  border-radius: 6px;
+  border: 1.2px solid #C8B59B;
+  overflow: hidden;
+  line-height: 0;
+}
+
+.room-interior-svg {
+  width: 100%;
+  height: 44px;
+  display: block;
 }
 
 .room-meta {
   font-size: 11px;
   color: var(--ink-muted);
-  line-height: 1.45;
+  line-height: 1.55;
+}
+
+.room-meta-trim {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.room-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+
+.room-status-chip {
+  display: inline-block;
+  background: var(--sage-soft);
+  color: var(--sage-dark);
+  border: 1px solid var(--sage-dark);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.55;
+  padding: 0 6px;
+  border-radius: 99px;
+  white-space: nowrap;
 }
 
 .room-bubble {
   display: inline-block;
   background: var(--coral-main);
   color: #FFFDF8;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
-  padding: 2px 8px;
+  line-height: 1.5;
+  padding: 1px 7px;
   border-radius: 99px;
   margin-top: 4px;
+}
+
+.room-bubble-overlay {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  margin-top: 0;
+  border: 1.2px solid var(--border-ink);
+  box-shadow: 0 1px 0 var(--coral-dark);
+}
+
+.clinic-cta-row {
+  margin-top: 0;
+  flex-shrink: 0;
 }
 
 /* Scene 2: Consult & Interview */

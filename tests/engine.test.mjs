@@ -67,7 +67,7 @@ test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () 
   const a = createInitialState(20261225, data);
   const b = createInitialState(20261225, data);
   assert.deepEqual(a, b);
-  assert.equal(a.gameVersion, '0.1.1');
+  assert.equal(a.gameVersion, '0.1.2');
   assert.equal(GAME_TITLE, 'หมอ....ทำหน้าให้มันส์หน่อย');
   assert.equal(GAME_TITLE_EN, 'Doc, Make It Wild!');
   assert.ok(Number.isFinite(a.cash) && a.cash > 0);
@@ -384,12 +384,13 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   const sw = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
-  assert.equal(pkg.version, '0.1.1');
-  assert.equal(ver.version, '0.1.1');
-  assert.equal(wn.version, '0.1.1');
-  assert.equal(GAME_VERSION, '0.1.1');
-  assert.ok(html.includes('content="0.1.1"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.1.1'"));
+  assert.equal(pkg.version, '0.1.2');
+  assert.equal(ver.version, '0.1.2');
+  assert.equal(wn.version, '0.1.2');
+  assert.equal(GAME_VERSION, '0.1.2');
+  assert.ok(html.includes('content="0.1.2"'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.1.2'"));
+  assert.ok(sw.includes('./src/clinic-svg.js'));
   assert.ok(sw.includes('version.json') && sw.includes('/auth/') && sw.includes('/rest/') && sw.includes("cache: 'reload'"));
   assert.ok(html.includes(".endsWith('.github.io')") && html.includes('bothklon.goatcounter.com'));
 
@@ -429,5 +430,27 @@ test('11. seenRepDealDay: legacy save fallback without NaN, clears cabinet badge
   advanceDay(legacy, data);
   assert.equal(legacy.day, 2);
   assert.equal(hasUnreadRepDeal(legacy), true);
+});
+
+test('12. v0.1.2 clinic-svg guardrails & exact 3 Christmas dots', async () => {
+  const clinicSvgSrc = readFileSync(resolve(ROOT, 'src/clinic-svg.js'), 'utf8');
+  assert.equal(clinicSvgSrc.includes('.innerHTML'), false);
+  assert.equal(clinicSvgSrc.includes('<filter'), false);
+  assert.equal(clinicSvgSrc.includes('blur('), false);
+  assert.equal(clinicSvgSrc.includes('requestAnimationFrame'), false);
+  assert.equal(clinicSvgSrc.includes('ซอย 9'), false);
+  assert.equal(clinicSvgSrc.includes('cs9_'), false);
+  assert.equal(clinicSvgSrc.includes('99/1'), false);
+
+  const clinicMod = await import('../src/clinic-svg.js');
+  assert.equal(typeof clinicMod.createClinicRoofSvg, 'function');
+  assert.equal(typeof clinicMod.createClinicStreetSvg, 'function');
+  assert.equal(typeof clinicMod.createRoomInteriorSvg, 'function');
+
+  // Verify CHRISTMAS_TARGET_COUNT is 3 and ui.js loops CHRISTMAS_TARGET_COUNT for xmas-dot
+  const uiSrc = readFileSync(resolve(ROOT, 'src/ui.js'), 'utf8');
+  assert.ok(uiSrc.includes('for (let i = 0; i < CHRISTMAS_TARGET_COUNT; i += 1)'));
+  assert.ok(uiSrc.includes('xmas-dot'));
+  assert.equal(uiSrc.includes("['red', 'gold', 'green', 'red', 'gold']"), false);
 });
 

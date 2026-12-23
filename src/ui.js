@@ -46,6 +46,11 @@ import { exportSaveCode, importSaveCode, clearSave } from './save.js';
 import { CLOUD_NOT_ENABLED_MSG } from './cloud-save.js';
 import { createIcon } from './ui-icons.js';
 import { createFaceSvg } from './face-svg.js';
+import {
+  createClinicRoofSvg,
+  createClinicStreetSvg,
+  createRoomInteriorSvg,
+} from './clinic-svg.js';
 import { mountMinigame } from './minigames.js';
 import { GUIDE_SECTIONS } from './guide.js';
 
@@ -296,12 +301,21 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
   function renderClinicTab() {
     const building = getActiveBuilding(state);
     const xmasCount = (state.christmasCompletedIds || []).length;
+    const xmasLit = Boolean(state.lightsUnlocked) || xmasCount >= CHRISTMAS_TARGET_COUNT;
     const pendingCount = (state.pendingReviews || []).length;
 
-    // District switcher bar (supports future Apgujeong buildings)
-    const districtBar = h('div', { class: 'district-bar' }, (state.buildings || []).map((b) => h('button', {
+    const shortDistrictLabel = (b) => {
+      if (b.id === 'main_clinic') return 'ตึกหลัก';
+      if (b.id === 'unit_2_vip') return 'คูหา 2 · VIP';
+      if (b.id === 'unit_3_agency') return 'คูหา 3 · สตูฯ';
+      return b.name;
+    };
+
+    // 1. District switcher bar (3 equal columns fitting 390px cleanly, no horizontal scroll)
+    const districtBar = h('div', { class: 'district-bar', role: 'tablist', 'aria-label': 'ย่านความงามอัพกูจอง' }, (state.buildings || []).map((b) => h('button', {
       type: 'button',
-      class: `district-pill ${b.id === state.activeBuildingId ? 'active' : ''} ${b.unlocked ? '' : 'locked'}`,
+      class: `district-pill paper-press ${b.id === state.activeBuildingId ? 'active' : ''} ${b.unlocked ? '' : 'locked'}`,
+      'data-district-id': b.id,
       onClick: () => {
         audio.play('click');
         if (!b.unlocked) {
@@ -312,26 +326,36 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
         render();
       },
     }, [
-      b.unlocked ? createIcon('clinic', 15) : createIcon('lock', 14),
-      h('span', { text: b.unlocked ? b.name : `${b.name} (${b.subtitle})` }),
+      b.unlocked ? createIcon('clinic', 14) : createIcon('lock', 13),
+      h('span', { class: 'district-pill-label', text: shortDistrictLabel(b) }),
     ])));
 
-    // Apgujeong signboard + Christmas fairy lights
-    const lights = h('div', { class: 'xmas-lights', 'aria-label': 'ไฟคริสต์มาสคลินิก' }, [
-      createIcon('tree', 18),
-      ...['red', 'gold', 'green', 'red', 'gold'].map((c) => h('span', { class: `light-bulb ${c} ${state.lightsUnlocked ? 'lit' : ''}` })),
-      h('span', { class: 'lv-tag', text: `25 ธ.ค. ${xmasCount}/${CHRISTMAS_TARGET_COUNT}` }),
-    ]);
+    // 2. Christmas mission banner (exact 3 dots matching christmasDone / 3, 1-2 lines, no orphan wrap)
+    const xmasDots = [];
+    for (let i = 0; i < CHRISTMAS_TARGET_COUNT; i += 1) {
+      xmasDots.push(h('span', {
+        class: `xmas-dot ${i < xmasCount ? 'done' : ''}`,
+        'data-xmas-dot': String(i),
+      }));
+    }
 
-    const sign = h('div', { class: 'apgujeong-sign' }, [
-      h('div', {}, [
-        h('div', { style: 'font-size:13px;font-weight:800;', text: data?.buildings?.districtName || 'ย่านความงามอัพกูจอง' }),
-        h('div', { style: 'font-size:11px;opacity:0.9;', text: state.lightsUnlocked ? 'ไฟคริสต์มาสสว่างเต็มตึกแล้ว!' : 'ครบ 3 เคสคริสต์มาส ปลดล็อกไฟเต็มตึก' }),
+    const xmasBanner = h('div', { class: `xmas-banner ${xmasLit ? 'lit' : ''}` }, [
+      h('div', { class: 'xmas-banner-copy' }, [
+        createIcon('tree', 16),
+        h('span', {
+          class: 'xmas-banner-text',
+          text: xmasLit
+            ? 'คริสต์มาส: ไฟเต็มตึกแล้ว!'
+            : 'คริสต์มาส: ครบ 3 เคส เปิดไฟตึก',
+        }),
       ]),
-      lights,
+      h('div', { class: 'xmas-banner-right' }, [
+        h('div', { class: 'xmas-dots', 'aria-label': `ความคืบหน้าคริสต์มาส ${xmasCount} จาก ${CHRISTMAS_TARGET_COUNT}` }, xmasDots),
+        h('span', { class: 'xmas-date-tag', text: `25 ธ.ค. · ${xmasCount}/${CHRISTMAS_TARGET_COUNT}` }),
+      ]),
     ]);
 
-    // Floor switcher + next day button
+    // 3. Floor switcher + next day button
     const floors = building?.floors || [];
     const floorBar = h('div', { class: 'floor-bar' }, [
       h('div', { class: 'floor-tabs' }, floors.map((f) => h('button', {
@@ -365,8 +389,14 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       }),
     ]);
 
-    // 2x3 Locked Room Grid
+    // 4. Flat 2D Papercut Building Shell wrapping the 2x3 Locked Room Grid
     const activeFloorObj = floors.find((f) => f.floor === state.activeFloor) || floors[0];
+    const activeFloorNum = activeFloorObj?.floor || 1;
+    const floorBuildCosts = Object.values(data?.buildings?.roomTypes || {})
+      .filter((r) => r.buildCost > 0 && (!r.allowedFloors || r.allowedFloors.includes(activeFloorNum)))
+      .map((r) => r.buildCost);
+    const minBuildCost = floorBuildCosts.length > 0 ? Math.min(...floorBuildCosts) : 3000;
+
     const grid = h('div', { class: 'room-grid' });
 
     for (const slot of activeFloorObj?.slots || []) {
@@ -382,20 +412,31 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       if (!spec) {
         grid.appendChild(h('button', {
           type: 'button',
-          class: 'room-tile empty paper-press',
+          class: 'room-tile empty blueprint-slot paper-press',
+          'data-slot-id': slot.slotId,
+          'data-slot-empty': 'true',
           onClick: () => {
             audio.play('click');
-            openBuildModal(activeFloorObj.floor, slot);
+            openBuildModal(activeFloorNum, slot);
           },
         }, [
-          h('span', { style: 'font-size:13px;font-weight:800;', text: '+ ขยายห้องใหม่' }),
-          h('span', { class: 'room-meta', text: 'แตะเลือกห้องสร้างเอง' }),
+          h('div', { class: 'blueprint-inner' }, [
+            h('span', { class: 'blueprint-tape tape-tl', 'aria-hidden': 'true' }),
+            h('span', { class: 'blueprint-tape tape-br', 'aria-hidden': 'true' }),
+            h('span', { class: 'blueprint-title', text: '+ สร้างห้อง' }),
+            h('span', { class: 'blueprint-price', text: `เริ่มต้น ${fmtMoney(minBuildCost)}` }),
+          ]),
         ]));
       } else {
         const isCounter = slot.roomType === 'counter';
+        const interiorSvg = createRoomInteriorSvg(slot.roomType, slot.level, {
+          hasQueue: isCounter,
+        });
         grid.appendChild(h('button', {
           type: 'button',
-          class: `room-tile paper-press ${isCounter ? 'counter' : ''}`,
+          class: `room-tile built paper-press ${isCounter ? 'counter' : ''} ${slot.level >= 3 ? 'lv-max' : ''}`,
+          'data-slot-id': slot.slotId,
+          'data-room-type': slot.roomType,
           onClick: () => {
             audio.play('click');
             if (isCounter) {
@@ -403,7 +444,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
             } else if (roomPending.length > 0) {
               openPendingReviewModal(roomPending[0]);
             } else {
-              openRoomDetailModal(activeFloorObj.floor, slot, spec);
+              openRoomDetailModal(activeFloorNum, slot, spec);
             }
           },
         }, [
@@ -411,21 +452,55 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
             h('span', { class: 'room-name', text: spec.shortName }),
             h('span', { class: 'lv-tag', text: `Lv.${slot.level}` }),
           ]),
-          h('div', { class: 'room-meta', text: assignedStaff ? `${assignedStaff.name} (${assignedStaff.traitName})` : (isCounter ? 'พร้อมรับเคสใหม่' : 'แตะอัปเกรด/ดูห้อง') }),
+          h('div', { class: 'room-art-frame' }, [
+            interiorSvg,
+            roomPending.length > 0
+              ? h('span', { class: 'room-bubble room-bubble-overlay', text: `รอตรวจ ${roomPending.length}` })
+              : null,
+          ]),
           isCounter
-            ? h('span', { class: 'room-bubble', text: 'เรียกลูกค้าเข้าคุย' })
-            : (roomPending.length > 0 ? h('span', { class: 'room-bubble', text: `รอตรวจ (${roomPending.length})` }) : null),
+            ? h('div', { class: 'room-status-row' }, [
+              h('span', {
+                class: 'room-status-chip',
+                text: pendingCount > 0 ? `คิวรอ ${pendingCount}` : 'พร้อมรับเคส',
+              }),
+              assignedStaff
+                ? h('span', { class: 'room-meta room-meta-trim', text: assignedStaff.name })
+                : null,
+            ])
+            : h('div', {
+              class: 'room-meta room-meta-trim',
+              text: assignedStaff
+                ? `${assignedStaff.name} (${assignedStaff.traitName})`
+                : 'แตะอัปเกรด/ดูห้อง',
+            }),
         ]));
       }
     }
 
-    // Primary CTA bar
-    const ctaRow = h('div', { class: 'row-btns' }, [
+    const buildingShell = h('section', {
+      class: `clinic-building-shell ${xmasLit ? 'lights-unlocked' : ''}`,
+      'aria-label': `ตึกคลินิกอัพกูจอง ชั้น ${activeFloorNum}`,
+    }, [
+      h('div', { class: 'clinic-roof-wrap' }, [
+        createClinicRoofSvg({ floorNum: activeFloorNum, lightsUnlocked: xmasLit, xmasCount }),
+      ]),
+      h('div', { class: 'clinic-facade-body' }, [
+        h('span', { class: 'clinic-floor-badge', 'data-floor-badge': `F${activeFloorNum}`, text: `F${activeFloorNum}` }),
+        grid,
+      ]),
+      h('div', { class: 'clinic-street-wrap' }, [
+        createClinicStreetSvg({ lightsUnlocked: xmasLit }),
+      ]),
+    ]);
+
+    // 5. Single clear primary CTA below the building
+    const ctaRow = h('div', { class: 'row-btns clinic-cta-row' }, [
       h('button', {
         type: 'button',
         class: 'btn btn-primary paper-press',
         'data-act': 'start-consult',
-        text: 'รับลูกค้าคนต่อไป',
+        text: 'รับลูกค้าเข้าคุย',
         onClick: () => {
           audio.play('click');
           enterConsultScene();
@@ -442,7 +517,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       }) : null,
     ]);
 
-    sceneRoot.append(districtBar, sign, floorBar, grid, ctaRow);
+    sceneRoot.append(districtBar, xmasBanner, floorBar, buildingShell, ctaRow);
   }
 
   function renderCabinetTab() {
