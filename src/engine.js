@@ -12,7 +12,7 @@ import {
 
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
-export const GAME_VERSION = '0.1.7';
+export const GAME_VERSION = '0.1.8';
 export const SAVE_VERSION = 1;
 
 export const GRADE_IDS = Object.freeze([
@@ -582,6 +582,86 @@ export function pitchCourse(state, data, courseId, pitchStyleId = 'direct') {
 
 export function getGradeSpec(data, gradeId) {
   return (data?.supplies?.grades || []).find((g) => g.id === gradeId) || null;
+}
+
+/** Pure read-only helper: returns mode-appropriate short effect copy (prevents cross-mode text leaks). */
+export function getSupplyModeEffect(gradeSpec, mode) {
+  if (!gradeSpec) return '';
+  if (gradeSpec.effectByMode && typeof gradeSpec.effectByMode[mode] === 'string') {
+    return gradeSpec.effectByMode[mode];
+  }
+  return String(gradeSpec.shortEffect || gradeSpec.desc || '');
+}
+
+/** Pure read-only helper: computes expected agreed price and expectation tier for course pitch preview. */
+export function computeCoursePitchQuote(course, pitchStyle) {
+  const basePrice = Math.max(0, Math.round(safeNum(course?.price, 0)));
+  const mult = safeNum(pitchStyle?.priceMult, 1);
+  const agreedPrice = Math.round(basePrice * mult);
+  const expectedStars = clamp(safeNum(course?.expectedStars, 3.5) + safeNum(pitchStyle?.expectDelta, 0), 2.5, 5.0);
+  const expectLevel = expectedStars >= 4.2 ? 'high' : (expectedStars >= 3.6 ? 'medium' : 'low');
+  const expectLabel = expectLevel === 'high' ? 'สูง' : (expectLevel === 'medium' ? 'กลาง' : 'ต่ำ');
+  return {
+    basePrice,
+    priceMult: mult,
+    agreedPrice,
+    expectedGrade: safeNum(course?.expectedGrade, 4),
+    expectedStars: Number(expectedStars.toFixed(2)),
+    expectLevel,
+    expectLabel,
+  };
+}
+
+/** Pure read-only helper: previews exact cabinet cost, projected profit, and swap risk (matches selectCabinetLoadout formula). */
+export function computeCabinetEstimate(data, activeCase, { gradeId = 'clinic_std', tricks = [], useMystery = false } = {}) {
+  const mode = activeCase?.mode || 'inject';
+  const agreedPrice = Math.max(0, Math.round(safeNum(activeCase?.agreedPrice, 0)));
+  const expectedGrade = safeNum(activeCase?.expectedGrade, 4);
+  const gradeSpec = getGradeSpec(data, gradeId) || getGradeSpec(data, 'clinic_std');
+  const validTricks = (Array.isArray(tricks) ? tricks : [])
+    .map((tid) => (data?.supplies?.tricks || []).find((t) => t.id === tid))
+    .filter((t) => t && Array.isArray(t.modes) && t.modes.includes(mode));
+
+  let flatFees = 0;
+  let saveRatio = 0;
+  for (const t of validTricks) {
+    flatFees += safeNum(t.flatFee, 0);
+    saveRatio = Math.min(0.55, saveRatio + safeNum(t.costSaveRatio, 0));
+  }
+
+  const unitCost = useMystery ? 500 : getSupplyUnitCost(data, mode, gradeSpec?.id || 'clinic_std', false);
+  const effectiveCost = Math.max(80, Math.round(unitCost * (1 - saveRatio)) + flatFees);
+  const projectedProfit = agreedPrice - effectiveCost;
+
+  const gradeNum = safeNum(gradeSpec?.grade, 4);
+  const isGradeLower = !useMystery && gradeNum < expectedGrade;
+  const isSwappedDown = useMystery || isGradeLower || gradeNum <= 2 || validTricks.length > 0;
+  const revealed = Array.isArray(activeCase?.revealedSecrets) ? activeCase.revealedSecrets : [];
+  const knowsBoxWatch = revealed.includes('box_checker') || revealed.includes('undercover_inspector');
+
+  let riskLevel = 'safe';
+  let riskLabel = 'ตรงปก';
+  if (isSwappedDown && (knowsBoxWatch || gradeNum <= 1 || validTricks.length >= 2 || (gradeNum <= 2 && validTricks.length >= 1))) {
+    riskLevel = 'high';
+    riskLabel = 'เสี่ยงสูง!';
+  } else if (isSwappedDown) {
+    riskLevel = 'swap';
+    riskLabel = 'แอบสับ';
+  }
+
+  return {
+    agreedPrice,
+    unitCost,
+    effectiveCost,
+    projectedProfit,
+    saveRatio,
+    flatFees,
+    isGradeLower,
+    isSwappedDown,
+    knowsBoxWatch,
+    riskLevel,
+    riskLabel,
+  };
 }
 
 export function getSupplyUnitCost(data, mode, gradeId, emergency = false) {

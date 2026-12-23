@@ -15,6 +15,9 @@ import {
   getClientById,
   getGradeSpec,
   getSupplyUnitCost,
+  getSupplyModeEffect,
+  computeCoursePitchQuote,
+  computeCabinetEstimate,
   isGradeUnlockedForMode,
   buildRoom,
   upgradeRoom,
@@ -45,6 +48,7 @@ import {
 import { exportSaveCode, importSaveCode, clearSave } from './save.js';
 import { CLOUD_NOT_ENABLED_MSG } from './cloud-save.js';
 import { createIcon } from './ui-icons.js';
+import { createSupplyBoxSvg, createTrickIconSvg } from './supply-svg.js';
 import { createFaceSvg } from './face-svg.js';
 import {
   createConsultBackdropSvg,
@@ -1172,6 +1176,167 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
     sceneRoot.append(h('div', { class: 'consult-stage' }, [topbar, roomStage, statusStrip, topicsWrap, actionBar]));
   }
 
+  function renderCoursePitchScene() {
+    const consult = state.activeConsult;
+    if (!consult) {
+      scene = 'hub';
+      render();
+      return;
+    }
+    const client = getClientById(data, consult.clientId);
+    const look = resolveClientLook(consult, data?.clients, data?.archetypes);
+    const rawDisplayName = consult.displayName || client?.name || 'ลูกค้าใหม่';
+    const shortDisplayName = rawDisplayName.includes('·') ? rawDisplayName.split('·')[0].trim() : rawDisplayName;
+    const modeLabel = data?.treatments?.modes?.[consult.mode]?.label || consult.mode;
+    const secretLabels = data?.consultTopics?.secretLabels || {};
+    const revealedList = Array.isArray(consult.revealedSecrets) ? consult.revealedSecrets : [];
+    const liveExpression = consult.walkedOut
+      ? 'annoyed'
+      : (consult.consultExpression || (consult.patience < 45 ? 'suspicious' : 'neutral'));
+
+    const courses = (data?.treatments?.courses || []).filter((c) => c.mode === consult.mode);
+    const pitches = data?.treatments?.pitchStyles || [];
+    const selectedCourse = courses.find((c) => c.id === selectedCourseId) || courses[1] || courses[0];
+    if (selectedCourse && selectedCourse.id !== selectedCourseId) {
+      selectedCourseId = selectedCourse.id;
+    }
+    const selectedPitch = pitches.find((p) => p.id === selectedPitchId) || pitches[0];
+    const activeQuote = computeCoursePitchQuote(selectedCourse, selectedPitch);
+
+    const pitchRiskShort = {
+      direct: 'เสี่ยงต่ำ',
+      upsell: 'หวังสูงขึ้น',
+      hard_sell: 'ดราม่า+',
+    };
+
+    // 1. Compact Topbar (flex-shrink: 0)
+    const topbar = h('div', { class: 'pitch-topbar', 'data-pitch-topbar': 'true' }, [
+      h('div', { class: 'pitch-topbar-row' }, [
+        h('button', {
+          type: 'button',
+          class: 'btn btn-secondary paper-press pitch-back-btn',
+          'data-act': 'back-to-consult',
+          onClick: () => {
+            audio.play('click');
+            clearToast();
+            consultPitchOpen = false;
+            render();
+          },
+        }, [createIcon('back', 14), h('span', { text: 'กลับไปถามต่อ' })]),
+        h('div', { class: 'pitch-client-pill' }, [
+          h('div', { class: 'mini-avatar-wrap' }, [
+            createFaceSvg(look, {
+              mode: 'consult',
+              mood: 'neutral',
+              expression: liveExpression,
+              procedureMode: consult.mode,
+              compact: true,
+            }),
+          ]),
+          h('div', { class: 'pitch-client-info' }, [
+            h('div', { class: 'pitch-client-name', text: shortDisplayName }),
+            h('span', { class: 'lv-tag pitch-mode-tag', text: `โหมด: ${modeLabel}` }),
+          ]),
+        ]),
+      ]),
+      h('div', { class: 'pitch-clue-row', 'data-revealed-count': String(revealedList.length) }, revealedList.length > 0
+        ? revealedList.map((s) => h('span', { class: 'tag-pill', 'data-secret-tag': s, text: secretLabels[s] || s }))
+        : [h('span', { class: 'clue-empty-chip', 'data-empty-clues': 'true', text: 'ยังไม่รู้ใจลูกค้า' })]),
+    ]);
+
+    // 2. Scrollable Middle Body (flex: 1; min-height: 0; overscroll-behavior-y: contain)
+    const body = h('div', { class: 'pitch-body', 'data-pitch-scroll': 'true' }, [
+      h('div', { class: 'pitch-section-head' }, [
+        h('span', { text: 'เลือกคอร์สที่โฆษณาขาย' }),
+        h('span', { class: 'pitch-section-sub', text: 'ยังไม่หักของจริง' }),
+      ]),
+      h('div', { class: 'pitch-course-list', 'data-course-list': 'true' }, courses.map((c) => {
+        const q = computeCoursePitchQuote(c, pitches[0]);
+        const tierLabel = c.tier === 'gold_vip' ? 'พรีเมียม' : (c.tier === 'standard' ? 'มาตรฐาน' : 'โปรไฟไหม้');
+        const expectPct = q.expectLevel === 'high' ? 100 : (q.expectLevel === 'medium' ? 66 : 34);
+        return h('button', {
+          type: 'button',
+          class: `pitch-course-card paper-press ${selectedCourseId === c.id ? 'selected' : ''} tier-${c.tier}`,
+          'data-course-id': c.id,
+          onClick: () => {
+            selectedCourseId = c.id;
+            audio.play('click');
+            render();
+          },
+        }, [
+          h('div', { class: 'pitch-course-top' }, [
+            h('span', { class: 'pitch-course-title', text: c.name }),
+            h('span', { class: 'pitch-course-price', text: fmtMoney(c.price) }),
+          ]),
+          h('div', { class: 'pitch-expect-row' }, [
+            h('span', { class: `pitch-expect-label level-${q.expectLevel}`, text: `ความคาดหวัง: ${q.expectLabel} (เกรด ${c.expectedGrade}+)` }),
+            h('div', { class: 'pitch-expect-bar', 'aria-hidden': 'true' }, [
+              h('div', { class: `pitch-expect-fill level-${q.expectLevel}`, style: `width:${expectPct}%` }),
+            ]),
+          ]),
+          h('div', { class: 'pitch-course-desc', text: `${tierLabel} · ${c.desc}` }),
+        ]);
+      })),
+      h('div', { class: 'pitch-section-head pitch-style-head' }, [
+        h('span', { text: 'เลือกแนวการขาย' }),
+        h('span', { class: 'pitch-section-sub', text: 'คูณราคาขายจริง' }),
+      ]),
+      h('div', { class: 'pitch-styles-grid', 'data-pitch-styles-grid': 'true' }, pitches.map((p) => {
+        const q = computeCoursePitchQuote(selectedCourse, p);
+        const isSel = selectedPitchId === p.id;
+        return h('button', {
+          type: 'button',
+          class: `pitch-style-card paper-press tone-${p.tone} ${isSel ? 'selected' : ''}`,
+          'data-pitch-id': p.id,
+          onClick: () => {
+            selectedPitchId = p.id;
+            audio.play('click');
+            render();
+          },
+        }, [
+          h('span', { class: 'pitch-style-label', text: p.label }),
+          h('span', { class: 'pitch-style-mult', text: `x${p.priceMult}` }),
+          h('span', { class: 'pitch-style-price', text: fmtMoney(q.agreedPrice) }),
+          h('span', { class: `pitch-style-risk tone-${p.tone}`, text: pitchRiskShort[p.id] || 'เสี่ยงต่ำ' }),
+        ]);
+      })),
+    ]);
+
+    // 3. Fixed Bottom CTA Bar (flex-shrink: 0)
+    const footer = h('div', { class: 'pitch-footer', 'data-pitch-footer': 'true' }, [
+      h('div', { class: 'pitch-footer-summary' }, [
+        h('span', { class: 'pitch-footer-course', text: selectedCourse?.shortName || '' }),
+        h('span', { class: 'pitch-footer-price', text: `ปิดดีล ${fmtMoney(activeQuote.agreedPrice)}` }),
+      ]),
+      h('button', {
+        type: 'button',
+        class: 'btn btn-primary paper-press pitch-confirm-btn',
+        'data-act': 'confirm-pitch',
+        text: 'ปิดดีล & เปิดตู้ยาหลังร้าน',
+        onClick: () => {
+          const r = pitchCourse(state, data, selectedCourseId, selectedPitchId);
+          if (!r.ok) {
+            audio.play('oops');
+            persist();
+            showToast('ลูกค้าต่อรองราคาไม่ผ่าน ลองลดคอร์สหรือเปลี่ยนแนวขาย');
+            render();
+            return;
+          }
+          audio.play('coin');
+          clearToast();
+          selectedGradeId = 'clinic_std';
+          selectedTricks = new Set();
+          useMysteryCrate = false;
+          scene = 'cabinet_prep';
+          persist();
+          render();
+        },
+      }),
+    ]);
+
+    sceneRoot.append(h('div', { class: 'pitch-stage', 'data-pitch-stage': 'true' }, [topbar, body, footer]));
+  }
+
   /* ==================== SCENE 3: CABINET SWAP & MINIGAME ==================== */
 
   function renderCabinetPrepScene() {
@@ -1182,23 +1347,78 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       return;
     }
     const mode = activeCase.mode;
+    const modeLabel = data?.treatments?.modes?.[mode]?.label || mode;
+    const client = getClientById(data, activeCase.clientId);
+    const look = resolveClientLook(activeCase, data?.clients, data?.archetypes);
+    const rawDisplayName = activeCase.displayName || client?.name || 'ลูกค้าใหม่';
+    const shortDisplayName = rawDisplayName.includes('·') ? rawDisplayName.split('·')[0].trim() : rawDisplayName;
+    const secretLabels = data?.consultTopics?.secretLabels || {};
+    const revealedList = Array.isArray(activeCase.revealedSecrets) ? activeCase.revealedSecrets : [];
+    const knowsBoxWatch = revealedList.includes('box_checker') || revealedList.includes('undercover_inspector');
+
     const grades = data?.supplies?.grades || [];
-    const tricks = (data?.supplies?.tricks || []).filter((t) => t.modes.includes(mode));
+    const allTricks = data?.supplies?.tricks || [];
     const mysteryCount = (state.mysteryCrates || []).filter((m) => m.mode === mode).length;
     const emergencyPrice = getSupplyUnitCost(data, mode, 'clinic_std', true);
 
-    const summary = h('div', { class: 'paper-card' }, [
-      h('div', { class: 'card-top' }, [
-        h('span', { text: 'ตู้ยาหลังร้าน · หยิบของลงมือจริง' }),
-        h('span', { class: 'tag-pill', text: fmtMoney(activeCase.agreedPrice) }),
-      ]),
-      h('div', { class: 'card-sub', text: `คอร์สที่ขายไป: ${activeCase.courseName} (คาดหวังเกรด ${activeCase.expectedGrade}+)` }),
-      h('div', { style: 'margin-top:8px;' }, [
+    // Ensure selectedGradeId points to an available stock grade if current has 0 stock (unless using mystery)
+    if (!useMysteryCrate && (state.stock?.[mode]?.[selectedGradeId] || 0) <= 0) {
+      const firstAvail = grades.find((g) => isGradeUnlockedForMode(state, data, mode, g.id) && (state.stock?.[mode]?.[g.id] || 0) > 0);
+      if (firstAvail) selectedGradeId = firstAvail.id;
+    }
+
+    const activeTricksArr = [...selectedTricks].filter((tid) => {
+      const tr = allTricks.find((t) => t.id === tid);
+      return tr && Array.isArray(tr.modes) && tr.modes.includes(mode);
+    });
+    const est = computeCabinetEstimate(data, activeCase, {
+      gradeId: selectedGradeId,
+      tricks: activeTricksArr,
+      useMystery: useMysteryCrate,
+    });
+
+    // 1. Fixed Top Contract Bar (flex-shrink: 0)
+    const clueBadgeNodes = [];
+    if (knowsBoxWatch) {
+      clueBadgeNodes.push(h('span', {
+        class: 'cabinet-warn-pill danger',
+        'data-box-watch-warning': 'true',
+        text: 'ลูกค้าจ้องกล่อง!',
+      }));
+    } else if (revealedList.length > 0) {
+      for (const s of revealedList.slice(0, 2)) {
+        clueBadgeNodes.push(h('span', {
+          class: 'cabinet-warn-pill info',
+          'data-secret-tag': s,
+          text: secretLabels[s] || s,
+        }));
+      }
+    } else {
+      clueBadgeNodes.push(h('span', {
+        class: 'cabinet-warn-pill neutral',
+        'data-unknown-client': 'true',
+        text: 'ยังไม่รู้ใจลูกค้า',
+      }));
+    }
+
+    const dealBar = h('div', { class: 'cabinet-deal-bar', 'data-cabinet-deal-bar': 'true' }, [
+      h('div', { class: 'cabinet-deal-top' }, [
+        h('div', { class: 'mini-avatar-wrap' }, [
+          createFaceSvg(look, {
+            mode: 'consult',
+            mood: 'neutral',
+            procedureMode: mode,
+            compact: true,
+          }),
+        ]),
+        h('div', { class: 'cabinet-deal-meta' }, [
+          h('div', { class: 'cabinet-deal-client', text: `${shortDisplayName} · โหมด${modeLabel}` }),
+          h('div', { class: 'cabinet-deal-course', text: `${activeCase.courseShortName || activeCase.courseName} · ${fmtMoney(activeCase.agreedPrice)}` }),
+        ]),
         h('button', {
           type: 'button',
-          class: 'btn btn-gold paper-press',
-          style: 'width:100%;',
-          text: `สั่งของแท้ด่วน +1 (${fmtMoney(emergencyPrice)})`,
+          class: 'btn btn-gold paper-press cabinet-emergency-btn',
+          'data-act': 'emergency-buy',
           onClick: () => {
             const r = buySupply(state, data, mode, 'clinic_std', 1, true);
             if (!r.ok) { showToast('เงินสดไม่พอสั่งของด่วน'); return; }
@@ -1209,20 +1429,32 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
             showToast('สั่งของแท้คลินิกมาตรฐานด่วนเข้าตู้ยาแล้ว!');
             render();
           },
-        }),
+        }, [
+          h('span', { class: 'emg-btn-top', text: 'สั่งแท้ด่วน +1' }),
+          h('span', { class: 'emg-btn-price', text: fmtMoney(emergencyPrice) }),
+        ]),
+      ]),
+      h('div', { class: 'cabinet-deal-flags' }, [
+        h('span', { class: 'cabinet-expect-pill', text: `คาดหวังเกรด ${activeCase.expectedGrade}+` }),
+        ...clueBadgeNodes,
       ]),
     ]);
 
-    const gradeList = h('div', { class: 'grade-list' }, grades.map((g) => {
+    // 2. Scrollable Middle Body: 2x3 Supply Grid + 3-Col Grey Tricks (flex: 1; min-height: 0)
+    const gradeGrid = h('div', { class: 'cabinet-grade-grid', 'data-supply-grid': 'true' }, grades.map((g) => {
       const qty = state.stock?.[mode]?.[g.id] || 0;
       const unlocked = isGradeUnlockedForMode(state, data, mode, g.id);
       const isSelected = !useMysteryCrate && selectedGradeId === g.id;
-      const isRisky = g.grade <= 2;
+      const isSwap = g.grade < activeCase.expectedGrade;
+      const unitCost = getSupplyUnitCost(data, mode, g.id, false);
+      const modeEffect = getSupplyModeEffect(g, mode);
+
       return h('button', {
         type: 'button',
-        class: `select-card paper-press ${isSelected ? 'selected' : ''} ${isRisky ? 'danger' : ''}`,
+        class: `supply-card paper-press ${isSelected ? 'selected' : ''} ${isSwap ? 'is-swap' : ''} ${!unlocked ? 'is-locked' : ''}`,
         disabled: !unlocked || qty <= 0,
         'data-grade-id': g.id,
+        'data-grade-num': String(g.grade),
         onClick: () => {
           selectedGradeId = g.id;
           useMysteryCrate = false;
@@ -1230,80 +1462,133 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
           render();
         },
       }, [
-        h('div', { class: 'card-top' }, [
-          h('span', { text: `${g.grade}. ${g.name}` }),
-          h('span', { class: 'lv-tag', text: unlocked ? `มี ${qty}` : 'ล็อก Lv.3' }),
+        isSwap && unlocked ? h('span', {
+          class: `swap-badge ${isSelected ? 'active' : ''}`,
+          'data-swap-badge': 'true',
+          text: 'สับของ!',
+        }) : null,
+        h('div', { class: 'supply-card-head' }, [
+          h('div', { class: 'supply-icon-slot' }, [
+            createSupplyBoxSvg(g.id, { size: 42, locked: !unlocked }),
+          ]),
+          h('div', { class: 'supply-head-info' }, [
+            h('div', { class: 'supply-short-name', text: g.shortName }),
+            h('div', { class: 'supply-meta-row' }, [
+              h('span', { class: `supply-stock-chip ${qty <= 0 ? 'empty' : ''}`, text: unlocked ? `มี ${qty}` : 'ล็อก Lv.3' }),
+              h('span', { class: 'supply-cost-text', text: fmtMoney(unitCost) }),
+            ]),
+          ]),
         ]),
-        h('div', { class: 'card-sub', text: `${g.tag} · ${g.desc}` }),
+        h('div', { class: 'supply-effect-text', 'data-supply-effect': 'true', text: unlocked ? modeEffect : 'อัปห้อง Lv.3 เพื่อปลดล็อก' }),
       ]);
     }));
 
     if (mysteryCount > 0) {
-      gradeList.appendChild(h('button', {
+      gradeGrid.appendChild(h('button', {
         type: 'button',
-        class: `select-card paper-press ${useMysteryCrate ? 'selected' : ''}`,
+        class: `supply-card supply-mystery-card paper-press ${useMysteryCrate ? 'selected' : ''}`,
+        'data-mystery-card': 'true',
         onClick: () => { useMysteryCrate = true; audio.play('click'); render(); },
       }, [
         h('div', { class: 'card-top' }, [
           h('span', { text: 'เปิดกล่องลังปริศนา (สุ่มเกรดตอนลงมือ)' }),
           h('span', { class: 'tag-pill festive', text: `มี ${mysteryCount}` }),
         ]),
-        h('div', { class: 'card-sub', text: 'ลุ้นว่าจะได้ของพรีเมียมหรือของตลาดมืด!' }),
+        h('div', { class: 'supply-effect-text', text: 'ลุ้นว่าจะได้ของพรีเมียมหรือของตลาดมืด!' }),
       ]));
     }
 
-    const trickBox = h('div', { class: 'paper-card' }, [
-      h('h3', { class: 'section-title', text: 'ทริกสายเทาเสริม (เลือกเปิด/ปิดได้)' }),
-      h('div', { class: 'trick-list', style: 'margin-top:8px;' }, tricks.map((t) => {
-        const active = selectedTricks.has(t.id);
-        return h('button', {
-          type: 'button',
-          class: `select-card danger paper-press ${active ? 'selected' : ''}`,
-          'data-trick-id': t.id,
-          onClick: () => {
-            if (active) selectedTricks.delete(t.id);
-            else selectedTricks.add(t.id);
-            audio.play('click');
-            render();
-          },
-        }, [
-          h('div', { class: 'card-top' }, [
-            h('span', { text: `${active ? '[เปิด] ' : ''}${t.name}` }),
-            h('span', { class: 'lv-tag', text: t.flatFee > 0 ? `+${fmtMoney(t.flatFee)}` : `ประหยัด ${Math.round(t.costSaveRatio * 100)}%` }),
-          ]),
-          h('div', { class: 'card-sub', text: t.desc }),
-        ]);
-      })),
+    const trickModeHint = (t) => {
+      const m = t.modes || [];
+      if (m.length === 1 && m[0] === 'inject') return 'เฉพาะโหมดฉีด';
+      if (!m.includes('inject')) return 'ลงมีด/ผ่าตัด';
+      return 'ใช้ได้ทุกโหมด';
+    };
+
+    const tricksGrid = h('div', { class: 'cabinet-tricks-grid', 'data-tricks-grid': 'true' }, allTricks.map((t) => {
+      const usable = Array.isArray(t.modes) && t.modes.includes(mode);
+      const active = usable && selectedTricks.has(t.id);
+      const badgeText = !usable
+        ? trickModeHint(t)
+        : (t.flatFee > 0 ? `+${fmtMoney(t.flatFee)}` : `-${Math.round(t.costSaveRatio * 100)}%`);
+
+      return h('button', {
+        type: 'button',
+        class: `trick-chip-btn paper-press ${active ? 'selected' : ''} ${usable ? '' : 'disabled-mode'}`,
+        disabled: !usable,
+        'data-trick-id': t.id,
+        'data-trick-usable': usable ? 'true' : 'false',
+        onClick: () => {
+          if (!usable) return;
+          if (active) selectedTricks.delete(t.id);
+          else selectedTricks.add(t.id);
+          audio.play('click');
+          render();
+        },
+      }, [
+        h('div', { class: 'trick-chip-top' }, [
+          createTrickIconSvg(t.id, { size: 22 }),
+          h('span', { class: `trick-cost-pill ${active ? 'active' : ''}`, text: badgeText }),
+        ]),
+        h('span', { class: 'trick-chip-name', text: t.shortName || t.name }),
+      ]);
+    }));
+
+    const body = h('div', { class: 'cabinet-prep-body', 'data-cabinet-scroll': 'true' }, [
+      gradeGrid,
+      h('div', { class: 'cabinet-tricks-section' }, [
+        h('div', { class: 'cabinet-section-head' }, [
+          h('span', { text: 'ทริกสายเทาเสริม' }),
+          h('span', { class: 'cabinet-section-sub', text: 'แตะเปิด/ปิดเพื่อกดต้นทุน' }),
+        ]),
+        tricksGrid,
+      ]),
     ]);
 
-    const goBtn = h('button', {
-      type: 'button',
-      class: 'btn btn-primary paper-press',
-      'data-act': 'start-minigame',
-      text: 'หยิบของเข้าห้อง & เริ่มลงมือ!',
-      onClick: () => {
-        const r = selectCabinetLoadout(state, data, {
-          gradeId: selectedGradeId,
-          tricks: [...selectedTricks],
-          useMystery: useMysteryCrate,
-        });
-        if (!r.ok) {
-          showToast('ของเกรดนี้หมดสต็อก กด "สั่งของแท้ด่วน" หรือเลือกเกรดอื่น');
-          return;
-        }
-        if (r.loadout.boxCaught) {
-          audio.play('boxCheck');
-          showToast(r.loadout.boxCheckMessage);
-        } else {
-          audio.play('click');
-        }
-        scene = 'minigame';
-        persist();
-        render();
-      },
-    });
+    // 3. Fixed Bottom Profit Summary & Primary CTA (flex-shrink: 0)
+    const isRiskyAction = est.riskLevel !== 'safe';
+    const footer = h('div', { class: 'cabinet-prep-footer', 'data-cabinet-footer': 'true' }, [
+      h('div', { class: 'cabinet-profit-bar', 'data-profit-summary': 'true' }, [
+        h('span', {
+          class: 'cabinet-profit-math',
+          text: `ขาย ${fmtMoney(est.agreedPrice)} − ทุนจริง ${fmtMoney(est.effectiveCost)} = กำไร ${fmtMoney(est.projectedProfit)}`,
+        }),
+        h('span', {
+          class: `cabinet-risk-chip level-${est.riskLevel}`,
+          'data-risk-chip': est.riskLevel,
+          text: est.riskLabel,
+        }),
+      ]),
+      h('button', {
+        type: 'button',
+        class: `btn ${isRiskyAction ? 'btn-coral' : 'btn-primary'} paper-press cabinet-go-btn`,
+        'data-act': 'start-minigame',
+        text: 'ลงมือทำหัตถการ!',
+        onClick: () => {
+          const r = selectCabinetLoadout(state, data, {
+            gradeId: selectedGradeId,
+            tricks: activeTricksArr,
+            useMystery: useMysteryCrate,
+          });
+          if (!r.ok) {
+            showToast('ของเกรดนี้หมดสต็อก กด "สั่งแท้ด่วน +1" หรือเลือกเกรดอื่น');
+            return;
+          }
+          clearToast();
+          if (r.loadout.boxCaught) {
+            audio.play('boxCheck');
+            showToast(r.loadout.boxCheckMessage);
+          } else {
+            audio.play('click');
+          }
+          scene = 'minigame';
+          persist();
+          render();
+        },
+      }),
+    ]);
 
-    sceneRoot.append(summary, gradeList, trickBox, goBtn);
+    sceneRoot.append(h('div', { class: 'cabinet-prep-stage', 'data-cabinet-stage': 'true' }, [dealBar, body, footer]));
   }
 
   function renderMinigameScene() {
@@ -1665,11 +1950,19 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
     renderHud();
     renderDock();
     clearNode(sceneRoot);
-    if (sceneRoot) sceneRoot.classList.toggle('consult-mode', scene === 'consult');
-    if (toastEl) toastEl.classList.toggle('in-consult', scene === 'consult');
+    const isPitchView = scene === 'consult' && consultPitchOpen;
+    const isConsultRoom = scene === 'consult' && !consultPitchOpen;
+    const isCabinetPrep = scene === 'cabinet_prep';
+    if (sceneRoot) {
+      sceneRoot.classList.toggle('consult-mode', isConsultRoom);
+      sceneRoot.classList.toggle('pitch-mode', isPitchView);
+      sceneRoot.classList.toggle('cabinet-prep-mode', isCabinetPrep);
+    }
+    if (toastEl) toastEl.classList.toggle('in-consult', isConsultRoom);
 
-    if (scene === 'consult') renderConsultScene();
-    else if (scene === 'cabinet_prep') renderCabinetPrepScene();
+    if (isPitchView) renderCoursePitchScene();
+    else if (scene === 'consult') renderConsultScene();
+    else if (isCabinetPrep) renderCabinetPrepScene();
     else if (scene === 'minigame') renderMinigameScene();
     else if (scene === 'result') renderResultScene();
     else {

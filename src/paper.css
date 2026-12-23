@@ -1403,6 +1403,771 @@ body {
   z-index: 25;
 }
 
+/* Scene 2B: Course Pitch & Deal Close (v0.1.8 Single-Viewport 390x844) */
+.scene-root.pitch-mode,
+.scene-root.cabinet-prep-mode {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  height: calc(100vh - var(--hdr-h, 96px));
+  height: calc(100dvh - var(--hdr-h, 96px));
+}
+
+.pitch-stage,
+.cabinet-prep-stage {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg-cream);
+}
+
+.pitch-topbar {
+  flex-shrink: 0;
+  background: var(--card-paper);
+  border-bottom: 1.5px solid #D8C7AE;
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pitch-topbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pitch-back-btn {
+  min-height: 44px;
+  padding: 4px 10px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.pitch-client-pill {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.mini-avatar-wrap {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: #EFE7D6;
+  border: 1.5px solid #CBB99F;
+  overflow: hidden;
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.mini-avatar-wrap .paper-face-svg {
+  width: 42px;
+  max-width: 42px;
+  height: 42px;
+}
+
+.pitch-client-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.pitch-client-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.pitch-mode-tag {
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.pitch-clue-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.pitch-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+  padding: 8px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.pitch-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--sage-dark);
+  line-height: 1.45;
+}
+
+.pitch-section-sub {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.pitch-course-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pitch-course-card {
+  width: 100%;
+  min-height: 44px;
+  background: var(--card-paper);
+  border: 1.5px solid #CBB99F;
+  box-shadow: 0 2px 0 #DFD0B8;
+  border-radius: 12px;
+  padding: 7px 10px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pitch-course-card.selected {
+  background: var(--sage-soft);
+  border-color: var(--sage-dark);
+  box-shadow: 0 2px 0 #A8C4B8;
+}
+
+.pitch-course-card.tier-gold_vip.selected {
+  background: #FCF4DE;
+  border-color: #B07B20;
+  box-shadow: 0 2px 0 #DFC583;
+}
+
+.pitch-course-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pitch-course-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.45;
+}
+
+.pitch-course-price {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--sage-dark);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.pitch-expect-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pitch-expect-label {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.pitch-expect-label.level-low { color: #3D7364; }
+.pitch-expect-label.level-medium { color: #9D6F1B; }
+.pitch-expect-label.level-high { color: #A94B34; }
+
+.pitch-expect-bar {
+  flex: 1;
+  height: 6px;
+  background: #E7DCC8;
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.pitch-expect-fill {
+  height: 100%;
+  border-radius: 99px;
+}
+
+.pitch-expect-fill.level-low { background: #5B9686; }
+.pitch-expect-fill.level-medium { background: #E3A73B; }
+.pitch-expect-fill.level-high { background: #DC6B50; }
+
+.pitch-course-desc {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  line-height: 1.45;
+}
+
+.pitch-style-head {
+  margin-top: 2px;
+}
+
+.pitch-styles-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.pitch-style-card {
+  width: 100%;
+  min-width: 0;
+  min-height: 88px;
+  background: var(--card-paper);
+  border: 1.5px solid #CBB99F;
+  box-shadow: 0 2px 0 #DFD0B8;
+  border-radius: 11px;
+  padding: 7px 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  text-align: center;
+}
+
+.pitch-style-card.selected.tone-green {
+  background: var(--sage-soft);
+  border-color: var(--sage-dark);
+}
+
+.pitch-style-card.selected.tone-yellow {
+  background: var(--gold-soft);
+  border-color: #B07B20;
+}
+
+.pitch-style-card.selected.tone-red {
+  background: var(--coral-soft);
+  border-color: var(--coral-dark);
+}
+
+.pitch-style-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.45;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.pitch-style-mult {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-muted);
+  line-height: 1.35;
+}
+
+.pitch-style-price {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--sage-dark);
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.pitch-style-risk {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 99px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.pitch-style-risk.tone-green {
+  background: #DCEEE6;
+  color: #255246;
+}
+
+.pitch-style-risk.tone-yellow {
+  background: #F9E8BE;
+  color: #825711;
+}
+
+.pitch-style-risk.tone-red {
+  background: #F8D5CC;
+  color: #9A3823;
+}
+
+.pitch-footer {
+  flex-shrink: 0;
+  background: var(--card-paper);
+  border-top: 1.5px solid #D8C7AE;
+  padding: 7px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pitch-footer-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.45;
+}
+
+.pitch-footer-price {
+  color: var(--sage-dark);
+}
+
+.pitch-confirm-btn {
+  width: 100%;
+  min-height: 44px;
+}
+
+/* Scene 3: Papercut Supply Cabinet Swap (v0.1.8 Single-Viewport 390x844) */
+.cabinet-deal-bar {
+  flex-shrink: 0;
+  background: var(--card-paper);
+  border-bottom: 1.5px solid #D8C7AE;
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cabinet-deal-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cabinet-deal-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.cabinet-deal-client {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cabinet-deal-course {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.45;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cabinet-emergency-btn {
+  min-height: 44px;
+  padding: 3px 8px;
+  flex-direction: column;
+  gap: 0;
+  flex-shrink: 0;
+  line-height: 1.3;
+}
+
+.emg-btn-top {
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.emg-btn-price {
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cabinet-deal-flags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.cabinet-expect-pill {
+  background: #EFE7D6;
+  border: 1px solid #CBB99F;
+  border-radius: 99px;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.cabinet-warn-pill {
+  border-radius: 99px;
+  padding: 1px 9px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+
+.cabinet-warn-pill.danger {
+  background: #FBE2DD;
+  border: 1.5px solid #C84B31;
+  color: #9C2F1A;
+}
+
+.cabinet-warn-pill.info {
+  background: var(--gold-soft);
+  border: 1.5px solid #B07B20;
+  color: var(--ink);
+}
+
+.cabinet-warn-pill.neutral {
+  background: #F4ECDD;
+  border: 1px dashed #C3B093;
+  color: var(--ink-muted);
+}
+
+.cabinet-prep-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+  padding: 7px 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.cabinet-grade-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.supply-card {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  min-height: 86px;
+  background: var(--card-paper);
+  border: 1.5px solid #CBB99F;
+  box-shadow: 0 2px 0 #DFD0B8;
+  border-radius: 11px;
+  padding: 6px 7px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 3px;
+}
+
+.supply-card.selected {
+  background: var(--sage-soft);
+  border: 2px solid var(--sage-dark);
+  box-shadow: 0 2px 0 #9BBBAE;
+}
+
+.supply-card.is-swap.selected {
+  background: #FDF0EB;
+  border: 2px solid #C84B31;
+  box-shadow: 0 2px 0 #E0B2A5;
+}
+
+.supply-card.is-locked,
+.supply-card:disabled {
+  opacity: 0.56;
+}
+
+.swap-badge {
+  position: absolute;
+  top: -6px;
+  right: 6px;
+  background: #FCE4DC;
+  color: #A93B24;
+  border: 1px solid #D97B62;
+  border-radius: 99px;
+  padding: 0 6px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+
+.swap-badge.active {
+  background: #C84B31;
+  color: #FFFDF8;
+  border-color: #9C2F1A;
+}
+
+.supply-card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.supply-icon-slot {
+  width: 42px;
+  height: 38px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.supply-box-svg {
+  display: block;
+}
+
+.supply-head-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.supply-short-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.supply-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.supply-stock-chip {
+  background: #ECE3D3;
+  border-radius: 99px;
+  padding: 0 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--sage-dark);
+  line-height: 1.45;
+}
+
+.supply-stock-chip.empty {
+  background: #F4E0DA;
+  color: #A93B24;
+}
+
+.supply-cost-text {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  line-height: 1.4;
+}
+
+.supply-effect-text {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  line-height: 1.45;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.supply-mystery-card {
+  grid-column: 1 / -1;
+  min-height: 54px;
+}
+
+.cabinet-tricks-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cabinet-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--sage-dark);
+  line-height: 1.45;
+}
+
+.cabinet-section-sub {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.cabinet-tricks-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.trick-chip-btn {
+  width: 100%;
+  min-width: 0;
+  min-height: 58px;
+  background: var(--card-paper);
+  border: 1.5px solid #CBB99F;
+  box-shadow: 0 2px 0 #DFD0B8;
+  border-radius: 10px;
+  padding: 5px 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  gap: 3px;
+  text-align: left;
+}
+
+.trick-chip-btn.selected {
+  background: var(--coral-soft);
+  border: 2px solid var(--coral-dark);
+  box-shadow: 0 2px 0 #DEB0A3;
+}
+
+.trick-chip-btn.disabled-mode {
+  opacity: 0.48;
+  background: #F4EDE0;
+}
+
+.trick-chip-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+}
+
+.trick-icon-svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+.trick-cost-pill {
+  font-size: 10px;
+  font-weight: 800;
+  color: #9C2F1A;
+  background: #FBE6DF;
+  border-radius: 99px;
+  padding: 0 5px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.trick-cost-pill.active {
+  background: #C84B31;
+  color: #FFFDF8;
+}
+
+.trick-chip-btn.disabled-mode .trick-cost-pill {
+  background: #E6DDD0;
+  color: var(--ink-muted);
+}
+
+.trick-chip-name {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.4;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.cabinet-prep-footer {
+  flex-shrink: 0;
+  background: var(--card-paper);
+  border-top: 1.5px solid #D8C7AE;
+  padding: 6px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cabinet-profit-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.cabinet-profit-math {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.45;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cabinet-risk-chip {
+  flex-shrink: 0;
+  border-radius: 99px;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.cabinet-risk-chip.level-safe {
+  background: #DCEEE6;
+  color: #245145;
+}
+
+.cabinet-risk-chip.level-swap {
+  background: #FBE7C6;
+  color: #8A5510;
+}
+
+.cabinet-risk-chip.level-high {
+  background: #C84B31;
+  color: #FFFDF8;
+}
+
+.cabinet-go-btn {
+  width: 100%;
+  min-height: 44px;
+}
+
 /* Scene 3: Cabinet Swap & Minigame */
 .grade-list,
 .trick-list,

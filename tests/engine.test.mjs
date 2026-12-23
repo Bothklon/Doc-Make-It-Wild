@@ -24,6 +24,9 @@ import {
   buyRepDeal,
   hasUnreadRepDeal,
   markRepDealSeen,
+  getSupplyModeEffect,
+  computeCoursePitchQuote,
+  computeCabinetEstimate,
   selectCabinetLoadout,
   scoreInjectionTaps,
   scoreIncisionPath,
@@ -77,7 +80,7 @@ test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () 
   const a = createInitialState(20261225, data);
   const b = createInitialState(20261225, data);
   assert.deepEqual(a, b);
-  assert.equal(a.gameVersion, '0.1.7');
+  assert.equal(a.gameVersion, '0.1.8');
   assert.equal(GAME_TITLE, 'หมอ....ทำหน้าให้มันส์หน่อย');
   assert.equal(GAME_TITLE_EN, 'Doc, Make It Wild!');
   assert.ok(Number.isFinite(a.cash) && a.cash > 0);
@@ -394,18 +397,19 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   const sw = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
-  assert.equal(pkg.version, '0.1.7');
-  assert.equal(ver.version, '0.1.7');
-  assert.equal(wn.version, '0.1.7');
-  assert.equal(GAME_VERSION, '0.1.7');
-  assert.ok(html.includes('content="0.1.7"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.1.7-r2'"));
-  assert.equal(ver.cache, 'dmiw-v0.1.7-r2');
-  assert.equal(wn.cache, 'dmiw-v0.1.7-r2');
-  assert.ok(html.includes('?v=0.1.7-r2'));
+  assert.equal(pkg.version, '0.1.8');
+  assert.equal(ver.version, '0.1.8');
+  assert.equal(wn.version, '0.1.8');
+  assert.equal(GAME_VERSION, '0.1.8');
+  assert.ok(html.includes('content="0.1.8"'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.1.8'"));
+  assert.equal(ver.cache, 'dmiw-v0.1.8');
+  assert.equal(wn.cache, 'dmiw-v0.1.8');
+  assert.ok(html.includes('?v=0.1.8'));
   assert.ok(sw.includes('./src/clinic-svg.js'));
   assert.ok(sw.includes('./src/character-gen.js'));
   assert.ok(sw.includes('./src/consult-svg.js'));
+  assert.ok(sw.includes('./src/supply-svg.js'));
   assert.ok(sw.includes('./data/archetypes.json'));
   assert.ok(sw.includes('version.json') && sw.includes('/auth/') && sw.includes('/rest/') && sw.includes("cache: 'reload'"));
   assert.ok(html.includes(".endsWith('.github.io')") && html.includes('bothklon.goatcounter.com'));
@@ -868,5 +872,83 @@ test('16. v0.1.7 consult room SVG guardrails, 15 clients tabletop props, spoiler
     assert.equal(topic.label.includes('...'), false, `ellipsis in topic ${topic.id}`);
     assert.equal(topic.label.includes('…'), false, `unicode ellipsis in topic ${topic.id}`);
   }
+});
+
+test('17. v0.1.8 supply-svg guardrails, mode-matched supply effects, accurate deal/profit estimate & zero spoiler', async () => {
+  const supplySvgSrc = readFileSync(resolve(ROOT, 'src/supply-svg.js'), 'utf8');
+  assert.equal(supplySvgSrc.includes('.innerHTML'), false);
+  assert.equal(supplySvgSrc.includes('<filter'), false);
+  assert.equal(supplySvgSrc.includes('feGaussianBlur'), false);
+  assert.equal(supplySvgSrc.includes('blur('), false);
+  assert.equal(supplySvgSrc.includes('requestAnimationFrame'), false);
+  assert.equal(supplySvgSrc.includes('<canvas'), false);
+  assert.equal(/stroke="#(000|1|2)/.test(supplySvgSrc), false);
+  assert.equal(/stroke:\s*'#(000|1|2)/.test(supplySvgSrc), false);
+  const heavyStrokes = [...supplySvgSrc.matchAll(/'stroke-width':\s*([0-9.]+)/g)].filter((m) => Number(m[1]) >= 1.5);
+  assert.equal(heavyStrokes.length, 0, `unexpected heavy strokes in supply-svg.js: ${heavyStrokes.map((m) => m[0]).join(', ')}`);
+
+  // Banned legacy words/keys & emoji check in supply-svg.js
+  for (const banned of ['ซอย 9', 'หอนี้มีเรื่อง', '99/1', 'ต้าวอ้วน', 'คุณบอย', 'หมอภัทร', 'cs9_', 'mtn_']) {
+    assert.equal(supplySvgSrc.includes(banned), false, `banned token ${banned} in supply-svg.js`);
+  }
+  assert.equal(/\p{Extended_Pictographic}/u.test(supplySvgSrc), false, 'emoji found in supply-svg.js');
+
+  const supplyMod = await import('../src/supply-svg.js');
+  assert.equal(typeof supplyMod.createSupplyBoxSvg, 'function');
+  assert.equal(typeof supplyMod.createTrickIconSvg, 'function');
+
+  // Mode-matched effect copy across all 6 grades (inject must never mention เส้นสั่น / เส้นจาง)
+  const grades = data.supplies.grades || [];
+  assert.equal(grades.length, 6);
+  for (const g of grades) {
+    for (const m of ['inject', 'incision', 'surgery']) {
+      const eff = getSupplyModeEffect(g, m);
+      assert.ok(eff.length >= 6, `missing effectByMode.${m} on ${g.id}`);
+    }
+    const injEff = getSupplyModeEffect(g, 'inject');
+    assert.equal(injEff.includes('เส้นสั่น'), false, `cross-mode copy in inject for ${g.id}: ${injEff}`);
+    assert.equal(injEff.includes('เส้นจาง'), false, `cross-mode copy in inject for ${g.id}: ${injEff}`);
+  }
+
+  // Course pitch quote accuracy
+  const goldInj = data.treatments.courses.find((c) => c.id === 'inj_gold');
+  const hardSell = data.treatments.pitchStyles.find((p) => p.id === 'hard_sell');
+  const quote = computeCoursePitchQuote(goldInj, hardSell);
+  assert.equal(quote.agreedPrice, Math.round(goldInj.price * hardSell.priceMult));
+  assert.equal(quote.expectLevel, 'high');
+
+  // Cabinet estimate must match selectCabinetLoadout effectiveCost & profit exactly, and never spoil unrevealed secrets
+  const s = createInitialState(2026018, data);
+  startConsult(s, data, 'cli_qr_hunter');
+  // Without spotting clues, revealedSecrets is empty (cli_qr_hunter secretly has box_checker)
+  assert.equal(s.activeConsult.revealedSecrets.length, 0);
+  const pitched = pitchCourse(s, data, 'inj_gold', 'direct');
+  assert.equal(pitched.ok, true);
+  assert.equal(s.activeCase.revealedSecrets.length, 0);
+
+  const estHidden = computeCabinetEstimate(data, s.activeCase, {
+    gradeId: 'counterfeit',
+    tricks: ['dilute_saline', 'box_swap'],
+  });
+  assert.equal(estHidden.knowsBoxWatch, false, 'must not spoil box_checker before discovery');
+  assert.equal(estHidden.isGradeLower, true);
+
+  // Now simulate discovered box_checker secret -> knowsBoxWatch becomes true
+  s.activeCase.revealedSecrets = ['box_checker'];
+  const estKnown = computeCabinetEstimate(data, s.activeCase, {
+    gradeId: 'counterfeit',
+    tricks: ['dilute_saline', 'box_swap'],
+  });
+  assert.equal(estKnown.knowsBoxWatch, true);
+  assert.equal(estKnown.riskLevel, 'high');
+
+  // Execute real selectCabinetLoadout and verify effectiveCost matches estimate 100%
+  const loaded = selectCabinetLoadout(s, data, {
+    gradeId: 'counterfeit',
+    tricks: ['dilute_saline', 'box_swap'],
+  });
+  assert.equal(loaded.ok, true);
+  assert.equal(loaded.loadout.effectiveCost, estKnown.effectiveCost);
+  assert.equal(s.activeCase.agreedPrice - loaded.loadout.effectiveCost, estKnown.projectedProfit);
 });
 
