@@ -26,6 +26,8 @@ import {
   pitchCourse,
   buySupply,
   buyRepDeal,
+  hasUnreadRepDeal,
+  markRepDealSeen,
   selectCabinetLoadout,
   completeProcedure,
   applyExcuse,
@@ -92,6 +94,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
   let useMysteryCrate = false;
   let activeMinigameHandle = null;
   let toastTimer = null;
+  let headerMenuOpen = false;
 
   const hudEl = document.getElementById('hud');
   const sceneRoot = document.getElementById('scene-root');
@@ -144,15 +147,9 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
     const topRow = h('div', { class: 'hud-top-row' }, [
       h('div', { class: 'hud-brand' }, [
         h('div', { class: 'hud-title', text: GAME_TITLE }),
-        h('div', { class: 'hud-sub', text: `${GAME_TITLE_EN} · วัน ${state.day} (สัปดาห์ ${state.week})` }),
+        h('div', { class: 'hud-sub', text: `${GAME_TITLE_EN} · วัน ${state.day} · ส.${state.week}` }),
       ]),
       h('div', { class: 'hud-actions' }, [
-        h('button', {
-          type: 'button',
-          class: 'icon-btn paper-press',
-          'aria-label': 'บัญชีและรหัสย้ายเครื่อง',
-          onClick: () => { audio.play('click'); openAccountModal(); },
-        }, [createIcon('account', 18)]),
         h('button', {
           type: 'button',
           class: 'icon-btn paper-press',
@@ -161,23 +158,23 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
         }, [createIcon(audio.isMuted() ? 'soundOff' : 'soundOn', 18)]),
         h('button', {
           type: 'button',
-          class: 'icon-btn paper-press',
-          'aria-label': 'คู่มือการเล่น',
-          onClick: () => { audio.play('click'); openGuideModal(); },
-        }, [createIcon('book', 18)]),
-        h('button', {
-          type: 'button',
-          class: 'icon-btn paper-press',
-          'aria-label': 'ตั้งค่า',
-          onClick: () => { audio.play('click'); openSettingsModal(); },
-        }, [createIcon('settings', 18)]),
+          class: `icon-btn paper-press ${headerMenuOpen ? 'active' : ''}`,
+          'data-act': 'toggle-header-menu',
+          'aria-label': 'เมนูคลินิก',
+          'aria-expanded': headerMenuOpen ? 'true' : 'false',
+          onClick: () => {
+            audio.play('click');
+            headerMenuOpen = !headerMenuOpen;
+            renderHud();
+          },
+        }, [createIcon('menu', 18)]),
       ]),
     ]);
 
     const statsRow = h('div', { class: 'hud-stats-row' }, [
       h('div', { class: 'stat-chip' }, [
-        h('span', { class: 'stat-label', text: 'เงินร้าน' }),
-        h('span', { class: 'stat-val', text: fmtMoney(state.cash) }),
+        h('span', { class: 'stat-label', text: 'เงิน' }),
+        h('span', { class: 'stat-val', text: Math.round(Number(state.cash) || 0).toLocaleString('th-TH') }),
       ]),
       h('div', { class: 'stat-chip' }, [
         h('span', { class: 'stat-label', text: 'ชื่อเสียง' }),
@@ -194,16 +191,76 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
     ]);
 
     hudEl.append(topRow, statsRow);
+
+    if (headerMenuOpen) {
+      const backdrop = h('div', {
+        class: 'header-menu-backdrop',
+        onClick: () => {
+          headerMenuOpen = false;
+          renderHud();
+        },
+      });
+      const popover = h('div', {
+        class: 'header-menu-popover',
+        role: 'menu',
+        'aria-label': 'เมนูเพิ่มเติม',
+      }, [
+        h('button', {
+          type: 'button',
+          class: 'header-menu-item paper-press',
+          role: 'menuitem',
+          'data-menu-item': 'account',
+          onClick: () => {
+            audio.play('click');
+            headerMenuOpen = false;
+            renderHud();
+            openAccountModal();
+          },
+        }, [createIcon('account', 18), h('span', { text: 'บัญชีร้าน' })]),
+        h('button', {
+          type: 'button',
+          class: 'header-menu-item paper-press',
+          role: 'menuitem',
+          'data-menu-item': 'guide',
+          onClick: () => {
+            audio.play('click');
+            headerMenuOpen = false;
+            renderHud();
+            openGuideModal();
+          },
+        }, [createIcon('book', 18), h('span', { text: 'คู่มือการเล่น' })]),
+        h('button', {
+          type: 'button',
+          class: 'header-menu-item paper-press',
+          role: 'menuitem',
+          'data-menu-item': 'settings',
+          onClick: () => {
+            audio.play('click');
+            headerMenuOpen = false;
+            renderHud();
+            openSettingsModal();
+          },
+        }, [createIcon('settings', 18), h('span', { text: 'ตั้งค่า/เซฟ' })]),
+      ]);
+      hudEl.append(backdrop, popover);
+    }
   }
 
   function renderDock() {
     clearNode(dockEl);
+    const isHub = scene === 'hub';
+    dockEl.hidden = !isHub;
+    if (sceneRoot) sceneRoot.classList.toggle('no-dock', !isHub);
+    if (toastEl) toastEl.classList.toggle('no-dock', !isHub);
+    if (!isHub) return;
+
     const pendingCount = (state.pendingReviews || []).length;
     const unresolvedRev = (state.reviews || []).filter((r) => !r.resolved).length;
+    const showCabinetBadge = hasUnreadRepDeal(state) ? 1 : 0;
 
     const tabs = [
       { id: 'clinic', label: 'ตึกคลินิก', icon: 'clinic', badge: pendingCount > 0 ? pendingCount : 0 },
-      { id: 'cabinet', label: 'คลังยา', icon: 'cabinet', badge: state.dailyRepDeal && !state.dailyRepDeal.bought ? 1 : 0 },
+      { id: 'cabinet', label: 'คลังยา', icon: 'cabinet', badge: showCabinetBadge },
       { id: 'staff', label: 'พนักงาน', icon: 'staff', badge: pendingCount > 0 ? pendingCount : 0 },
       { id: 'reviews', label: 'รีวิว & ผลงาน', icon: 'review', badge: unresolvedRev > 0 ? unresolvedRev : 0 },
     ];
@@ -211,13 +268,18 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
     for (const t of tabs) {
       const btn = h('button', {
         type: 'button',
-        class: `dock-btn paper-press ${scene === 'hub' && activeTab === t.id ? 'active' : ''}`,
+        class: `dock-btn paper-press ${activeTab === t.id ? 'active' : ''}`,
         'data-tab': t.id,
         onClick: () => {
           audio.play('click');
           cleanupMinigame();
+          headerMenuOpen = false;
           scene = 'hub';
           activeTab = t.id;
+          if (t.id === 'cabinet' && hasUnreadRepDeal(state)) {
+            markRepDealSeen(state);
+            persist();
+          }
           render();
         },
       }, [
@@ -611,6 +673,10 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
             onClick: () => {
               if (sp.id === 'open_cabinet_deal') {
                 activeTab = 'cabinet';
+                if (hasUnreadRepDeal(state)) {
+                  markRepDealSeen(state);
+                  persist();
+                }
                 render();
                 return;
               }

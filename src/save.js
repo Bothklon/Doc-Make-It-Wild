@@ -153,6 +153,7 @@ export function normalizeState(raw, data = null) {
     activeCase: raw.activeCase && typeof raw.activeCase === 'object' ? raw.activeCase : null,
     lastResult: raw.lastResult && typeof raw.lastResult === 'object' ? raw.lastResult : null,
     dailyRepDeal: raw.dailyRepDeal && typeof raw.dailyRepDeal === 'object' ? raw.dailyRepDeal : base.dailyRepDeal,
+    seenRepDealDay: Math.max(0, Math.floor(safeNum(raw.seenRepDealDay, 0))),
     stats: {
       casesDone: Math.max(0, Math.floor(safeNum(raw.stats?.casesDone, 0))),
       perfectCases: Math.max(0, Math.floor(safeNum(raw.stats?.perfectCases, 0))),

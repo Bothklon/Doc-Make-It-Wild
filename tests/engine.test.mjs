@@ -22,6 +22,8 @@ import {
   pitchCourse,
   buySupply,
   buyRepDeal,
+  hasUnreadRepDeal,
+  markRepDealSeen,
   selectCabinetLoadout,
   scoreInjectionTaps,
   scoreIncisionPath,
@@ -65,7 +67,7 @@ test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () 
   const a = createInitialState(20261225, data);
   const b = createInitialState(20261225, data);
   assert.deepEqual(a, b);
-  assert.equal(a.gameVersion, '0.1.0');
+  assert.equal(a.gameVersion, '0.1.1');
   assert.equal(GAME_TITLE, 'หมอ....ทำหน้าให้มันส์หน่อย');
   assert.equal(GAME_TITLE_EN, 'Doc, Make It Wild!');
   assert.ok(Number.isFinite(a.cash) && a.cash > 0);
@@ -382,12 +384,12 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   const sw = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
-  assert.equal(pkg.version, '0.1.0');
-  assert.equal(ver.version, '0.1.0');
-  assert.equal(wn.version, '0.1.0');
-  assert.equal(GAME_VERSION, '0.1.0');
-  assert.ok(html.includes('content="0.1.0"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.1.0'"));
+  assert.equal(pkg.version, '0.1.1');
+  assert.equal(ver.version, '0.1.1');
+  assert.equal(wn.version, '0.1.1');
+  assert.equal(GAME_VERSION, '0.1.1');
+  assert.ok(html.includes('content="0.1.1"'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.1.1'"));
   assert.ok(sw.includes('version.json') && sw.includes('/auth/') && sw.includes('/rest/') && sw.includes("cache: 'reload'"));
   assert.ok(html.includes(".endsWith('.github.io')") && html.includes('bothklon.goatcounter.com'));
 
@@ -407,3 +409,25 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
     }
   }
 });
+
+test('11. seenRepDealDay: legacy save fallback without NaN, clears cabinet badge on view, returns on next day', () => {
+  // Legacy save missing seenRepDealDay or corrupted NaN
+  const legacy = normalizeState({ day: 1, cash: 10000, seenRepDealDay: undefined }, data);
+  assert.equal(legacy.seenRepDealDay, 0);
+  assert.equal(Number.isFinite(legacy.seenRepDealDay), true);
+  assert.equal(hasUnreadRepDeal(legacy), true);
+
+  const corrupt = normalizeState({ day: 2, seenRepDealDay: NaN }, data);
+  assert.equal(corrupt.seenRepDealDay, 0);
+
+  // Viewing cabinet tab marks today's deal seen -> clears badge immediately
+  markRepDealSeen(legacy);
+  assert.equal(legacy.seenRepDealDay, 1);
+  assert.equal(hasUnreadRepDeal(legacy), false);
+
+  // Advancing to next day with a fresh rep deal brings badge back
+  advanceDay(legacy, data);
+  assert.equal(legacy.day, 2);
+  assert.equal(hasUnreadRepDeal(legacy), true);
+});
+

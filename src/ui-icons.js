@@ -117,6 +117,13 @@ const ICONS = {
   back: (g) => {
     g.appendChild(sEl('path', { d: 'M15 5 L8 12 L15 19', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
   },
+  menu: (g) => {
+    g.append(
+      sEl('line', { x1: 4, y1: 6.5, x2: 20, y2: 6.5, stroke: 'currentColor', 'stroke-width': 2.4, 'stroke-linecap': 'round' }),
+      sEl('line', { x1: 4, y1: 12, x2: 20, y2: 12, stroke: 'currentColor', 'stroke-width': 2.4, 'stroke-linecap': 'round' }),
+      sEl('line', { x1: 4, y1: 17.5, x2: 20, y2: 17.5, stroke: 'currentColor', 'stroke-width': 2.4, 'stroke-linecap': 'round' })
+    );
+  },
 };
 
 export function createIcon(name, size = 18) {

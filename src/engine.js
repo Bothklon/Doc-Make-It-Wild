@@ -5,7 +5,7 @@
 
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
-export const GAME_VERSION = '0.1.0';
+export const GAME_VERSION = '0.1.1';
 export const SAVE_VERSION = 1;
 
 export const GRADE_IDS = Object.freeze([
@@ -183,6 +183,7 @@ export function createInitialState(seed = 20261225, data = null) {
     activeCase: null,
     lastResult: null,
     dailyRepDeal: null,
+    seenRepDealDay: 0,
     stats: {
       casesDone: 0,
       perfectCases: 0,
@@ -563,6 +564,20 @@ export function buySupply(state, data, mode, gradeId, qty = 1, emergency = false
   if (!state.stock[mode]) state.stock[mode] = {};
   state.stock[mode][gradeId] = Math.max(0, safeNum(state.stock[mode][gradeId], 0)) + count;
   return { ok: true, mode, gradeId, qty: count, totalCost, stockNow: state.stock[mode][gradeId] };
+}
+
+export function hasUnreadRepDeal(state) {
+  if (!state || !state.dailyRepDeal || state.dailyRepDeal.bought) return false;
+  const curDay = Math.max(1, Math.floor(safeNum(state.day, 1)));
+  const seenDay = Math.max(0, Math.floor(safeNum(state.seenRepDealDay, 0)));
+  return seenDay < curDay;
+}
+
+export function markRepDealSeen(state) {
+  if (!state || typeof state !== 'object') return 0;
+  const curDay = Math.max(1, Math.floor(safeNum(state.day, 1)));
+  state.seenRepDealDay = curDay;
+  return curDay;
 }
 
 export function buyRepDeal(state, data, dealId = null) {
