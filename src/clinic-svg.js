@@ -406,7 +406,7 @@ export function createClinicRoofSvg({ floorNum = 1, lightsUnlocked = false, xmas
     d: 'M4 89 Q68 106 130 89 Q195 107 260 89 Q322 106 386 89',
     fill: 'none',
     stroke: isFullLit ? PAL.frameDark : '#6E7A84',
-    'stroke-width': 1.2,
+    'stroke-width': 1,
     opacity: isFullLit ? 0.72 : 0.45,
   }));
 
@@ -454,7 +454,7 @@ export function createClinicRoofSvg({ floorNum = 1, lightsUnlocked = false, xmas
  * Full-Bleed 390px Sidewalk + Sculpted Borderless Potted Trees + Dashed Yellow Asphalt Street
  * viewBox="0 0 390 56" — trees strictly inside y=3..29 (zero clipping!)
  */
-export function createClinicStreetSvg({ lightsUnlocked = false } = {}) {
+export function createClinicStreetSvg({ lightsUnlocked = false, entrance = false } = {}) {
   const svg = el('svg', {
     class: 'clinic-street-svg',
     viewBox: '0 0 390 56',
@@ -493,8 +493,20 @@ export function createClinicStreetSvg({ lightsUnlocked = false } = {}) {
     el('rect', { x: 0, y: 52, width: 390, height: 4, fill: PAL.verge, stroke: 'none' }),
   );
 
+  // F1 entrance threshold: concrete step + sidewalk welcome mat right below the counter's glass door
+  if (entrance) {
+    append(
+      svg,
+      el('rect', { x: 9, y: 0, width: 38, height: 6, rx: 1, fill: '#C9BDA6', stroke: 'none' }),
+      el('rect', { x: 9, y: 0, width: 38, height: 1.6, fill: '#E4DAC6', stroke: 'none' }),
+      el('rect', { x: 9, y: 6, width: 38, height: 1.6, fill: PAL.shadow, opacity: 0.16, stroke: 'none' }),
+      el('rect', { x: 13, y: 9, width: 30, height: 7, rx: 1.5, fill: PAL.coralDark, opacity: 0.8, stroke: 'none' }),
+      el('rect', { x: 15, y: 10.5, width: 26, height: 4, rx: 1, fill: PAL.goldSoft, opacity: 0.85, stroke: 'none' }),
+    );
+  }
+
   // Sculpted organic borderless potted trees on sidewalk (zero stiff triangles, zero clipping!)
-  for (const tx of [26, 364]) {
+  for (const tx of [entrance ? 74 : 26, 364]) {
     const tg = el('g', { class: 'street-xmas-tree' });
     tg.appendChild(el('ellipse', { cx: tx + 1.5, cy: 27.5, rx: 11, ry: 2.2, fill: PAL.shadow, opacity: 0.18, stroke: 'none' }));
     // Terracotta planter
@@ -578,15 +590,15 @@ export function createConstructionSlotSvg() {
       rx: 2,
       fill: 'none',
       stroke: PAL.sage,
-      'stroke-width': 1.2,
+      'stroke-width': 1,
       'stroke-dasharray': '6 4',
-      opacity: 0.42,
+      opacity: 0.35,
     }),
-    softRect(16, 70, 5.5, 22, PAL.woodLight, { rx: 1, shadowOpacity: 0.1 }),
-    softRect(158.5, 70, 5.5, 22, PAL.woodLight, { rx: 1, shadowOpacity: 0.1 }),
-    softRect(15, 77, 150, 5, PAL.goldSoft, { rx: 1, shadowOpacity: 0.1 }),
+    softRect(16, 74, 5.5, 18, PAL.woodLight, { rx: 1, shadowOpacity: 0.1 }),
+    softRect(158.5, 74, 5.5, 18, PAL.woodLight, { rx: 1, shadowOpacity: 0.1 }),
+    softRect(15, 80, 150, 5, PAL.goldSoft, { rx: 1, shadowOpacity: 0.1 }),
     el('path', {
-      d: 'M24 77l5 5h4l-5-5z M42 77l5 5h4l-5-5z M60 77l5 5h4l-5-5z M78 77l5 5h4l-5-5z M96 77l5 5h4l-5-5z M114 77l5 5h4l-5-5z M132 77l5 5h4l-5-5z M150 77l5 5h4l-5-5z',
+      d: 'M24 80l5 5h4l-5-5z M42 80l5 5h4l-5-5z M60 80l5 5h4l-5-5z M78 80l5 5h4l-5-5z M96 80l5 5h4l-5-5z M114 80l5 5h4l-5-5z M132 80l5 5h4l-5-5z M150 80l5 5h4l-5-5z',
       fill: PAL.coral,
       opacity: 0.85,
       stroke: 'none',
@@ -779,6 +791,42 @@ function drawBorderlessChandelier(svg, cx) {
   );
 }
 
+/**
+ * Borderless glass entrance door for the F1 counter (left wall, opens onto the sidewalk).
+ * Slate door frame as filled rects (no outlines), 2-tone glass + diagonal sheen,
+ * tiny hanging OPEN sign and a kraft doormat at the threshold.
+ */
+function drawGlassEntrance(svg, lv) {
+  const frame = lv >= 3 ? PAL.goldDark : '#365266';
+  append(
+    svg,
+    el('rect', { x: 5, y: 34, width: 32, height: 55, fill: PAL.shadow, opacity: 0.12, stroke: 'none' }),
+    el('rect', { x: 6, y: 35, width: 30, height: 54, rx: 1.5, fill: frame, stroke: 'none' }),
+    el('rect', { x: 8.5, y: 37.5, width: 12, height: 50, fill: '#CFE8EE', stroke: 'none' }),
+    el('rect', { x: 21.5, y: 37.5, width: 12, height: 50, fill: '#BCDDE5', stroke: 'none' }),
+    el('polygon', { points: '8.5,46 16,37.5 20.5,37.5 8.5,54', fill: '#FFFDF8', opacity: 0.55, stroke: 'none' }),
+    el('polygon', { points: '21.5,62 33.5,48 33.5,53 21.5,67', fill: '#FFFDF8', opacity: 0.35, stroke: 'none' }),
+    el('rect', { x: 17.5, y: 58, width: 2, height: 12, rx: 1, fill: PAL.steelLight, stroke: 'none' }),
+    el('rect', { x: 22.5, y: 58, width: 2, height: 12, rx: 1, fill: PAL.steelLight, stroke: 'none' }),
+    el('rect', { x: 8.5, y: 82, width: 25, height: 5.5, fill: frame, opacity: 0.55, stroke: 'none' }),
+    el('rect', { x: 20.6, y: 37.5, width: 0.8, height: 5, fill: PAL.steelDark, opacity: 0.6, stroke: 'none' }),
+    el('rect', { x: 12, y: 42, width: 18, height: 8, rx: 1.5, fill: PAL.coral, stroke: 'none' }),
+    el('rect', { x: 12, y: 42, width: 18, height: 2, rx: 1, fill: PAL.coralLight, opacity: 0.7, stroke: 'none' }),
+    el('text', {
+      x: 21,
+      y: 48.4,
+      'text-anchor': 'middle',
+      'font-size': 5,
+      'font-weight': 800,
+      fill: '#FFFDF8',
+      'letter-spacing': 0.3,
+    }, 'OPEN'),
+    el('ellipse', { cx: 22, cy: 95, rx: 18, ry: 2.4, fill: PAL.shadow, opacity: 0.14, stroke: 'none' }),
+    el('rect', { x: 5, y: 89.5, width: 34, height: 5, rx: 1.5, fill: PAL.coralDark, opacity: 0.85, stroke: 'none' }),
+    el('rect', { x: 7, y: 90.5, width: 30, height: 3, rx: 1, fill: PAL.goldSoft, opacity: 0.8, stroke: 'none' }),
+  );
+}
+
 function drawTallLuxuryPlant(svg, px, baseY = 96) {
   append(
     svg,
@@ -793,6 +841,12 @@ function drawTallLuxuryPlant(svg, px, baseY = 96) {
 
 function drawCounterInterior(svg, lv, opts) {
   const hasQueue = opts.hasQueue !== false;
+  const hasEntrance = opts.entrance === true;
+
+  // Street-level glass entrance door on the left wall (F1 opens straight onto the sidewalk)
+  if (hasEntrance) {
+    drawGlassEntrance(svg, lv);
+  }
 
   // Frameless pastel clinic poster on back wall
   append(
@@ -805,14 +859,19 @@ function drawCounterInterior(svg, lv, opts) {
     el('rect', { x: 76, y: 36, width: 22, height: 2.6, rx: 1, fill: '#D8C7AF', stroke: 'none' }),
   );
 
-  // Lv.2+ Soft slatted window & warm wall plaque
+  // Lv.2+ Soft slatted window & warm wall plaque (window skipped when the glass entrance owns the left wall)
   if (lv >= 2) {
+    if (!hasEntrance) {
+      append(
+        svg,
+        softRect(12, 24, 26, 28, '#D5ECF1', { rx: 2, shadowOpacity: 0.08 }),
+        el('polygon', { points: '12,24 25,24 12,44', fill: '#FFFDF8', opacity: 0.45, stroke: 'none' }),
+        el('rect', { x: 24, y: 24, width: 2, height: 28, fill: PAL.cream, stroke: 'none' }),
+        el('rect', { x: 12, y: 37, width: 26, height: 2, fill: PAL.cream, stroke: 'none' }),
+      );
+    }
     append(
       svg,
-      softRect(12, 24, 26, 28, '#D5ECF1', { rx: 2, shadowOpacity: 0.08 }),
-      el('polygon', { points: '12,24 25,24 12,44', fill: '#FFFDF8', opacity: 0.45, stroke: 'none' }),
-      el('rect', { x: 24, y: 24, width: 2, height: 28, fill: PAL.cream, stroke: 'none' }),
-      el('rect', { x: 12, y: 37, width: 26, height: 2, fill: PAL.cream, stroke: 'none' }),
       softRect(124, 24, 18, 14, PAL.goldSoft, { rx: 2, shadowOpacity: 0.08 }),
       el('rect', { x: 128, y: 29, width: 10, height: 2, rx: 1, fill: PAL.goldDark, opacity: 0.55, stroke: 'none' }),
     );
@@ -865,11 +924,13 @@ function drawCounterInterior(svg, lv, opts) {
     el('circle', { cx: 71.5, cy: 57.5, r: 2.2, fill: PAL.goldBright, stroke: 'none' }),
   );
 
-  // Potted plant on left floor
-  if (lv >= 3) {
-    drawTallLuxuryPlant(svg, 20, 96);
-  } else {
-    drawLayeredBushPot(svg, 20, 96, 0.95, false);
+  // Potted plant on left floor (only when the entrance door is not there)
+  if (!hasEntrance) {
+    if (lv >= 3) {
+      drawTallLuxuryPlant(svg, 20, 96);
+    } else {
+      drawLayeredBushPot(svg, 20, 96, 0.95, false);
+    }
   }
 
   // Waiting client with Paper Oracle white die-cut edge (NO black outline!)
@@ -901,7 +962,7 @@ function drawInjectRoomInterior(svg, lv) {
   append(
     svg,
     softRect(12, 26, 28, 30, '#D7EEF2', { rx: 2, shadowOpacity: 0.08 }),
-    el('path', { d: 'M12 32h28M12 38h28M12 44h28M12 50h28', stroke: '#FFFDF8', 'stroke-width': 1.2, opacity: 0.65 }),
+    el('path', { d: 'M12 32h28M12 38h28M12 44h28M12 50h28', stroke: '#FFFDF8', 'stroke-width': 1, opacity: 0.65 }),
   );
 
   // Round overhead pendant lamp + translucent light cone (or Lv.3 chandelier)
@@ -917,13 +978,13 @@ function drawInjectRoomInterior(svg, lv) {
     );
   }
 
-  // Lv.2+ Wall skin monitor & cosmetic shelf (placed neatly clear of top-right Lv badge!)
+  // Lv.2+ Wall skin monitor (pulled left + down, well clear of the top-right Lv badge)
   if (lv >= 2) {
     append(
       svg,
-      softRect(114, 30, 38, 17, PAL.frame, { rx: 2.5, shadowOpacity: 0.12 }),
-      el('rect', { x: 117, y: 32.5, width: 32, height: 12, rx: 1.2, fill: '#1A2D3A', stroke: 'none' }),
-      el('path', { d: 'M120 40l5-4.5 5 3.5 6-5 7 4', fill: 'none', stroke: PAL.mintBright, 'stroke-width': 1.2, opacity: 0.85 }),
+      softRect(98, 38, 32, 15, PAL.frame, { rx: 2.5, shadowOpacity: 0.12 }),
+      el('rect', { x: 100.5, y: 40.5, width: 27, height: 10, rx: 1.2, fill: '#1A2D3A', stroke: 'none' }),
+      el('path', { d: 'M103 47l4-3.5 4 2.5 5-4 6 3', fill: 'none', stroke: PAL.mintBright, 'stroke-width': 1, opacity: 0.85 }),
     );
   }
 
@@ -981,7 +1042,7 @@ function drawIncisionRoomInterior(svg, lv) {
   append(
     svg,
     el('polygon', { points: '44,33 64,33 88,88 32,88', fill: '#FFF7D6', opacity: 0.2, stroke: 'none' }),
-    el('path', { d: 'M24 94V36Q24 24 46 27', fill: 'none', stroke: PAL.sageDark, 'stroke-width': 2.6, 'stroke-linecap': 'round' }),
+    el('path', { d: 'M22.7 94V36Q22.7 22.6 46 25.7L46.3 28.3Q25.3 25.4 25.3 36V94z', fill: PAL.sageDark, stroke: 'none' }),
     el('rect', { x: 19, y: 92, width: 10, height: 3.5, rx: 1.5, fill: PAL.steelDark, stroke: 'none' }),
     softPath('M42 24h22l-3.5 9h-15z', PAL.cream, { shadowOpacity: 0.12 }),
     el('rect', { x: 46, y: 32, width: 14, height: 2.5, rx: 1, fill: PAL.goldBright, stroke: 'none' }),
@@ -1070,15 +1131,15 @@ function drawSurgeryRoomInterior(svg, lv) {
     el('rect', { x: 62, y: 66, width: 62, height: 9, rx: 2, fill: PAL.sageSoft, stroke: 'none' }),
   );
 
-  // Vital-signs monitor cabinet on right (positioned y=48..95 — completely clear of top-right Lv.x tag!)
+  // Vital-signs monitor cabinet on right (low y=56..95, far below the top-right Lv.x tag)
   append(
     svg,
     el('ellipse', { cx: 154, cy: 96, rx: 14, ry: 2.2, fill: PAL.shadow, opacity: 0.12, stroke: 'none' }),
-    softRect(138, 50, 30, 45, PAL.cream, { rx: 2.5, shadowOpacity: 0.14, rim: true }),
-    el('rect', { x: 142, y: 55, width: 22, height: 13, rx: 1.8, fill: PAL.frame, stroke: 'none' }),
-    el('path', { d: 'M144 62.5h4.5l2.5-5 2.5 7 2.5-2h5', fill: 'none', stroke: lv >= 3 ? PAL.goldBright : PAL.mintBright, 'stroke-width': 1, opacity: 0.9 }),
-    el('line', { x1: 138, y1: 74, x2: 168, y2: 74, stroke: PAL.steelDark, 'stroke-width': 0.8, opacity: 0.3 }),
-    el('rect', { x: 148, y: 81, width: 10, height: 2.2, rx: 1, fill: PAL.steel, stroke: 'none' }),
+    softRect(138, 58, 30, 37, PAL.cream, { rx: 2.5, shadowOpacity: 0.14, rim: true }),
+    el('rect', { x: 142, y: 62, width: 22, height: 12, rx: 1.8, fill: PAL.frame, stroke: 'none' }),
+    el('path', { d: 'M144 68.5h4.5l2.5-4.5 2.5 6.5 2.5-2h5', fill: 'none', stroke: lv >= 3 ? PAL.goldBright : PAL.mintBright, 'stroke-width': 1, opacity: 0.9 }),
+    el('line', { x1: 138, y1: 79, x2: 168, y2: 79, stroke: PAL.steelDark, 'stroke-width': 0.8, opacity: 0.3 }),
+    el('rect', { x: 148, y: 85, width: 10, height: 2.2, rx: 1, fill: PAL.steel, stroke: 'none' }),
   );
 }
 
@@ -1098,7 +1159,7 @@ function drawPrOfficeInterior(svg, lv) {
     append(
       svg,
       softRect(74, 24, 34, 17, PAL.cream, { rx: 2, shadowOpacity: 0.1 }),
-      el('path', { d: 'M79 36l6-6 6 3 11-7', fill: 'none', stroke: PAL.coral, 'stroke-width': 1.4, 'stroke-linecap': 'round' }),
+      el('path', { d: 'M79 36l6-6 6 3 11-7', fill: 'none', stroke: PAL.coral, 'stroke-width': 1, 'stroke-linecap': 'round' }),
     );
   }
   if (lv >= 3) {
@@ -1127,18 +1188,19 @@ function drawPrOfficeInterior(svg, lv) {
     el('rect', { x: 70, y: 66, width: 8, height: 4.5, fill: PAL.steel, stroke: 'none' }),
     softRect(54, 46, 40, 21, PAL.frame, { rx: 2.5, shadowOpacity: 0.14 }),
     el('rect', { x: 57, y: 49, width: 34, height: 15, rx: 1.2, fill: '#E8F4F0', stroke: 'none' }),
-    el('path', { d: 'M61 60l7-6 6 2.5 11-6.5', fill: 'none', stroke: PAL.sage, 'stroke-width': 1.4, 'stroke-linecap': 'round' }),
+    el('path', { d: 'M61 60l7-6 6 2.5 11-6.5', fill: 'none', stroke: PAL.sage, 'stroke-width': 1, 'stroke-linecap': 'round' }),
   );
 
   // Tall studio ring light on slim tripod
   append(
     svg,
     el('ellipse', { cx: 148, cy: 96, rx: 13, ry: 2, fill: PAL.shadow, opacity: 0.12, stroke: 'none' }),
-    el('rect', { x: 146.8, y: 52, width: 2.4, height: 42, fill: PAL.steelDark, stroke: 'none' }),
+    el('rect', { x: 146.8, y: 60, width: 2.4, height: 34, fill: PAL.steelDark, stroke: 'none' }),
     el('path', { d: 'M148 80l-12 15h2.8l9.2-11.5z M148 80l12 15h-2.8l-9.2-11.5z', fill: PAL.steelDark, stroke: 'none' }),
-    el('circle', { cx: 148, cy: 40, r: 14, fill: PAL.goldBright, opacity: lv >= 2 ? 0.2 : 0.1, stroke: 'none' }),
-    el('circle', { cx: 148, cy: 40, r: 11.5, fill: 'none', stroke: PAL.frame, 'stroke-width': 4 }),
-    el('circle', { cx: 148, cy: 40, r: 11.5, fill: 'none', stroke: lv >= 2 ? PAL.goldBright : PAL.cream, 'stroke-width': 2.2 }),
+    el('circle', { cx: 148, cy: 48, r: 14, fill: PAL.goldBright, opacity: lv >= 2 ? 0.2 : 0.1, stroke: 'none' }),
+    // Ring light as filled borderless donuts (evenodd), no stroked outline
+    el('path', { d: 'M134.5 48a13.5 13.5 0 1 0 27 0a13.5 13.5 0 1 0 -27 0z M138.5 48a9.5 9.5 0 1 0 19 0a9.5 9.5 0 1 0 -19 0z', fill: PAL.frame, 'fill-rule': 'evenodd', stroke: 'none' }),
+    el('path', { d: 'M135.6 48a12.4 12.4 0 1 0 24.8 0a12.4 12.4 0 1 0 -24.8 0z M137.4 48a10.6 10.6 0 1 0 21.2 0a10.6 10.6 0 1 0 -21.2 0z', fill: lv >= 2 ? PAL.goldBright : PAL.cream, 'fill-rule': 'evenodd', stroke: 'none' }),
   );
 }
 
@@ -1220,7 +1282,7 @@ function drawStairsInterior(svg) {
   }
   append(
     svg,
-    el('line', { x1: 22, y1: 64, x2: 152, y2: 18, stroke: PAL.frame, 'stroke-width': 2.6, 'stroke-linecap': 'round' }),
+    el('polygon', { points: '21,63 151,17 153,19.6 23,65.6', fill: PAL.frame, stroke: 'none' }),
     softRect(16, 24, 34, 18, PAL.sageDark, { rx: 3, shadowOpacity: 0.12 }),
     el('text', { x: 33, y: 37, 'text-anchor': 'middle', fill: PAL.cream, 'font-size': 11, 'font-weight': 800 }, 'F2'),
   );

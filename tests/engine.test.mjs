@@ -389,7 +389,8 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   assert.equal(wn.version, '0.1.4');
   assert.equal(GAME_VERSION, '0.1.4');
   assert.ok(html.includes('content="0.1.4"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.1.4'"));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.1.4-r2'"));
+  assert.equal(ver.cache, 'dmiw-v0.1.4-r2');
   assert.ok(sw.includes('./src/clinic-svg.js'));
   assert.ok(sw.includes('version.json') && sw.includes('/auth/') && sw.includes('/rest/') && sw.includes("cache: 'reload'"));
   assert.ok(html.includes(".endsWith('.github.io')") && html.includes('bothklon.goatcounter.com'));
@@ -456,5 +457,54 @@ test('12. v0.1.4 borderless layered clinic-svg guardrails, exact 3 Christmas dot
   assert.ok(uiSrc.includes('xmas-dot'));
   assert.equal(uiSrc.includes("['red', 'gold', 'green', 'red', 'gold']"), false);
   assert.equal(uiSrc.includes('แตะอัปเกรด/ดูห้อง'), false);
+});
+
+test('13. v0.1.4 bottom-up F1 street row, no heavy outlines, entrance door, and un-truncated build modal copy', () => {
+  const clinicSvgSrc = readFileSync(resolve(ROOT, 'src/clinic-svg.js'), 'utf8');
+  const uiSrc = readFileSync(resolve(ROOT, 'src/ui.js'), 'utf8');
+  const cssSrc = readFileSync(resolve(ROOT, 'src/paper.css'), 'utf8');
+
+  // No dark hex outlines on props: stroke="#000" / "#1.." / "#2.." (attr or object form)
+  assert.equal(/stroke="#(000|1|2)/.test(clinicSvgSrc), false);
+  assert.equal(/stroke:\s*'#(000|1|2)/.test(clinicSvgSrc), false);
+  // Every stroke-width >= 1.5 must be the dashed asphalt centerline only (road marking, not an outline)
+  const heavy = [...clinicSvgSrc.matchAll(/'stroke-width':\s*([0-9.]+)/g)].filter((m) => Number(m[1]) >= 1.5);
+  assert.equal(heavy.length, 1, `unexpected heavy strokes: ${heavy.map((m) => m[0]).join(', ')}`);
+  const heavyCtx = clinicSvgSrc.slice(Math.max(0, heavy[0].index - 160), heavy[0].index + 60);
+  assert.ok(heavyCtx.includes('stroke-dasharray') && heavyCtx.includes('PAL.gold'));
+  assert.equal(clinicSvgSrc.includes('<filter'), false);
+  assert.equal(clinicSvgSrc.includes('blur('), false);
+  assert.equal(clinicSvgSrc.includes('.innerHTML'), false);
+
+  // F1 entrance: glass door + OPEN sign in the counter, threshold mat on the sidewalk
+  assert.ok(clinicSvgSrc.includes('function drawGlassEntrance('));
+  assert.ok(clinicSvgSrc.includes("'OPEN'"));
+  assert.ok(clinicSvgSrc.includes('createClinicStreetSvg({ lightsUnlocked = false, entrance = false }'));
+  assert.ok(uiSrc.includes('entrance: isCounter'));
+
+  // Bottom-up render order: slots chunked into rows of 2 (save indices untouched), rows appended last-to-first
+  assert.ok(uiSrc.includes("'data-render-order': 'bottom-up'"));
+  assert.ok(uiSrc.includes('for (let rowIdx = rowTargets.length - 1; rowIdx >= 0; rowIdx -= 1)'));
+  assert.ok(uiSrc.includes("'data-f1-row': isStreetRow && activeFloorNum === 1 ? 'true' : 'false'"));
+  assert.ok(uiSrc.includes('const slabLabel = isStreetRow ? `F${activeFloorNum}`'));
+  // Old top lintel F1 badge is gone (no duplicate F1 above the rooms)
+  assert.equal(uiSrc.includes("h('div', { class: 'clinic-lintel-bar' }"), false);
+
+  // Save structure stays: counter is still slot f1_s0 and the starter inject room f1_s1
+  const buildings = JSON.parse(readFileSync(resolve(ROOT, 'data/buildings.json'), 'utf8'));
+  const f1 = buildings.buildings[0].floors[0];
+  assert.equal(f1.slots[0].slotId, 'f1_s0');
+  assert.equal(f1.slots[0].roomType, 'counter');
+  assert.equal(f1.slots[1].roomType, 'inject_room');
+
+  // Build modal descriptions wrap instead of ending in an ellipsis
+  const descRule = cssSrc.slice(cssSrc.indexOf('.build-row-desc {'), cssSrc.indexOf('}', cssSrc.indexOf('.build-row-desc {')));
+  assert.ok(descRule.includes('white-space: normal'));
+  assert.equal(descRule.includes('text-overflow: ellipsis'), false);
+  assert.ok(uiSrc.includes('BUILD_ROW_SHORT_DESC[r.id] || r.effect'));
+
+  // Construction slot copy sits at the top, clear of the timber barrier
+  const bpRule = cssSrc.slice(cssSrc.indexOf('.blueprint-overlay {'), cssSrc.indexOf('}', cssSrc.indexOf('.blueprint-overlay {')));
+  assert.ok(bpRule.includes('justify-content: flex-start'));
 });
 

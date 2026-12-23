@@ -398,9 +398,26 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       .map((r) => r.buildCost);
     const minBuildCost = floorBuildCosts.length > 0 ? Math.min(...floorBuildCosts) : 3000;
 
-    const grid = h('div', { class: 'room-grid' });
+    // Bottom-up visual order: slot indices in the save stay untouched (f1_s0, f1_s1 = street row).
+    // Slots are chunked into rows of 2, then rows are rendered reversed so the first row
+    // (counter + entrance + starter inject room) sits at the bottom right above the sidewalk.
+    const grid = h('div', { class: 'room-grid', 'data-render-order': 'bottom-up' });
+    const floorSlots = activeFloorObj?.slots || [];
+    const slotRows = [];
+    for (let i = 0; i < floorSlots.length; i += 2) slotRows.push(floorSlots.slice(i, i + 2));
+    const rowTargets = slotRows.map((_, rowIdx) => {
+      const isStreetRow = rowIdx === 0;
+      return h('div', {
+        class: `room-row ${isStreetRow ? 'room-row-street' : 'room-row-ext'}`,
+        'data-row-index': String(rowIdx),
+        'data-f1-row': isStreetRow && activeFloorNum === 1 ? 'true' : 'false',
+      });
+    });
+    let currentRowEl = null;
+    const gridTarget = { appendChild: (node) => currentRowEl.appendChild(node) };
 
-    for (const slot of activeFloorObj?.slots || []) {
+    for (const [slotIdx, slot] of floorSlots.entries()) {
+      currentRowEl = rowTargets[Math.floor(slotIdx / 2)];
       const spec = slot.roomType ? data?.buildings?.roomTypes?.[slot.roomType] : null;
       const assignedStaff = (state.staff || []).find((s) => s.slotId === slot.slotId);
       const roomPending = (state.pendingReviews || []).filter((p) => {
@@ -411,7 +428,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       });
 
       if (!spec) {
-        grid.appendChild(h('button', {
+        gridTarget.appendChild(h('button', {
           type: 'button',
           class: 'room-tile empty blueprint-slot',
           'data-slot-id': slot.slotId,
@@ -431,8 +448,9 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
         const isCounter = slot.roomType === 'counter';
         const interiorSvg = createRoomInteriorSvg(slot.roomType, slot.level, {
           hasQueue: isCounter,
+          entrance: isCounter,
         });
-        grid.appendChild(h('button', {
+        gridTarget.appendChild(h('button', {
           type: 'button',
           class: `room-tile built ${isCounter ? 'counter' : ''} lv-${slot.level} ${slot.level >= 3 ? 'lv-max' : ''}`,
           'data-slot-id': slot.slotId,
@@ -473,6 +491,21 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       }
     }
 
+    // Render rows top (highest extension) to bottom (street row), each with a slim floor slab label
+    for (let rowIdx = rowTargets.length - 1; rowIdx >= 0; rowIdx -= 1) {
+      const isStreetRow = rowIdx === 0;
+      const slabLabel = isStreetRow ? `F${activeFloorNum}` : `ต่อเติม ${rowIdx}`;
+      grid.appendChild(rowTargets[rowIdx]);
+      grid.appendChild(h('div', {
+        class: `room-slab ${isStreetRow ? 'room-slab-street' : ''}`,
+        'data-row-index': String(rowIdx),
+      }, [
+        isStreetRow
+          ? h('span', { class: 'clinic-floor-badge', 'data-floor-badge': slabLabel, text: slabLabel })
+          : h('span', { class: 'room-slab-tag', text: slabLabel }),
+      ]));
+    }
+
     const buildingShell = h('section', {
       class: `clinic-building-shell ${xmasLit ? 'lights-unlocked' : ''}`,
       'aria-label': `ตึกคลินิกอัพกูจอง ชั้น ${activeFloorNum}`,
@@ -481,13 +514,10 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
         createClinicRoofSvg({ floorNum: activeFloorNum, lightsUnlocked: xmasLit, xmasCount }),
       ]),
       h('div', { class: 'clinic-facade-body' }, [
-        h('div', { class: 'clinic-lintel-bar' }, [
-          h('span', { class: 'clinic-floor-badge', 'data-floor-badge': `F${activeFloorNum}`, text: `F${activeFloorNum}` }),
-        ]),
         grid,
       ]),
       h('div', { class: 'clinic-street-wrap' }, [
-        createClinicStreetSvg({ lightsUnlocked: xmasLit }),
+        createClinicStreetSvg({ lightsUnlocked: xmasLit, entrance: activeFloorNum === 1 }),
       ]),
     ]);
 
@@ -1251,6 +1281,16 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
 
   /* ==================== MODALS ==================== */
 
+  // Compact display-only copy for the build modal rows (data/buildings.json effect text stays intact)
+  const BUILD_ROW_SHORT_DESC = Object.freeze({
+    inject_room: 'ทำคอร์สฉีด · Lv.3 ปลดสูตรลับ',
+    incision_room: 'เปิดมินิเกมลงมีด · Lv.3 สูตรลับ',
+    surgery_room: 'เปิดมินิเกมผ่าตัด · Lv.3 สูตรลับ',
+    stairs_f2: 'เปิดชั้น 2 เพิ่มอีก 6 ช่อง',
+    pr_office: 'ลดเสี่ยงเพจแฉ · รับแอดมิน PR',
+    photo_studio: 'งาน 4-5 ดาว ได้ดาวและชื่อเสียงเพิ่ม',
+  });
+
   function openBuildModal(floorNum, slot) {
     const roomTypes = Object.values(data?.buildings?.roomTypes || {}).filter(
       (r) => r.buildCost > 0 && (!r.allowedFloors || r.allowedFloors.includes(floorNum))
@@ -1259,7 +1299,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       h('div', { class: 'build-row-thumb' }, [createRoomInteriorSvg(r.id, 1)]),
       h('div', { class: 'build-row-info' }, [
         h('div', { class: 'build-row-name', text: r.name }),
-        h('div', { class: 'build-row-desc', text: r.effect }),
+        h('div', { class: 'build-row-desc', text: BUILD_ROW_SHORT_DESC[r.id] || r.effect }),
       ]),
       h('button', {
         type: 'button',

@@ -564,8 +564,39 @@ body {
   padding: 0;
   border-left: 5px solid #223544;
   border-right: 5px solid #223544;
-  border-bottom: 4px solid #223544;
+  border-top: 4px solid #223544;
   flex-shrink: 0;
+}
+
+/* Hub only: drop the 2px frame side lines so the building bleeds the full 390px */
+.app-shell:has(.clinic-hub-stack) {
+  border-left: 0;
+  border-right: 0;
+}
+
+/* Slim slate floor slab under each row (bottom-up). Street slab carries the F1 badge at left. */
+.room-slab {
+  background: #223544;
+  height: 16px;
+  padding: 0 4px;
+  display: flex;
+  align-items: center;
+  box-shadow: inset 0 1px 0 rgba(54, 82, 102, 0.9);
+}
+
+.room-slab-street {
+  height: 18px;
+  background: #2B4153;
+}
+
+.room-slab-tag {
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.55;
+  color: rgba(216, 236, 230, 0.72);
+  padding: 0 5px;
+  border-radius: 3px;
+  background: rgba(54, 82, 102, 0.55);
 }
 
 .clinic-lintel-bar {
@@ -587,17 +618,23 @@ body {
   box-shadow: inset 0 1px 0 rgba(255, 253, 247, 0.32), 0 1px 2px rgba(14, 26, 43, 0.3);
   font-size: 10px;
   font-weight: 800;
-  line-height: 1.3;
-  padding: 1px 6px;
+  line-height: 1.55;
+  padding: 0 6px;
 }
 
 .room-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-direction: column;
   gap: 0;
   padding: 0;
   border-radius: 0;
   background: #223544;
+}
+
+.room-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
 }
 
 .room-tile {
@@ -620,8 +657,8 @@ body {
   border-right: 3px solid #223544;
 }
 
-.room-tile:not(:nth-last-child(-n+2)) {
-  border-bottom: 5px solid #223544;
+.room-tile.counter .room-overlay-bot {
+  left: 40px;
 }
 
 .room-tile:active {
@@ -741,9 +778,9 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 0;
-  padding: 6px;
+  padding: 9px 6px 0;
   text-align: center;
   pointer-events: none;
 }
@@ -764,6 +801,10 @@ body {
   font-weight: 700;
   color: var(--ink-muted);
   line-height: 1.55;
+  margin-top: 2px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: rgba(255, 253, 248, 0.7);
 }
 
 .lv-tag {
@@ -856,9 +897,10 @@ body {
   font-size: 11px;
   color: var(--ink-muted);
   line-height: 1.55;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: break-word;
 }
 
 .build-row-btn {
