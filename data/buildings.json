@@ -1,0 +1,152 @@
+{
+  "districtName": "ย่านความงามอัพกูจอง",
+  "buildings": [
+    {
+      "id": "main_clinic",
+      "name": "ตึกหลัก",
+      "subtitle": "คลินิกห้องแถวอัพกูจอง",
+      "unlocked": true,
+      "comingSoon": false,
+      "floors": [
+        {
+          "floor": 1,
+          "label": "ชั้น 1",
+          "unlocked": true,
+          "slots": [
+            { "slotId": "f1_s0", "roomType": "counter", "level": 1 },
+            { "slotId": "f1_s1", "roomType": "inject_room", "level": 1 },
+            { "slotId": "f1_s2", "roomType": null, "level": 0 },
+            { "slotId": "f1_s3", "roomType": null, "level": 0 },
+            { "slotId": "f1_s4", "roomType": null, "level": 0 },
+            { "slotId": "f1_s5", "roomType": null, "level": 0 }
+          ]
+        },
+        {
+          "floor": 2,
+          "label": "ชั้น 2",
+          "unlocked": false,
+          "slots": [
+            { "slotId": "f2_s0", "roomType": null, "level": 0 },
+            { "slotId": "f2_s1", "roomType": null, "level": 0 },
+            { "slotId": "f2_s2", "roomType": null, "level": 0 },
+            { "slotId": "f2_s3", "roomType": null, "level": 0 },
+            { "slotId": "f2_s4", "roomType": null, "level": 0 },
+            { "slotId": "f2_s5", "roomType": null, "level": 0 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unit_2_vip",
+      "name": "คูหา 2: ศูนย์สกิน VIP",
+      "subtitle": "เร็ว ๆ นี้",
+      "unlocked": false,
+      "comingSoon": true,
+      "vision": "ห้องเลเซอร์ไฮโซและเลานจ์รับแขก VIP ส่วนตัว",
+      "floors": []
+    },
+    {
+      "id": "unit_3_agency",
+      "name": "คูหา 3: สตูฯ & เอเจนซี่",
+      "subtitle": "เร็ว ๆ นี้",
+      "unlocked": false,
+      "comingSoon": true,
+      "vision": "สตูดิโอปั้นอินฟลูและเอเจนซี่รีวิวครบวงจร",
+      "floors": []
+    }
+  ],
+  "roomTypes": {
+    "counter": {
+      "id": "counter",
+      "name": "เคาน์เตอร์รับเคส",
+      "shortName": "เคาน์เตอร์",
+      "buildCost": 0,
+      "upgradeCosts": [0, 3200, 6800],
+      "maxLevel": 3,
+      "maxCount": 1,
+      "allowedFloors": [1],
+      "mode": null,
+      "staffRole": "clinic_sales",
+      "effect": "รับลูกค้า ปิดดีล และเปิดไฟคริสต์มาสหน้าเคาน์เตอร์"
+    },
+    "inject_room": {
+      "id": "inject_room",
+      "name": "ห้องฉีดความงาม",
+      "shortName": "ห้องฉีด",
+      "buildCost": 3000,
+      "upgradeCosts": [0, 2600, 5600],
+      "maxLevel": 3,
+      "maxCount": 2,
+      "allowedFloors": [1, 2],
+      "mode": "inject",
+      "staffRole": "junior_doc",
+      "effect": "ทำคอร์สฉีด Lv.3 ปลดล็อกยาสูตรลับโหมดฉีด"
+    },
+    "incision_room": {
+      "id": "incision_room",
+      "name": "ห้องลงมีด",
+      "shortName": "ห้องลงมีด",
+      "buildCost": 4500,
+      "upgradeCosts": [0, 3400, 7200],
+      "maxLevel": 3,
+      "maxCount": 2,
+      "allowedFloors": [1, 2],
+      "mode": "incision",
+      "staffRole": "junior_doc",
+      "effect": "ปลดล็อกมินิเกมลงมีด Lv.3 ปลดล็อกสูตรลับ"
+    },
+    "surgery_room": {
+      "id": "surgery_room",
+      "name": "ห้องผ่าตัด",
+      "shortName": "ห้องผ่าตัด",
+      "buildCost": 8500,
+      "upgradeCosts": [0, 5200, 10800],
+      "maxLevel": 3,
+      "maxCount": 2,
+      "allowedFloors": [1, 2],
+      "mode": "surgery",
+      "staffRole": "junior_doc",
+      "effect": "ปลดล็อกมินิเกมผ่าตัด Lv.3 ปลดล็อกสูตรลับ"
+    },
+    "stairs_f2": {
+      "id": "stairs_f2",
+      "name": "บันไดชั้น 2",
+      "shortName": "บันไดชั้น 2",
+      "buildCost": 5500,
+      "upgradeCosts": [0, 0, 0],
+      "maxLevel": 1,
+      "maxCount": 1,
+      "allowedFloors": [1],
+      "mode": null,
+      "staffRole": null,
+      "unlocksFloor": 2,
+      "effect": "เปิดพื้นที่ชั้น 2 เพิ่ม 6 ช่องห้องใหม่"
+    },
+    "pr_office": {
+      "id": "pr_office",
+      "name": "ออฟฟิศ PR",
+      "shortName": "ออฟฟิศ PR",
+      "buildCost": 5200,
+      "upgradeCosts": [0, 3600, 7000],
+      "maxLevel": 3,
+      "maxCount": 1,
+      "allowedFloors": [1, 2],
+      "mode": null,
+      "staffRole": "pr_admin",
+      "effect": "ลดเสี่ยงเพจแฉรายวันและรองรับแอดมิน PR"
+    },
+    "photo_studio": {
+      "id": "photo_studio",
+      "name": "ห้องถ่าย Before/After",
+      "shortName": "สตูฯ รีวิว",
+      "buildCost": 6500,
+      "upgradeCosts": [0, 4200, 8200],
+      "maxLevel": 3,
+      "maxCount": 1,
+      "allowedFloors": [1, 2],
+      "mode": null,
+      "staffRole": "nurse_assist",
+      "effect": "เพิ่มโบนัสดาวและชื่อเสียงเมื่อผลงาน 4-5 ดาว"
+    }
+  }
+}

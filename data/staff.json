@@ -1,0 +1,104 @@
+{
+  "roles": [
+    {
+      "id": "junior_doc",
+      "name": "หมอลูกมือ",
+      "assignedRoomTypes": ["inject_room", "incision_room", "surgery_room"],
+      "hireCost": 2800,
+      "weeklyWage": 1200,
+      "effect": "เคลียร์คิวธรรมดาลงถาดรอตรวจให้เจ้าของเช็กก่อนปล่อย"
+    },
+    {
+      "id": "clinic_sales",
+      "name": "เซลล์ประจำร้าน",
+      "assignedRoomTypes": ["counter"],
+      "hireCost": 2200,
+      "weeklyWage": 900,
+      "effect": "เปิดเผยความลับลูกค้าให้ 1-2 ข้อก่อนเข้าห้องสัมภาษณ์"
+    },
+    {
+      "id": "nurse_assist",
+      "name": "ผู้ช่วย/พยาบาล",
+      "assignedRoomTypes": ["inject_room", "incision_room", "surgery_room", "photo_studio"],
+      "hireCost": 2000,
+      "weeklyWage": 850,
+      "effect": "ช่วยจับมือตอนเล่นมินิเกม เป้าช้าลงและแนวเส้นกว้างขึ้น"
+    },
+    {
+      "id": "pr_admin",
+      "name": "แอดมิน PR",
+      "assignedRoomTypes": ["pr_office"],
+      "hireCost": 2400,
+      "weeklyWage": 1000,
+      "effect": "ลดเสี่ยงเพจแฉรายวันและช่วยเบรกดราม่าคอมเมนต์เบา ๆ"
+    }
+  ],
+  "traits": [
+    {
+      "id": "light_hand",
+      "name": "มือเบา",
+      "scoreBonus": 10,
+      "wageMult": 1.0,
+      "swapChance": 0,
+      "pageRiskDelta": -1,
+      "excuse": "เคสนี้หนูลงมือเบาสุดชีวิตแล้วค่ะพี่หมอ"
+    },
+    {
+      "id": "sweet_talk",
+      "name": "ปากหวาน",
+      "scoreBonus": 4,
+      "wageMult": 1.0,
+      "swapChance": 0,
+      "pageRiskDelta": -3,
+      "excuse": "ชมลูกค้าว่าหน้าเด็กกว่าอายุไปสามรอบ น่าจะใจอ่อนอยู่นะคะ"
+    },
+    {
+      "id": "hard_upsell",
+      "name": "สายป้ายยา",
+      "scoreBonus": 0,
+      "wageMult": 1.05,
+      "swapChance": 0,
+      "pageRiskDelta": 4,
+      "excuse": "หนูช่วยอัพคอร์สให้แล้วนะคะ แต่ลูกค้าดูคาดหวังสูงนิดนึง"
+    },
+    {
+      "id": "cheap_swapper",
+      "name": "ขี้ประหยัด/สายแอบสับ",
+      "scoreBonus": -6,
+      "wageMult": 0.85,
+      "swapChance": 0.45,
+      "pageRiskDelta": 5,
+      "excuse": "เห็นของดีมันแพง หนูเลยแอบหยิบตัวรองช่วยร้านประหยัดงบค่ะ"
+    },
+    {
+      "id": "shaky_hand",
+      "name": "มือสั่น",
+      "scoreBonus": -12,
+      "wageMult": 0.9,
+      "swapChance": 0,
+      "pageRiskDelta": 2,
+      "excuse": "กาแฟเช้านี้เข้มไปหน่อยค่ะพี่หมอ มือเลยสั่นนิดเดียวเอง"
+    },
+    {
+      "id": "high_salary",
+      "name": "ค่าตัวแรง",
+      "scoreBonus": 14,
+      "wageMult": 1.35,
+      "swapChance": 0,
+      "pageRiskDelta": -2,
+      "excuse": "งานระดับนี้ค่าตัวผมก็ต้องสมน้ำสมเนื้อหน่อยครับหมอ"
+    }
+  ],
+  "namePool": [
+    "หมอเต้",
+    "หมอพลอย",
+    "หมอแชมป์",
+    "น้องมายด์",
+    "พี่เบนซ์",
+    "น้องน้ำหวาน",
+    "พี่อาร์ต",
+    "น้องฟ้าใส",
+    "พี่กอล์ฟ",
+    "น้องบีม"
+  ]
+}

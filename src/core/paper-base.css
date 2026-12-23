@@ -1,0 +1,59 @@
+/* Core Papercut Primitives — Clean 2D flat layers, Thai-safe line-height */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow-x: hidden;
+  font-family: "Sarabun", "Noto Sans Thai", "Tahoma", system-ui, -apple-system, sans-serif;
+  line-height: 1.58;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  line-height: 1.55;
+}
+
+button {
+  min-height: 44px;
+  cursor: pointer;
+  border: 0;
+  background: none;
+  color: inherit;
+  padding: 8px 12px;
+}
+
+input,
+textarea,
+select {
+  font-size: 16px;
+  min-height: 44px;
+}
+
+.ui-ico {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* Tactile papercut press feedback */
+.paper-press:active {
+  transform: translateY(2px);
+}

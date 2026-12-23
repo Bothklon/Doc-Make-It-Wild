@@ -1,0 +1,1487 @@
+/**
+ * Core Game Engine — Doc, Make It Wild! (หมอ....ทำหน้าให้มันส์หน่อย) v0.1.0
+ * Pure deterministic game logic (zero DOM dependencies, Node.js testable).
+ */
+
+export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
+export const GAME_TITLE_EN = 'Doc, Make It Wild!';
+export const GAME_VERSION = '0.1.0';
+export const SAVE_VERSION = 1;
+
+export const GRADE_IDS = Object.freeze([
+  'counterfeit',
+  'grey_import',
+  'economy_near_exp',
+  'clinic_std',
+  'premium_vip',
+  'secret_lab',
+]);
+
+export const MODES = Object.freeze(['inject', 'incision', 'surgery']);
+
+export const CHRISTMAS_BONUS_CASH = 3500;
+export const CHRISTMAS_BONUS_REP = 0.5;
+export const CHRISTMAS_TARGET_COUNT = 3;
+
+export function safeNum(value, fallback = 0) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+export function clamp(value, min, max) {
+  const n = safeNum(value, min);
+  if (n < min) return min;
+  if (n > max) return max;
+  return n;
+}
+
+/** Deterministic FNV-1a 32-bit hash for stable IDs/keys */
+export function chatStableHash(str) {
+  let h = 2166136261 >>> 0;
+  const s = String(str || '');
+  for (let i = 0; i < s.length; i += 1) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
+}
+
+/** Deterministic Mulberry32 PRNG step mutating state.rngState */
+export function nextRng(state) {
+  let t = (safeNum(state.rngState, 123456789) + 0x6d2b79f5) >>> 0;
+  state.rngState = t;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+export function nextInt(state, min, max) {
+  const lo = Math.ceil(min);
+  const hi = Math.floor(max);
+  if (hi <= lo) return lo;
+  return lo + Math.floor(nextRng(state) * (hi - lo + 1));
+}
+
+function nextId(state, prefix) {
+  state.seq = Math.max(10, Math.floor(safeNum(state.seq, 10))) + 1;
+  return `${prefix}_${state.seq}`;
+}
+
+function cloneBuildings(buildingsData) {
+  if (!buildingsData?.buildings) {
+    return [
+      {
+        id: 'main_clinic',
+        name: 'ตึกหลัก',
+        subtitle: 'คลินิกห้องแถวอัพกูจอง',
+        unlocked: true,
+        comingSoon: false,
+        floors: [
+          {
+            floor: 1,
+            label: 'ชั้น 1',
+            unlocked: true,
+            slots: [
+              { slotId: 'f1_s0', roomType: 'counter', level: 1 },
+              { slotId: 'f1_s1', roomType: 'inject_room', level: 1 },
+              { slotId: 'f1_s2', roomType: null, level: 0 },
+              { slotId: 'f1_s3', roomType: null, level: 0 },
+              { slotId: 'f1_s4', roomType: null, level: 0 },
+              { slotId: 'f1_s5', roomType: null, level: 0 },
+            ],
+          },
+          {
+            floor: 2,
+            label: 'ชั้น 2',
+            unlocked: false,
+            slots: [
+              { slotId: 'f2_s0', roomType: null, level: 0 },
+              { slotId: 'f2_s1', roomType: null, level: 0 },
+              { slotId: 'f2_s2', roomType: null, level: 0 },
+              { slotId: 'f2_s3', roomType: null, level: 0 },
+              { slotId: 'f2_s4', roomType: null, level: 0 },
+              { slotId: 'f2_s5', roomType: null, level: 0 },
+            ],
+          },
+        ],
+      },
+      { id: 'unit_2_vip', name: 'คูหา 2: ศูนย์สกิน VIP', subtitle: 'เร็ว ๆ นี้', unlocked: false, comingSoon: true, floors: [] },
+      { id: 'unit_3_agency', name: 'คูหา 3: สตูฯ & เอเจนซี่', subtitle: 'เร็ว ๆ นี้', unlocked: false, comingSoon: true, floors: [] },
+    ];
+  }
+  return buildingsData.buildings.map((b) => ({
+    id: String(b.id),
+    name: String(b.name),
+    subtitle: String(b.subtitle || ''),
+    unlocked: Boolean(b.unlocked),
+    comingSoon: Boolean(b.comingSoon),
+    vision: String(b.vision || ''),
+    floors: (b.floors || []).map((f) => ({
+      floor: Math.max(1, Math.floor(safeNum(f.floor, 1))),
+      label: String(f.label || `ชั้น ${f.floor}`),
+      unlocked: Boolean(f.unlocked),
+      slots: (f.slots || []).map((s) => ({
+        slotId: String(s.slotId),
+        roomType: s.roomType ? String(s.roomType) : null,
+        level: Math.max(0, Math.floor(safeNum(s.level, 0))),
+      })),
+    })),
+  }));
+}
+
+export function createEmptyStock() {
+  const stock = {};
+  for (const mode of MODES) {
+    stock[mode] = {};
+    for (const g of GRADE_IDS) {
+      stock[mode][g] = 0;
+    }
+  }
+  return stock;
+}
+
+export function createInitialState(seed = 20261225, data = null) {
+  const safeSeed = (safeNum(seed, 20261225) >>> 0) || 20261225;
+  const stock = createEmptyStock();
+  stock.inject.counterfeit = 1;
+  stock.inject.grey_import = 1;
+  stock.inject.economy_near_exp = 2;
+  stock.inject.clinic_std = 4;
+  stock.inject.premium_vip = 1;
+  stock.incision.clinic_std = 2;
+  stock.incision.economy_near_exp = 1;
+  stock.surgery.clinic_std = 1;
+
+  const state = {
+    v: SAVE_VERSION,
+    gameVersion: GAME_VERSION,
+    seed: safeSeed,
+    rngState: safeSeed,
+    seq: 100,
+    day: 1,
+    week: 1,
+    dayOfWeek: 1,
+    cash: 14500,
+    reputation: 3.8,
+    pageRisk: 4,
+    inspectRisk: 2,
+    activeBuildingId: 'main_clinic',
+    activeFloor: 1,
+    buildings: cloneBuildings(data?.buildings),
+    stock,
+    mysteryCrates: [],
+    staff: [],
+    pendingReviews: [],
+    reviews: [],
+    delayedReviews: [],
+    album: [],
+    christmasCompletedIds: [],
+    christmasRewardClaimed: false,
+    lightsUnlocked: false,
+    pinUsedWeek: 0,
+    activeConsult: null,
+    activeCase: null,
+    lastResult: null,
+    dailyRepDeal: null,
+    stats: {
+      casesDone: 0,
+      perfectCases: 0,
+      funnyFails: 0,
+      rejectedCases: 0,
+      totalRevenue: 0,
+      totalProfit: 0,
+      staffFixedCases: 0,
+    },
+  };
+
+  if (data?.supplies?.repDeals?.length) {
+    const deal = data.supplies.repDeals[0];
+    state.dailyRepDeal = { ...deal, bought: false };
+  }
+
+  return state;
+}
+
+/* ===========================
+ * BUILDING & DISTRICT EXPANSION
+ * =========================== */
+
+export function getActiveBuilding(state) {
+  const list = Array.isArray(state?.buildings) ? state.buildings : [];
+  return list.find((b) => b.id === state.activeBuildingId) || list[0] || null;
+}
+
+export function getAllSlots(state, buildingId = 'main_clinic') {
+  const b = (state?.buildings || []).find((x) => x.id === buildingId);
+  if (!b) return [];
+  const out = [];
+  for (const f of b.floors || []) {
+    for (const s of f.slots || []) {
+      out.push({ floor: f.floor, unlocked: f.unlocked, slot: s });
+    }
+  }
+  return out;
+}
+
+export function getMaxRoomLevelForMode(state, mode) {
+  const map = { inject: 'inject_room', incision: 'incision_room', surgery: 'surgery_room' };
+  const targetType = map[mode];
+  if (!targetType) return 0;
+  let maxLv = 0;
+  for (const item of getAllSlots(state)) {
+    if (item.slot.roomType === targetType && item.slot.level > maxLv) {
+      maxLv = item.slot.level;
+    }
+  }
+  return maxLv;
+}
+
+export function getUnlockedModes(state) {
+  return MODES.filter((m) => getMaxRoomLevelForMode(state, m) > 0);
+}
+
+export function countRoomsOfType(state, roomType) {
+  return getAllSlots(state).filter((x) => x.slot.roomType === roomType).length;
+}
+
+export function getRoomLevel(state, roomType) {
+  let maxLv = 0;
+  for (const x of getAllSlots(state)) {
+    if (x.slot.roomType === roomType && x.slot.level > maxLv) maxLv = x.slot.level;
+  }
+  return maxLv;
+}
+
+export function buildRoom(state, data, floorNum, slotId, roomType) {
+  const spec = data?.buildings?.roomTypes?.[roomType];
+  if (!spec) return { ok: false, error: 'UNKNOWN_ROOM_TYPE' };
+  const building = getActiveBuilding(state);
+  if (!building || !building.unlocked) return { ok: false, error: 'BUILDING_LOCKED' };
+  const floor = (building.floors || []).find((f) => f.floor === floorNum);
+  if (!floor || !floor.unlocked) return { ok: false, error: 'FLOOR_LOCKED' };
+  if (Array.isArray(spec.allowedFloors) && !spec.allowedFloors.includes(floorNum)) {
+    return { ok: false, error: 'FLOOR_NOT_ALLOWED' };
+  }
+  const slot = (floor.slots || []).find((s) => s.slotId === slotId);
+  if (!slot) return { ok: false, error: 'SLOT_NOT_FOUND' };
+  if (slot.roomType) return { ok: false, error: 'SLOT_OCCUPIED' };
+  if (countRoomsOfType(state, roomType) >= safeNum(spec.maxCount, 1)) {
+    return { ok: false, error: 'MAX_ROOM_COUNT_REACHED' };
+  }
+  const cost = Math.max(0, Math.round(safeNum(spec.buildCost, 0)));
+  if (state.cash < cost) return { ok: false, error: 'INSUFFICIENT_CASH', needed: cost };
+
+  state.cash = Math.round(state.cash - cost);
+  slot.roomType = roomType;
+  slot.level = 1;
+
+  if (spec.unlocksFloor) {
+    const targetFloor = (building.floors || []).find((f) => f.floor === spec.unlocksFloor);
+    if (targetFloor) targetFloor.unlocked = true;
+  }
+
+  return { ok: true, slot: { ...slot }, cost, unlockedFloor: spec.unlocksFloor || null };
+}
+
+export function upgradeRoom(state, data, floorNum, slotId) {
+  const building = getActiveBuilding(state);
+  if (!building || !building.unlocked) return { ok: false, error: 'BUILDING_LOCKED' };
+  const floor = (building.floors || []).find((f) => f.floor === floorNum);
+  if (!floor || !floor.unlocked) return { ok: false, error: 'FLOOR_LOCKED' };
+  const slot = (floor.slots || []).find((s) => s.slotId === slotId);
+  if (!slot || !slot.roomType) return { ok: false, error: 'EMPTY_SLOT' };
+  const spec = data?.buildings?.roomTypes?.[slot.roomType];
+  if (!spec) return { ok: false, error: 'UNKNOWN_ROOM_TYPE' };
+  const maxLv = Math.max(1, safeNum(spec.maxLevel, 3));
+  if (slot.level >= maxLv) return { ok: false, error: 'MAX_LEVEL_REACHED' };
+
+  const cost = Math.max(0, Math.round(safeNum(spec.upgradeCosts?.[slot.level], 3000)));
+  if (state.cash < cost) return { ok: false, error: 'INSUFFICIENT_CASH', needed: cost };
+
+  state.cash = Math.round(state.cash - cost);
+  slot.level += 1;
+  return { ok: true, slot: { ...slot }, cost, unlockedSecretLab: slot.level >= 3 && Boolean(spec.mode) };
+}
+
+/* ===========================
+ * CONSULTATION & INTERVIEW
+ * =========================== */
+
+export function getClientById(data, clientId) {
+  return (data?.clients?.clients || []).find((c) => c.id === clientId) || null;
+}
+
+export function startConsult(state, data, preferredClientId = null) {
+  const clients = data?.clients?.clients || [];
+  if (!clients.length) return { ok: false, error: 'NO_CLIENTS' };
+
+  const unlockedModes = getUnlockedModes(state);
+  let chosen = preferredClientId ? getClientById(data, preferredClientId) : null;
+
+  if (!chosen) {
+    // Prioritize eligible clients whose mode is unlocked; fallback to all clients
+    const eligible = clients.filter((c) => unlockedModes.includes(c.preferredMode));
+    const pool = eligible.length ? eligible : clients;
+    // Slight boost for uncompleted Christmas clients
+    const pendingXmas = pool.filter((c) => c.festive && !state.christmasCompletedIds.includes(c.id));
+    if (pendingXmas.length && nextRng(state) < 0.35) {
+      chosen = pendingXmas[nextInt(state, 0, pendingXmas.length - 1)];
+    } else {
+      chosen = pool[nextInt(state, 0, pool.length - 1)];
+    }
+  }
+
+  const effectiveMode = unlockedModes.includes(chosen.preferredMode)
+    ? chosen.preferredMode
+    : (unlockedModes[0] || 'inject');
+
+  const revealedSecrets = [];
+  const salesStaff = (state.staff || []).filter((s) => s.roleId === 'clinic_sales');
+  if (salesStaff.length > 0 && Array.isArray(chosen.secrets) && chosen.secrets.length > 0) {
+    const revealCount = Math.min(chosen.secrets.length, salesStaff.length >= 2 ? 2 : 1);
+    for (let i = 0; i < revealCount; i += 1) {
+      revealedSecrets.push(chosen.secrets[i]);
+    }
+  }
+
+  state.activeConsult = {
+    consultId: nextId(state, 'con'),
+    clientId: chosen.id,
+    mode: effectiveMode,
+    patience: clamp(safeNum(chosen.patience, 90), 20, 100),
+    maxPatience: clamp(safeNum(chosen.patience, 90), 20, 100),
+    inspectedClueIds: [],
+    unlockedTopicIds: [],
+    askedTopicIds: [],
+    revealedSecrets,
+    lastReply: chosen.openingLine,
+    walkedOut: false,
+  };
+  state.activeCase = null;
+
+  return { ok: true, consult: state.activeConsult, client: chosen };
+}
+
+export function inspectClue(state, data, clueId) {
+  const consult = state.activeConsult;
+  if (!consult || consult.walkedOut) return { ok: false, error: 'NO_ACTIVE_CONSULT' };
+  const client = getClientById(data, consult.clientId);
+  if (!client) return { ok: false, error: 'CLIENT_NOT_FOUND' };
+  const clue = (client.clues || []).find((c) => c.id === clueId);
+  if (!clue) return { ok: false, error: 'CLUE_NOT_FOUND' };
+
+  if (!consult.inspectedClueIds.includes(clueId)) {
+    consult.inspectedClueIds.push(clueId);
+  }
+  if (clue.unlockTopicId && !consult.unlockedTopicIds.includes(clue.unlockTopicId)) {
+    consult.unlockedTopicIds.push(clue.unlockTopicId);
+  }
+  if (clue.revealsSecret && !consult.revealedSecrets.includes(clue.revealsSecret)) {
+    consult.revealedSecrets.push(clue.revealsSecret);
+  }
+  consult.lastReply = `สังเกตเห็น: ${clue.hint}`;
+
+  return {
+    ok: true,
+    clue,
+    unlockedTopicId: clue.unlockTopicId || null,
+    revealedSecret: clue.revealsSecret || null,
+  };
+}
+
+export function getAvailableConsultTopics(state, data) {
+  const consult = state.activeConsult;
+  const topics = data?.consultTopics?.topics || [];
+  if (!consult) return [];
+
+  const unlockedSecrets = topics.filter(
+    (t) => t.secretOnly && consult.unlockedTopicIds.includes(t.id) && !consult.askedTopicIds.includes(t.id)
+  );
+  const regulars = topics.filter(
+    (t) => !t.secretOnly && !consult.askedTopicIds.includes(t.id)
+  );
+
+  // Show unlocked secret topics first + up to 5 regular topics (never capped to 3!)
+  return [...unlockedSecrets, ...regulars.slice(0, 6)];
+}
+
+export function askConsultTopic(state, data, topicId) {
+  const consult = state.activeConsult;
+  if (!consult || consult.walkedOut) return { ok: false, error: 'NO_ACTIVE_CONSULT' };
+  const client = getClientById(data, consult.clientId);
+  if (!client) return { ok: false, error: 'CLIENT_NOT_FOUND' };
+  const topic = (data?.consultTopics?.topics || []).find((t) => t.id === topicId);
+  if (!topic) return { ok: false, error: 'TOPIC_NOT_FOUND' };
+  if (topic.secretOnly && !consult.unlockedTopicIds.includes(topicId)) {
+    return { ok: false, error: 'TOPIC_LOCKED' };
+  }
+
+  const cost = Math.max(4, Math.round(safeNum(topic.patienceCost, 12)));
+  consult.patience = clamp(consult.patience - cost, 0, consult.maxPatience);
+  if (!consult.askedTopicIds.includes(topicId)) {
+    consult.askedTopicIds.push(topicId);
+  }
+
+  const matchedSecrets = (topic.targetSecrets || []).filter((s) => (client.secrets || []).includes(s));
+  for (const s of matchedSecrets) {
+    if (!consult.revealedSecrets.includes(s)) {
+      consult.revealedSecrets.push(s);
+    }
+  }
+
+  const hit = matchedSecrets.length > 0;
+  consult.lastReply = hit ? topic.replyHit : topic.replyMiss;
+
+  if (consult.patience <= 0) {
+    consult.walkedOut = true;
+    const extraRisk = (client.secrets || []).includes('influencer_leak') ? 8 : 4;
+    state.pageRisk = clamp(state.pageRisk + extraRisk, 0, 100);
+    consult.lastReply = 'ถามจู้จี้เกินไปแล้วค่ะ! หมดอารมณ์ทำแล้ว ขอกลับก่อนนะคะ!';
+    return {
+      ok: true,
+      hit,
+      matchedSecrets,
+      patience: 0,
+      walkedOut: true,
+      pageRiskAdded: extraRisk,
+      reply: consult.lastReply,
+    };
+  }
+
+  return {
+    ok: true,
+    hit,
+    matchedSecrets,
+    patience: consult.patience,
+    walkedOut: false,
+    reply: consult.lastReply,
+  };
+}
+
+export function rejectClient(state) {
+  if (!state.activeConsult) return { ok: false, error: 'NO_ACTIVE_CONSULT' };
+  const clientId = state.activeConsult.clientId;
+  state.activeConsult = null;
+  state.activeCase = null;
+  state.stats.rejectedCases = Math.max(0, safeNum(state.stats?.rejectedCases, 0)) + 1;
+  return { ok: true, rejectedClientId: clientId };
+}
+
+export function pitchCourse(state, data, courseId, pitchStyleId = 'direct') {
+  const consult = state.activeConsult;
+  if (!consult || consult.walkedOut) return { ok: false, error: 'NO_ACTIVE_CONSULT' };
+  const client = getClientById(data, consult.clientId);
+  if (!client) return { ok: false, error: 'CLIENT_NOT_FOUND' };
+  const course = (data?.treatments?.courses || []).find((c) => c.id === courseId);
+  if (!course) return { ok: false, error: 'COURSE_NOT_FOUND' };
+  const style = (data?.treatments?.pitchStyles || []).find((p) => p.id === pitchStyleId)
+    || data?.treatments?.pitchStyles?.[0];
+
+  const agreedPrice = Math.round(course.price * safeNum(style?.priceMult, 1));
+  const expectedStars = clamp(safeNum(course.expectedStars, 3.5) + safeNum(style?.expectDelta, 0), 2.5, 5.0);
+  const budgetRatio = agreedPrice / Math.max(1000, safeNum(client.budget, 4000));
+
+  let acceptChance = 82 + safeNum(style?.acceptBonus, 0);
+  if ((client.secrets || []).includes('high_budget')) acceptChance += 18;
+  if ((client.secrets || []).includes('tight_budget') && budgetRatio > 1.15) acceptChance -= 35;
+  if (budgetRatio > 1.5) acceptChance -= 25;
+  if (consult.patience < 30) acceptChance -= 15;
+  if ((style?.id === 'direct') && budgetRatio <= 1.0 && consult.patience >= 30) {
+    acceptChance = 100;
+  }
+  acceptChance = clamp(acceptChance, 15, 100);
+
+  const roll = nextRng(state) * 100;
+  if (roll > acceptChance) {
+    consult.patience = clamp(consult.patience - 22, 0, consult.maxPatience);
+    consult.lastReply = 'ราคาแรงไปหน่อยค่ะหมอ ขอคิดดูก่อน หรือเสนอแพ็กเกจอื่นให้หนูหน่อย';
+    if (consult.patience <= 0) {
+      consult.walkedOut = true;
+      state.pageRisk = clamp(state.pageRisk + 3, 0, 100);
+    }
+    return { ok: false, error: 'PITCH_DECLINED', walkedOut: consult.walkedOut, patience: consult.patience };
+  }
+
+  state.pageRisk = clamp(state.pageRisk + safeNum(style?.pageRiskDelta, 0), 0, 100);
+  state.activeCase = {
+    caseId: nextId(state, 'case'),
+    clientId: client.id,
+    mode: course.mode,
+    courseId: course.id,
+    courseName: course.name,
+    courseShortName: course.shortName,
+    pitchStyleId: style?.id || 'direct',
+    agreedPrice,
+    expectedGrade: safeNum(course.expectedGrade, 4),
+    expectedStars,
+    revealedSecrets: [...consult.revealedSecrets],
+    loadout: null,
+    fixingPendingId: null,
+  };
+  state.activeConsult = null;
+
+  return { ok: true, activeCase: state.activeCase };
+}
+
+/* ===========================
+ * SUPPLIES & CABINET SWAP
+ * =========================== */
+
+export function getGradeSpec(data, gradeId) {
+  return (data?.supplies?.grades || []).find((g) => g.id === gradeId) || null;
+}
+
+export function getSupplyUnitCost(data, mode, gradeId, emergency = false) {
+  const base = safeNum(data?.supplies?.baseCostByMode?.[mode], 1000);
+  const grade = getGradeSpec(data, gradeId);
+  const mult = safeNum(grade?.costMult, 1);
+  const emMult = emergency ? safeNum(data?.supplies?.emergencyBuyMult, 1.35) : 1;
+  return Math.max(100, Math.round(base * mult * emMult));
+}
+
+export function isGradeUnlockedForMode(state, data, mode, gradeId) {
+  const grade = getGradeSpec(data, gradeId);
+  if (!grade) return false;
+  const reqLv = safeNum(grade.requiresRoomLv, 1);
+  if (reqLv <= 1) return true;
+  return getMaxRoomLevelForMode(state, mode) >= reqLv;
+}
+
+export function buySupply(state, data, mode, gradeId, qty = 1, emergency = false) {
+  if (!MODES.includes(mode)) return { ok: false, error: 'INVALID_MODE' };
+  const grade = getGradeSpec(data, gradeId);
+  if (!grade) return { ok: false, error: 'INVALID_GRADE' };
+  if (!isGradeUnlockedForMode(state, data, mode, gradeId)) {
+    return { ok: false, error: 'GRADE_LOCKED_ROOM_LEVEL' };
+  }
+  const count = Math.max(1, Math.floor(safeNum(qty, 1)));
+  const unitCost = getSupplyUnitCost(data, mode, gradeId, emergency);
+  const totalCost = unitCost * count;
+  if (state.cash < totalCost) return { ok: false, error: 'INSUFFICIENT_CASH', needed: totalCost };
+
+  state.cash = Math.round(state.cash - totalCost);
+  if (!state.stock[mode]) state.stock[mode] = {};
+  state.stock[mode][gradeId] = Math.max(0, safeNum(state.stock[mode][gradeId], 0)) + count;
+  return { ok: true, mode, gradeId, qty: count, totalCost, stockNow: state.stock[mode][gradeId] };
+}
+
+export function buyRepDeal(state, data, dealId = null) {
+  const deal = state.dailyRepDeal;
+  if (!deal || deal.bought) return { ok: false, error: 'NO_ACTIVE_DEAL' };
+  if (dealId && deal.id !== dealId) return { ok: false, error: 'DEAL_MISMATCH' };
+  const price = Math.max(0, Math.round(safeNum(deal.price, 0)));
+  if (state.cash < price) return { ok: false, error: 'INSUFFICIENT_CASH', needed: price };
+
+  state.cash = Math.round(state.cash - price);
+  deal.bought = true;
+
+  if (deal.mystery) {
+    for (let i = 0; i < Math.max(1, safeNum(deal.qty, 1)); i += 1) {
+      state.mysteryCrates.push({
+        id: nextId(state, 'mys'),
+        mode: deal.mode || 'inject',
+        possibleGrades: Array.isArray(deal.possibleGrades) && deal.possibleGrades.length
+          ? deal.possibleGrades
+          : ['counterfeit', 'grey_import', 'clinic_std', 'premium_vip'],
+      });
+    }
+    return { ok: true, mysteryAdded: deal.qty || 1, cost: price };
+  }
+
+  const mode = MODES.includes(deal.mode) ? deal.mode : 'inject';
+  const gradeId = GRADE_IDS.includes(deal.gradeId) ? deal.gradeId : 'clinic_std';
+  state.stock[mode][gradeId] = Math.max(0, safeNum(state.stock[mode][gradeId], 0)) + Math.max(1, safeNum(deal.qty, 1));
+  return { ok: true, mode, gradeId, qty: deal.qty, cost: price };
+}
+
+export function selectCabinetLoadout(state, data, { gradeId = 'clinic_std', tricks = [], useMystery = false } = {}) {
+  const activeCase = state.activeCase;
+  if (!activeCase) return { ok: false, error: 'NO_ACTIVE_CASE' };
+  const mode = activeCase.mode;
+  const client = getClientById(data, activeCase.clientId);
+
+  let resolvedGradeId = gradeId;
+  let openedMystery = false;
+
+  if (useMystery) {
+    const idx = (state.mysteryCrates || []).findIndex((m) => m.mode === mode);
+    if (idx < 0) return { ok: false, error: 'NO_MYSTERY_CRATE' };
+    const crate = state.mysteryCrates.splice(idx, 1)[0];
+    const pool = crate.possibleGrades || ['counterfeit', 'grey_import', 'clinic_std', 'premium_vip'];
+    resolvedGradeId = pool[nextInt(state, 0, pool.length - 1)];
+    openedMystery = true;
+  } else {
+    if (!GRADE_IDS.includes(resolvedGradeId)) return { ok: false, error: 'INVALID_GRADE' };
+    const avail = safeNum(state.stock?.[mode]?.[resolvedGradeId], 0);
+    if (avail <= 0) return { ok: false, error: 'OUT_OF_STOCK', mode, gradeId: resolvedGradeId };
+    state.stock[mode][resolvedGradeId] = avail - 1;
+  }
+
+  const gradeSpec = getGradeSpec(data, resolvedGradeId) || getGradeSpec(data, 'clinic_std');
+  const validTricks = (Array.isArray(tricks) ? tricks : [])
+    .map((tid) => (data?.supplies?.tricks || []).find((t) => t.id === tid))
+    .filter((t) => t && Array.isArray(t.modes) && t.modes.includes(mode));
+
+  let flatFees = 0;
+  let saveRatio = 0;
+  let extraTargets = 0;
+  let snagPenalty = 0;
+  let trickScorePenalty = 0;
+  let trickPageRisk = 0;
+  let trickInspectRisk = 0;
+  let trickDelayedChance = 0;
+  let hasBoxSwap = false;
+  let bypassChance = 0;
+  let caughtMult = 1;
+
+  for (const t of validTricks) {
+    flatFees += safeNum(t.flatFee, 0);
+    saveRatio = Math.min(0.55, saveRatio + safeNum(t.costSaveRatio, 0));
+    extraTargets += safeNum(t.extraTargets, 0);
+    snagPenalty += safeNum(t.snagPenalty, 0);
+    trickScorePenalty += safeNum(t.scorePenalty, 0);
+    trickPageRisk += safeNum(t.pageRisk, 0);
+    trickInspectRisk += safeNum(t.inspectRisk, 0);
+    trickDelayedChance = Math.max(trickDelayedChance, safeNum(t.delayedChance, 0));
+    if (t.id === 'box_swap') {
+      hasBoxSwap = true;
+      bypassChance = Math.max(bypassChance, safeNum(t.bypassBoxCheckChance, 0.65));
+    }
+    caughtMult = Math.max(caughtMult, safeNum(t.caughtMultiplier, 1));
+  }
+
+  if (flatFees > 0 && state.cash >= flatFees) {
+    state.cash = Math.round(state.cash - flatFees);
+  }
+
+  const unitCost = getSupplyUnitCost(data, mode, resolvedGradeId, false);
+  const effectiveCost = Math.max(80, Math.round(unitCost * (1 - saveRatio)) + flatFees);
+
+  // Box-checker / undercover inspector catch check
+  const secrets = client?.secrets || [];
+  const isBoxChecker = secrets.includes('box_checker');
+  const isInspector = secrets.includes('undercover_inspector');
+  const isSwappedDown = safeNum(gradeSpec.grade, 4) < safeNum(activeCase.expectedGrade, 4)
+    || safeNum(gradeSpec.grade, 4) <= 2
+    || validTricks.length > 0;
+
+  let boxCaught = false;
+  let boxCheckMessage = '';
+
+  if (isSwappedDown && (isBoxChecker || isInspector)) {
+    const roll = nextRng(state);
+    const dodge = hasBoxSwap ? (isInspector ? bypassChance * 0.45 : bypassChance) : 0;
+    if (roll >= dodge) {
+      boxCaught = true;
+      const mult = hasBoxSwap ? caughtMult : 1.3;
+      const addPage = Math.round((isBoxChecker ? 14 : 10) * mult);
+      const addInsp = Math.round((isInspector ? 22 : 8) * mult);
+      state.pageRisk = clamp(state.pageRisk + addPage, 0, 100);
+      state.inspectRisk = clamp(state.inspectRisk + addInsp, 0, 100);
+      boxCheckMessage = isInspector
+        ? 'โป๊ะแตก! ลูกค้าคือสายตรวจนอกเครื่องแบบ จับได้ว่าแอบสับของกลางห้อง!'
+        : 'โป๊ะแตก! ลูกค้าสแกน QR กล่องยาแล้วไม่ตรงกับคอร์สที่ขาย!';
+    } else {
+      boxCheckMessage = 'รอดหวุดหวิด! สับกล่องแท้หลบสายตาได้ในรอบแรก แต่ระวังกรรมตามสนองทีหลัง';
+    }
+  }
+
+  const hasNurse = (state.staff || []).some((s) => s.roleId === 'nurse_assist');
+  const nurseAssistBonus = hasNurse ? 0.18 : 0;
+
+  activeCase.loadout = {
+    gradeId: resolvedGradeId,
+    gradeNum: safeNum(gradeSpec.grade, 4),
+    gradeName: gradeSpec.name,
+    openedMystery,
+    trickIds: validTricks.map((t) => t.id),
+    effectiveCost,
+    scoreBonus: safeNum(gradeSpec.scoreBonus, 0) + trickScorePenalty + (boxCaught ? -22 : 0),
+    jitter: Math.max(0, safeNum(gradeSpec.jitter, 0) - nurseAssistBonus),
+    extraTargets,
+    snagPenalty: Math.max(0, snagPenalty - nurseAssistBonus * 0.5),
+    corridorScale: clamp(1 - safeNum(gradeSpec.jitter, 0) * 0.45 + nurseAssistBonus, 0.58, 1.35),
+    pageRisk: safeNum(gradeSpec.pageRisk, 0) + trickPageRisk,
+    inspectRisk: safeNum(gradeSpec.inspectRisk, 0) + trickInspectRisk,
+    delayedChance: Math.max(safeNum(gradeSpec.delayedChance, 0), trickDelayedChance),
+    boxCaught,
+    boxCheckMessage,
+  };
+
+  return { ok: true, loadout: activeCase.loadout };
+}
+
+/* ===========================
+ * PURE MINIGAME SCORERS
+ * =========================== */
+
+export function scoreToStars(score) {
+  const s = clamp(safeNum(score, 0), 0, 100);
+  if (s >= 88) return 5;
+  if (s >= 72) return 4;
+  if (s >= 54) return 3;
+  if (s >= 34) return 2;
+  return 1;
+}
+
+/**
+ * Pure scorer for Inject minigame (tap shrinking target rings).
+ * taps: [{ errorRatio: 0..1+ }] or [{ deltaMs, windowMs }]
+ */
+export function scoreInjectionTaps(taps, cfg = {}) {
+  const list = Array.isArray(taps) ? taps : [];
+  const totalExpected = Math.max(1, Math.floor(safeNum(cfg.expectedTargets, list.length || 3)));
+  const scoreBonus = safeNum(cfg.scoreBonus, 0);
+
+  if (list.length === 0) {
+    const score = clamp(Math.round(15 + scoreBonus), 0, 100);
+    return { score, stars: scoreToStars(score), hits: 0, total: totalExpected, avgAccuracy: 0 };
+  }
+
+  let accSum = 0;
+  let hits = 0;
+  for (let i = 0; i < Math.min(list.length, totalExpected); i += 1) {
+    const t = list[i] || {};
+    let err = 1;
+    if (t.errorRatio !== undefined && Number.isFinite(Number(t.errorRatio))) {
+      err = Math.abs(Number(t.errorRatio));
+    } else if (t.deltaMs !== undefined && Number.isFinite(Number(t.deltaMs))) {
+      const win = Math.max(50, safeNum(t.windowMs, 420));
+      err = Math.abs(Number(t.deltaMs)) / win;
+    } else if (t.accuracy !== undefined && Number.isFinite(Number(t.accuracy))) {
+      err = 1 - clamp(Number(t.accuracy), 0, 1);
+    }
+    const accuracy = clamp(1 - err, 0, 1);
+    accSum += accuracy;
+    if (accuracy >= 0.45) hits += 1;
+  }
+
+  const avgAccuracy = accSum / totalExpected;
+  const rawScore = avgAccuracy * 100 + scoreBonus;
+  const score = clamp(Math.round(rawScore), 0, 100);
+  return { score, stars: scoreToStars(score), hits, total: totalExpected, avgAccuracy: Number(avgAccuracy.toFixed(3)) };
+}
+
+function pointToSegmentDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq <= 0.0001) return Math.hypot(px - ax, py - ay);
+  const t = clamp(((px - ax) * dx + (py - ay) * dy) / lenSq, 0, 1);
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
+/**
+ * Pure scorer for Incision minigame (single-finger trace along kraft dashed curve).
+ */
+export function scoreIncisionPath(samples, waypoints, corridorWidth = 28, cfg = {}) {
+  const pts = Array.isArray(samples) ? samples.filter((p) => p && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y))) : [];
+  const path = Array.isArray(waypoints) ? waypoints.filter((p) => p && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y))) : [];
+  const scoreBonus = safeNum(cfg.scoreBonus, 0);
+  const snagPenalty = clamp(safeNum(cfg.snagPenalty, 0), 0, 0.5);
+  const halfCorridor = Math.max(8, safeNum(corridorWidth, 28) * 0.5 * safeNum(cfg.corridorScale, 1));
+
+  if (pts.length < 2 || path.length < 2) {
+    const score = clamp(Math.round(12 + scoreBonus), 0, 100);
+    return { score, stars: scoreToStars(score), coverage: 0, avgDeviation: 999 };
+  }
+
+  // Average deviation of player samples to closest waypoint segment
+  let devSum = 0;
+  for (const s of pts) {
+    let best = Infinity;
+    for (let i = 0; i < path.length - 1; i += 1) {
+      const d = pointToSegmentDist(Number(s.x), Number(s.y), Number(path[i].x), Number(path[i].y), Number(path[i + 1].x), Number(path[i + 1].y));
+      if (d < best) best = d;
+    }
+    devSum += best;
+  }
+  const avgDeviation = devSum / pts.length;
+
+  // Coverage: how many waypoints were passed within 1.5x corridor
+  let covered = 0;
+  const coverRadius = halfCorridor * 1.55;
+  for (const w of path) {
+    const hit = pts.some((s) => Math.hypot(Number(s.x) - Number(w.x), Number(s.y) - Number(w.y)) <= coverRadius);
+    if (hit) covered += 1;
+  }
+  const coverage = covered / path.length;
+
+  const accuracyRatio = clamp(1 - Math.max(0, avgDeviation - halfCorridor * 0.35) / (halfCorridor * 2.1), 0, 1);
+  const combined = (accuracyRatio * 0.62 + coverage * 0.38) * (1 - snagPenalty * 0.35);
+  const score = clamp(Math.round(combined * 100 + scoreBonus), 0, 100);
+
+  return {
+    score,
+    stars: scoreToStars(score),
+    coverage: Number(coverage.toFixed(3)),
+    avgDeviation: Number(avgDeviation.toFixed(2)),
+  };
+}
+
+/**
+ * Pure scorer for Surgery 3-step minigame:
+ * 1) alignError (px from center, 0 = perfect, >= 45 = miss)
+ * 2) tensionDelta (0..1 distance from green zone center, 0 = perfect, >= 0.5 = miss)
+ * 3) stitchesHit / stitchesTotal (tape/star plasters placed)
+ */
+export function scoreSurgerySteps(input = {}, cfg = {}) {
+  const alignError = Math.abs(safeNum(input?.alignError, 50));
+  const tensionDelta = Math.abs(safeNum(input?.tensionDelta, 0.5));
+  const stitchesTotal = Math.max(1, Math.floor(safeNum(input?.stitchesTotal, 3)));
+  const stitchesHit = clamp(Math.floor(safeNum(input?.stitchesHit, 0)), 0, stitchesTotal);
+  const scoreBonus = safeNum(cfg.scoreBonus, 0);
+
+  const alignScore = clamp(1 - alignError / 48, 0, 1) * 35;
+  const tensionScore = clamp(1 - tensionDelta / 0.52, 0, 1) * 35;
+  const stitchScore = (stitchesHit / stitchesTotal) * 30;
+
+  const score = clamp(Math.round(alignScore + tensionScore + stitchScore + scoreBonus), 0, 100);
+  return {
+    score,
+    stars: scoreToStars(score),
+    breakdown: {
+      align: Math.round(alignScore),
+      tension: Math.round(tensionScore),
+      stitches: Math.round(stitchScore),
+    },
+  };
+}
+
+/* ===========================
+ * COMPLETE PROCEDURE, EXCUSES & DELAYED BACKLASH
+ * =========================== */
+
+function pickFunnyFailLabel(state, data) {
+  const list = data?.reviews?.legendaryFaces?.funnyFail || ['หน้าแข็งยิ้มค้าง', 'แก้มป่องข้างเดียว', 'ดั้งเอียงสู้ชีวิต', 'คิ้วข้างสูงข้างต่ำ'];
+  return list[nextInt(state, 0, list.length - 1)];
+}
+
+function pickPerfectLabel(state, data) {
+  const list = data?.reviews?.legendaryFaces?.perfect || ['หน้าใสออร่าอัพกูจอง'];
+  return list[nextInt(state, 0, list.length - 1)];
+}
+
+export function completeProcedure(state, data, minigameResult = { score: 75 }) {
+  const activeCase = state.activeCase;
+  if (!activeCase) return { ok: false, error: 'NO_ACTIVE_CASE' };
+  const client = getClientById(data, activeCase.clientId);
+  const loadout = activeCase.loadout || {
+    gradeId: 'clinic_std',
+    gradeNum: 4,
+    gradeName: 'ของแท้คลินิกมาตรฐาน',
+    trickIds: [],
+    effectiveCost: getSupplyUnitCost(data, activeCase.mode, 'clinic_std', false),
+    pageRisk: 0,
+    inspectRisk: 0,
+    delayedChance: 0,
+    boxCaught: false,
+    boxCheckMessage: '',
+  };
+
+  let finalScore = clamp(Math.round(safeNum(minigameResult.score, 70)), 0, 100);
+  const photoLv = getRoomLevel(state, 'photo_studio');
+  if (photoLv > 0 && finalScore >= 72) {
+    finalScore = clamp(finalScore + photoLv * 3, 0, 100);
+  }
+
+  let stars = scoreToStars(finalScore);
+  if (loadout.boxCaught && stars > 2) {
+    stars = 2;
+  }
+
+  const isFixJob = Boolean(activeCase.fixingPendingId);
+  const fixBonus = isFixJob && stars >= 4 ? 800 : 0;
+  const vipTip = client?.tier === 'vip' && stars >= 4 ? 1200 : (stars === 5 ? 450 : 0);
+  const revenue = activeCase.agreedPrice + vipTip + fixBonus;
+  const profit = revenue - loadout.effectiveCost;
+
+  state.cash = Math.round(state.cash + revenue);
+  state.stats.casesDone += 1;
+  state.stats.totalRevenue += revenue;
+  state.stats.totalProfit += profit;
+  if (stars >= 4) state.stats.perfectCases += 1;
+  if (stars <= 2) state.stats.funnyFails += 1;
+  if (isFixJob && stars >= 4) state.stats.staffFixedCases += 1;
+
+  // Remove fixed pending item if any
+  if (isFixJob) {
+    state.pendingReviews = (state.pendingReviews || []).filter((p) => p.id !== activeCase.fixingPendingId);
+  }
+
+  // Reputation & Risks
+  const repDelta = stars >= 5 ? 0.16 : stars === 4 ? 0.08 : stars === 3 ? 0 : stars === 2 ? -0.18 : -0.32;
+  state.reputation = Number(clamp(state.reputation + repDelta, 1.0, 5.0).toFixed(2));
+  state.pageRisk = clamp(state.pageRisk + Math.max(-6, loadout.pageRisk) + (stars <= 2 ? 8 : stars === 5 ? -3 : 0), 0, 100);
+  state.inspectRisk = clamp(state.inspectRisk + Math.max(-5, loadout.inspectRisk), 0, 100);
+
+  const belowExpectation = stars <= 2 || stars < Math.floor(activeCase.expectedStars);
+  const faceMood = stars >= 4 ? 'glow' : stars === 3 ? 'ok' : 'wild_fail';
+  const failStyle = stars <= 2 ? ['stiff_smile', 'one_cheek', 'crooked_nose', 'uneven_brow'][nextInt(state, 0, 3)] : null;
+  const legendTitle = stars >= 4 ? pickPerfectLabel(state, data) : (stars <= 2 ? pickFunnyFailLabel(state, data) : 'พอไหวสไตล์ห้องแถว');
+
+  // Record in album (capped to keep save JSON compact)
+  state.album.unshift({
+    id: nextId(state, 'alb'),
+    day: state.day,
+    clientId: activeCase.clientId,
+    clientName: client?.name || 'ลูกค้าคลินิก',
+    mode: activeCase.mode,
+    stars,
+    faceMood,
+    failStyle,
+    legendTitle,
+  });
+  if (state.album.length > 24) state.album.length = 24;
+
+  // Immediate review card
+  const profile = client?.festive && stars >= 4
+    ? 'christmas'
+    : (stars >= 4 ? 'praise' : (stars <= 2 ? 'complaint' : 'praise'));
+  const tplList = data?.reviews?.templates?.[profile] || ['ขอบคุณที่ใช้บริการครับ'];
+  const reviewText = tplList[nextInt(state, 0, tplList.length - 1)];
+
+  state.reviews.unshift({
+    id: nextId(state, 'rev'),
+    day: state.day,
+    profile,
+    clientName: client?.name || 'ลูกค้าคลินิก',
+    stars,
+    text: reviewText,
+    resolved: false,
+    pinned: false,
+  });
+  if (state.reviews.length > 30) state.reviews.length = 30;
+
+  // Schedule delayed backlash (3-7 days later) when low-grade or grey tricks used
+  let delayedScheduled = false;
+  if (loadout.delayedChance > 0 && nextRng(state) < loadout.delayedChance) {
+    const dueDay = state.day + nextInt(state, 3, 7);
+    state.delayedReviews.push({
+      id: nextId(state, 'dly'),
+      dueDay,
+      clientName: client?.name || 'ลูกค้าเก่า',
+      gradeName: loadout.gradeName,
+      courseName: activeCase.courseShortName,
+      severity: loadout.gradeNum <= 2 ? 'high' : 'medium',
+    });
+    delayedScheduled = true;
+  }
+
+  // Christmas 3-case event check (one-time reward)
+  let christmasJustUnlocked = false;
+  if (client?.festive && stars >= 3) {
+    if (!state.christmasCompletedIds.includes(client.id)) {
+      state.christmasCompletedIds.push(client.id);
+    }
+    if (!state.christmasRewardClaimed && state.christmasCompletedIds.length >= CHRISTMAS_TARGET_COUNT) {
+      state.christmasRewardClaimed = true;
+      state.lightsUnlocked = true;
+      state.cash = Math.round(state.cash + CHRISTMAS_BONUS_CASH);
+      state.reputation = Number(clamp(state.reputation + CHRISTMAS_BONUS_REP, 1.0, 5.0).toFixed(2));
+      christmasJustUnlocked = true;
+      state.reviews.unshift({
+        id: nextId(state, 'rev'),
+        day: state.day,
+        profile: 'christmas',
+        clientName: 'เทศกาลอัพกูจอง 25 ธ.ค.',
+        stars: 5,
+        text: data?.reviews?.templates?.christmas?.[1] || 'ปลดล็อกไฟคริสต์มาสเต็มตึกแล้ว!',
+        resolved: false,
+        pinned: false,
+      });
+    }
+  }
+
+  const result = {
+    caseId: activeCase.caseId,
+    clientId: activeCase.clientId,
+    clientName: client?.name || 'ลูกค้าคลินิก',
+    clientSecrets: client?.secrets || [],
+    mode: activeCase.mode,
+    courseName: activeCase.courseShortName,
+    gradeName: loadout.gradeName,
+    gradeNum: loadout.gradeNum,
+    openedMystery: Boolean(loadout.openedMystery),
+    trickIds: loadout.trickIds || [],
+    agreedPrice: activeCase.agreedPrice,
+    effectiveCost: loadout.effectiveCost,
+    vipTip,
+    fixBonus,
+    profit,
+    score: finalScore,
+    stars,
+    faceMood,
+    failStyle,
+    legendTitle,
+    needsExcuse: belowExpectation,
+    excuseUsed: false,
+    excuseOutcome: null,
+    boxCaught: loadout.boxCaught,
+    boxCheckMessage: loadout.boxCheckMessage,
+    delayedScheduled,
+    christmasJustUnlocked,
+    isFixJob,
+  };
+
+  state.lastResult = result;
+  state.activeCase = null;
+  return { ok: true, result };
+}
+
+export function applyExcuse(state, data, excuseId) {
+  const res = state.lastResult;
+  if (!res || !res.needsExcuse || res.excuseUsed) {
+    return { ok: false, error: 'NO_EXCUSE_AVAILABLE' };
+  }
+  const excuse = (data?.reviews?.excuses || []).find((e) => e.id === excuseId);
+  if (!excuse) return { ok: false, error: 'EXCUSE_NOT_FOUND' };
+
+  res.excuseUsed = true;
+  const secrets = res.clientSecrets || [];
+  const countered = (excuse.counteredBy || []).some((s) => secrets.includes(s));
+
+  if (excuse.refundRatio) {
+    const refund = Math.round(res.agreedPrice * safeNum(excuse.refundRatio, 0.35));
+    state.cash = Math.max(0, Math.round(state.cash - refund));
+    res.profit -= refund;
+  }
+
+  if (countered) {
+    state.pageRisk = clamp(state.pageRisk + safeNum(excuse.pageRiskFail, 16), 0, 100);
+    state.reputation = Number(clamp(state.reputation + safeNum(excuse.reputationFail, -0.3), 1.0, 5.0).toFixed(2));
+    res.excuseOutcome = {
+      success: false,
+      countered: true,
+      reply: excuse.replyCountered,
+    };
+    return { ok: true, outcome: res.excuseOutcome };
+  }
+
+  const succeeded = nextRng(state) < safeNum(excuse.successRate, 0.6);
+  if (succeeded) {
+    state.pageRisk = clamp(state.pageRisk + safeNum(excuse.pageRiskSuccess, 0), 0, 100);
+    res.excuseOutcome = {
+      success: true,
+      countered: false,
+      reply: excuse.replySuccess,
+    };
+  } else {
+    state.pageRisk = clamp(state.pageRisk + safeNum(excuse.pageRiskFail, 12), 0, 100);
+    state.reputation = Number(clamp(state.reputation + safeNum(excuse.reputationFail, -0.2), 1.0, 5.0).toFixed(2));
+    res.excuseOutcome = {
+      success: false,
+      countered: false,
+      reply: excuse.replyCountered,
+    };
+  }
+  return { ok: true, outcome: res.excuseOutcome };
+}
+
+/* ===========================
+ * STAFF & OPTION B REVIEW QUEUE
+ * =========================== */
+
+export function hireStaff(state, data, roleId, slotId = null, forcedTraitId = null) {
+  const role = (data?.staff?.roles || []).find((r) => r.id === roleId);
+  if (!role) return { ok: false, error: 'ROLE_NOT_FOUND' };
+
+  const allSlots = getAllSlots(state);
+  let targetSlot = slotId
+    ? allSlots.find((x) => x.slot.slotId === slotId && role.assignedRoomTypes.includes(x.slot.roomType))
+    : allSlots.find((x) => role.assignedRoomTypes.includes(x.slot.roomType) && !(state.staff || []).some((s) => s.slotId === x.slot.slotId));
+
+  if (!targetSlot) {
+    targetSlot = allSlots.find((x) => role.assignedRoomTypes.includes(x.slot.roomType));
+  }
+  if (!targetSlot) return { ok: false, error: 'NO_ELIGIBLE_ROOM' };
+
+  const hireCost = Math.max(0, Math.round(safeNum(role.hireCost, 2000)));
+  if (state.cash < hireCost) return { ok: false, error: 'INSUFFICIENT_CASH', needed: hireCost };
+
+  const traits = data?.staff?.traits || [];
+  const trait = forcedTraitId
+    ? traits.find((t) => t.id === forcedTraitId) || traits[0]
+    : traits[nextInt(state, 0, Math.max(0, traits.length - 1))];
+  const names = data?.staff?.namePool || ['หมอเต้', 'น้องมายด์'];
+  const name = names[nextInt(state, 0, names.length - 1)];
+
+  state.cash = Math.round(state.cash - hireCost);
+  const member = {
+    id: nextId(state, 'stf'),
+    name,
+    roleId: role.id,
+    roleName: role.name,
+    slotId: targetSlot.slot.slotId,
+    roomType: targetSlot.slot.roomType,
+    traitId: trait.id,
+    traitName: trait.name,
+    weeklyWage: Math.round(safeNum(role.weeklyWage, 1000) * safeNum(trait.wageMult, 1)),
+  };
+  state.staff.push(member);
+  return { ok: true, member, cost: hireCost };
+}
+
+export function fireStaff(state, staffId) {
+  const before = state.staff.length;
+  state.staff = state.staff.filter((s) => s.id !== staffId);
+  return { ok: state.staff.length < before };
+}
+
+export function generateStaffPendingWork(state, data) {
+  const created = [];
+  const juniorDocs = (state.staff || []).filter((s) => s.roleId === 'junior_doc');
+  if (!juniorDocs.length) return created;
+
+  const normalClients = (data?.clients?.clients || []).filter((c) => c.tier === 'normal');
+  const courses = data?.treatments?.courses || [];
+  const traits = data?.staff?.traits || [];
+
+  for (const doc of juniorDocs) {
+    if (state.pendingReviews.length >= 8) break;
+    const mode = doc.roomType === 'incision_room' ? 'incision' : (doc.roomType === 'surgery_room' ? 'surgery' : 'inject');
+    const course = courses.find((c) => c.mode === mode && c.tier === 'standard') || courses[0];
+    const client = normalClients[nextInt(state, 0, Math.max(0, normalClients.length - 1))];
+    const trait = traits.find((t) => t.id === doc.traitId) || traits[0];
+
+    // Check cheap_swapper trait!
+    let usedGradeId = 'clinic_std';
+    let swappedByStaff = false;
+    if (safeNum(trait?.swapChance, 0) > 0 && nextRng(state) < trait.swapChance) {
+      usedGradeId = 'grey_import';
+      swappedByStaff = true;
+    }
+
+    const gradeSpec = getGradeSpec(data, usedGradeId);
+    const baseScore = 62 + nextInt(state, -14, 24) + safeNum(trait?.scoreBonus, 0) + (swappedByStaff ? -10 : 0);
+    const score = clamp(baseScore, 18, 98);
+    const stars = scoreToStars(score);
+    const cost = getSupplyUnitCost(data, mode, usedGradeId, false);
+
+    const item = {
+      id: nextId(state, 'pnd'),
+      day: state.day,
+      staffId: doc.id,
+      staffName: doc.name,
+      staffTrait: doc.traitName,
+      staffExcuse: trait?.excuse || 'ทำเต็มที่แล้วครับหมอ',
+      clientId: client?.id || 'cli_office_bride',
+      clientName: client?.name || 'ลูกค้าทั่วไป',
+      mode,
+      courseId: course.id,
+      courseName: course.shortName,
+      agreedPrice: course.price,
+      usedGradeId,
+      usedGradeName: gradeSpec?.name || 'ของแท้คลินิกมาตรฐาน',
+      swappedByStaff,
+      effectiveCost: cost,
+      score,
+      stars,
+      faceMood: stars >= 4 ? 'glow' : stars === 3 ? 'ok' : 'wild_fail',
+      failStyle: stars <= 2 ? ['stiff_smile', 'one_cheek', 'crooked_nose', 'uneven_brow'][nextInt(state, 0, 3)] : null,
+    };
+
+    state.pendingReviews.push(item);
+    created.push(item);
+  }
+  return created;
+}
+
+export function approvePendingReview(state, data, pendingId) {
+  const idx = (state.pendingReviews || []).findIndex((p) => p.id === pendingId);
+  if (idx < 0) return { ok: false, error: 'PENDING_NOT_FOUND' };
+  const item = state.pendingReviews.splice(idx, 1)[0];
+
+  const profit = item.agreedPrice - item.effectiveCost;
+  state.cash = Math.round(state.cash + Math.max(0, profit));
+  state.stats.casesDone += 1;
+  state.stats.totalRevenue += item.agreedPrice;
+  state.stats.totalProfit += profit;
+
+  const repDelta = item.stars >= 4 ? 0.06 : item.stars === 3 ? 0 : -0.15;
+  state.reputation = Number(clamp(state.reputation + repDelta, 1.0, 5.0).toFixed(2));
+  if (item.stars <= 2 || item.swappedByStaff) {
+    state.pageRisk = clamp(state.pageRisk + (item.swappedByStaff ? 7 : 5), 0, 100);
+  }
+  if (item.swappedByStaff) {
+    state.delayedReviews.push({
+      id: nextId(state, 'dly'),
+      dueDay: state.day + nextInt(state, 3, 6),
+      clientName: item.clientName,
+      gradeName: item.usedGradeName,
+      courseName: item.courseName,
+      severity: 'medium',
+    });
+  }
+  return { ok: true, item, profit };
+}
+
+export function approveAllGoodPending(state, data) {
+  const goodIds = (state.pendingReviews || []).filter((p) => p.stars >= 4).map((p) => p.id);
+  let totalProfit = 0;
+  for (const id of goodIds) {
+    const r = approvePendingReview(state, data, id);
+    if (r.ok) totalProfit += r.profit;
+  }
+  return { ok: true, count: goodIds.length, totalProfit };
+}
+
+export function startFixPendingReview(state, data, pendingId) {
+  const item = (state.pendingReviews || []).find((p) => p.id === pendingId);
+  if (!item) return { ok: false, error: 'PENDING_NOT_FOUND' };
+
+  const gradeSpec = getGradeSpec(data, 'clinic_std');
+  state.activeConsult = null;
+  state.activeCase = {
+    caseId: nextId(state, 'fix'),
+    clientId: item.clientId,
+    mode: item.mode,
+    courseId: item.courseId,
+    courseName: `งานแก้ด่วน · ${item.courseName}`,
+    courseShortName: `แก้ด่วน (${item.courseName})`,
+    pitchStyleId: 'direct',
+    agreedPrice: item.agreedPrice,
+    expectedGrade: 4,
+    expectedStars: 4.0,
+    revealedSecrets: [],
+    fixingPendingId: item.id,
+    loadout: {
+      gradeId: 'clinic_std',
+      gradeNum: 4,
+      gradeName: gradeSpec?.name || 'ของแท้คลินิกมาตรฐาน',
+      openedMystery: false,
+      trickIds: [],
+      effectiveCost: Math.round(item.effectiveCost * 0.5),
+      scoreBonus: 8,
+      jitter: 0,
+      extraTargets: 0,
+      snagPenalty: 0,
+      corridorScale: 1.15,
+      pageRisk: -2,
+      inspectRisk: 0,
+      delayedChance: 0,
+      boxCaught: false,
+      boxCheckMessage: '',
+    },
+  };
+  return { ok: true, activeCase: state.activeCase };
+}
+
+export function excusePendingReview(state, data, pendingId, excuseId = 'free_fix_refund') {
+  const idx = (state.pendingReviews || []).findIndex((p) => p.id === pendingId);
+  if (idx < 0) return { ok: false, error: 'PENDING_NOT_FOUND' };
+  const item = state.pendingReviews.splice(idx, 1)[0];
+  const refund = Math.round(item.agreedPrice * 0.35);
+  const net = Math.max(0, item.agreedPrice - item.effectiveCost - refund);
+  state.cash = Math.round(state.cash + net);
+  state.pageRisk = clamp(state.pageRisk - 2, 0, 100);
+  return { ok: true, item, excuseId, net };
+}
+
+export function advanceDay(state, data) {
+  state.day += 1;
+  state.dayOfWeek += 1;
+
+  // PR Admin daily risk reduction
+  const prAdmins = (state.staff || []).filter((s) => s.roleId === 'pr_admin').length;
+  const prOfficeLv = getRoomLevel(state, 'pr_office');
+  const prRelief = prAdmins * 4 + prOfficeLv * 2;
+  if (prRelief > 0) {
+    state.pageRisk = clamp(state.pageRisk - prRelief, 0, 100);
+  }
+
+  // Generate staff work for Option B queue
+  const newPending = generateStaffPendingWork(state, data);
+
+  // Trigger due delayed backlash reviews
+  const due = [];
+  const remaining = [];
+  for (const d of state.delayedReviews || []) {
+    if (d.dueDay <= state.day) due.push(d);
+    else remaining.push(d);
+  }
+  state.delayedReviews = remaining;
+
+  for (const d of due) {
+    const tpls = data?.reviews?.templates?.delayed_backlash || ['ผลสลายไวมาก ขอแฉลงกลุ่ม!'];
+    const txt = `${tpls[nextInt(state, 0, tpls.length - 1)]} (${d.courseName})`;
+    state.reviews.unshift({
+      id: nextId(state, 'rev'),
+      day: state.day,
+      profile: 'delayed_backlash',
+      clientName: d.clientName,
+      stars: 1,
+      text: txt,
+      resolved: false,
+      pinned: false,
+    });
+    state.pageRisk = clamp(state.pageRisk + (d.severity === 'high' ? 12 : 7), 0, 100);
+    state.reputation = Number(clamp(state.reputation - 0.15, 1.0, 5.0).toFixed(2));
+  }
+
+  // Random inspection notice if inspectRisk >= 35
+  if (state.inspectRisk >= 35 && nextRng(state) < 0.45) {
+    const tpls = data?.reviews?.templates?.inspection || ['สายตรวจขอตรวจสอบมาตรฐานคลินิก'];
+    state.reviews.unshift({
+      id: nextId(state, 'rev'),
+      day: state.day,
+      profile: 'inspection',
+      clientName: 'ชุดตรวจย่านอัพกูจอง',
+      stars: 0,
+      text: tpls[nextInt(state, 0, tpls.length - 1)],
+      resolved: false,
+      pinned: false,
+    });
+  }
+
+  // Refresh daily drug rep deal
+  const deals = data?.supplies?.repDeals || [];
+  if (deals.length) {
+    const pick = deals[(state.day - 1) % deals.length];
+    state.dailyRepDeal = { ...pick, bought: false };
+  }
+
+  // Weekly payroll + auto-quit softlock guard
+  let payrollPaid = 0;
+  const autoQuitStaff = [];
+  if (state.dayOfWeek > 7) {
+    state.dayOfWeek = 1;
+    state.week += 1;
+
+    // Sort highest wage first to auto-quit if cash cannot cover payroll
+    const sorted = [...(state.staff || [])].sort((a, b) => b.weeklyWage - a.weeklyWage);
+    let totalWages = sorted.reduce((acc, s) => acc + safeNum(s.weeklyWage, 0), 0);
+
+    while (totalWages > state.cash && sorted.length > 0) {
+      const quit = sorted.shift();
+      autoQuitStaff.push(quit);
+      totalWages -= safeNum(quit.weeklyWage, 0);
+    }
+
+    state.staff = sorted;
+    payrollPaid = totalWages;
+    state.cash = Math.max(0, Math.round(state.cash - payrollPaid));
+  }
+
+  if (state.reviews.length > 30) state.reviews.length = 30;
+
+  return {
+    ok: true,
+    day: state.day,
+    week: state.week,
+    newPendingCount: newPending.length,
+    triggeredBacklashCount: due.length,
+    payrollPaid,
+    autoQuitStaff,
+  };
+}
+
+/* ===========================
+ * REVIEWS & ACTIONS (Single Source of Truth)
+ * =========================== */
+
+export const REVIEW_PROFILES = Object.freeze([
+  'praise',
+  'complaint',
+  'delayed_backlash',
+  'inspection',
+  'drug_rep',
+  'christmas',
+]);
+
+export function getReviewActionProfile(item) {
+  const p = String(item?.profile || '').trim();
+  if (REVIEW_PROFILES.includes(p)) return p;
+  if (safeNum(item?.stars, 3) >= 4) return 'praise';
+  return 'complaint';
+}
+
+export function getReviewActionSpecs(state, item) {
+  const profile = getReviewActionProfile(item);
+  const pinAvailable = safeNum(state?.pinUsedWeek, 0) !== safeNum(state?.week, 1);
+
+  switch (profile) {
+    case 'praise':
+      return [
+        { id: 'thank_reply', label: 'ตอบขอบคุณ (+ชื่อเสียง)', cost: 0, disabled: Boolean(item?.resolved) },
+        { id: 'pin_review', label: 'ปักหมุดหน้าร้าน (1/สัปดาห์)', cost: 0, disabled: !pinAvailable || Boolean(item?.pinned) },
+      ];
+    case 'complaint':
+      return [
+        { id: 'apologize_voucher', label: 'ส่งคูปองปลอบใจ (-600 บ.)', cost: 600, disabled: Boolean(item?.resolved) },
+        { id: 'public_clarify', label: 'ชี้แจงสุภาพหน้าเพจ', cost: 0, disabled: Boolean(item?.resolved) },
+      ];
+    case 'delayed_backlash':
+      return [
+        { id: 'settle_refund', label: 'เคลียร์เงียบคืนเงิน (-1,400 บ.)', cost: 1400, disabled: Boolean(item?.resolved) },
+        { id: 'pr_spin', label: 'แถลงแก้ต่างสไตล์อัพกูจอง', cost: 300, disabled: Boolean(item?.resolved) },
+      ];
+    case 'inspection':
+      return [
+        { id: 'show_docs', label: 'ยื่นเอกสาร & ปรับมาตรฐาน (-900 บ.)', cost: 900, disabled: Boolean(item?.resolved) },
+        { id: 'pay_fine', label: 'จ่ายค่าปรับปิดเรื่อง (-1,800 บ.)', cost: 1800, disabled: Boolean(item?.resolved) },
+      ];
+    case 'drug_rep':
+      return [
+        { id: 'open_cabinet_deal', label: 'เปิดดูดีลที่แท็บคลังยา', cost: 0, disabled: false },
+      ];
+    case 'christmas':
+      return [
+        { id: 'share_festive', label: 'แชร์โมเมนต์คริสต์มาส', cost: 0, disabled: Boolean(item?.resolved) },
+      ];
+    default:
+      return [];
+  }
+}
+
+export function applyReviewAction(state, data, itemId, actionId) {
+  const item = (state.reviews || []).find((r) => r.id === itemId);
+  if (!item) return { ok: false, error: 'REVIEW_NOT_FOUND' };
+
+  const specs = getReviewActionSpecs(state, item);
+  const spec = specs.find((s) => s.id === actionId);
+  if (!spec) {
+    return { ok: false, error: 'ACTION_NOT_ALLOWED_FOR_ITEM', profile: getReviewActionProfile(item) };
+  }
+  if (spec.disabled) {
+    return { ok: false, error: actionId === 'pin_review' ? 'PIN_WEEKLY_LIMIT_REACHED' : 'ACTION_ALREADY_USED' };
+  }
+  if (spec.cost > 0 && state.cash < spec.cost) {
+    return { ok: false, error: 'INSUFFICIENT_CASH', needed: spec.cost };
+  }
+
+  state.cash = Math.round(state.cash - spec.cost);
+
+  if (actionId === 'thank_reply') {
+    item.resolved = true;
+    state.reputation = Number(clamp(state.reputation + 0.05, 1.0, 5.0).toFixed(2));
+  } else if (actionId === 'pin_review') {
+    item.pinned = true;
+    state.pinUsedWeek = state.week;
+    state.reputation = Number(clamp(state.reputation + 0.12, 1.0, 5.0).toFixed(2));
+    state.pageRisk = clamp(state.pageRisk - 4, 0, 100);
+  } else if (actionId === 'apologize_voucher') {
+    item.resolved = true;
+    state.pageRisk = clamp(state.pageRisk - 8, 0, 100);
+  } else if (actionId === 'public_clarify') {
+    item.resolved = true;
+    state.pageRisk = clamp(state.pageRisk - 4, 0, 100);
+  } else if (actionId === 'settle_refund') {
+    item.resolved = true;
+    state.pageRisk = clamp(state.pageRisk - 14, 0, 100);
+  } else if (actionId === 'pr_spin') {
+    item.resolved = true;
+    state.pageRisk = clamp(state.pageRisk - 6, 0, 100);
+  } else if (actionId === 'show_docs') {
+    item.resolved = true;
+    state.inspectRisk = clamp(state.inspectRisk - 14, 0, 100);
+  } else if (actionId === 'pay_fine') {
+    item.resolved = true;
+    state.inspectRisk = clamp(state.inspectRisk - 28, 0, 100);
+  } else if (actionId === 'share_festive') {
+    item.resolved = true;
+    state.reputation = Number(clamp(state.reputation + 0.08, 1.0, 5.0).toFixed(2));
+  }
+
+  return { ok: true, item, actionId };
+}

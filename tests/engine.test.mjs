@@ -1,0 +1,409 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { resolve, dirname, extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { loadDataInNode } from '../src/data-store.js';
+import {
+  GAME_TITLE,
+  GAME_TITLE_EN,
+  GAME_VERSION,
+  CHRISTMAS_BONUS_CASH,
+  createInitialState,
+  buildRoom,
+  upgradeRoom,
+  getMaxRoomLevelForMode,
+  startConsult,
+  inspectClue,
+  getAvailableConsultTopics,
+  askConsultTopic,
+  rejectClient,
+  pitchCourse,
+  buySupply,
+  buyRepDeal,
+  selectCabinetLoadout,
+  scoreInjectionTaps,
+  scoreIncisionPath,
+  scoreSurgerySteps,
+  completeProcedure,
+  applyExcuse,
+  hireStaff,
+  advanceDay,
+  approveAllGoodPending,
+  startFixPendingReview,
+  getReviewActionProfile,
+  applyReviewAction,
+  REVIEW_PROFILES,
+} from '../src/engine.js';
+import {
+  normalizeState,
+  exportSaveCode,
+  importSaveCode,
+  getSaveByteLength,
+  MAX_SAVE_BYTES,
+  TRANSFER_PREFIX,
+} from '../src/save.js';
+import { CLOUD_CONFIG } from '../src/cloud-config.js';
+import { isCloudEnabled, syncCloudSave } from '../src/cloud-save.js';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const data = await loadDataInNode();
+
+function walkFiles(dir, out = []) {
+  for (const name of readdirSync(dir)) {
+    if (name === '.git' || name === 'node_modules') continue;
+    const full = resolve(dir, name);
+    const st = statSync(full);
+    if (st.isDirectory()) walkFiles(full, out);
+    else out.push(full);
+  }
+  return out;
+}
+
+test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () => {
+  const a = createInitialState(20261225, data);
+  const b = createInitialState(20261225, data);
+  assert.deepEqual(a, b);
+  assert.equal(a.gameVersion, '0.1.0');
+  assert.equal(GAME_TITLE, 'หมอ....ทำหน้าให้มันส์หน่อย');
+  assert.equal(GAME_TITLE_EN, 'Doc, Make It Wild!');
+  assert.ok(Number.isFinite(a.cash) && a.cash > 0);
+  assert.ok(Number.isFinite(a.reputation) && a.reputation >= 1 && a.reputation <= 5);
+  assert.ok(Number.isFinite(a.pageRisk) && Number.isFinite(a.inspectRisk));
+  assert.equal(a.buildings.length, 3);
+  assert.equal(a.buildings[0].unlocked, true);
+  assert.equal(a.buildings[1].unlocked, false);
+  assert.equal(a.buildings[2].unlocked, false);
+});
+
+test('2. Building expansion, room upgrades Lv.1-3, floor 2 unlock, and locked Apgujeong units', () => {
+  const s = createInitialState(101, data);
+  s.cash = 100000;
+
+  const r1 = buildRoom(s, data, 1, 'f1_s2', 'incision_room');
+  assert.equal(r1.ok, true);
+  assert.equal(getMaxRoomLevelForMode(s, 'incision'), 1);
+
+  const u2 = upgradeRoom(s, data, 1, 'f1_s2');
+  const u3 = upgradeRoom(s, data, 1, 'f1_s2');
+  assert.equal(u2.ok, true);
+  assert.equal(u3.ok, true);
+  assert.equal(u3.unlockedSecretLab, true);
+  assert.equal(getMaxRoomLevelForMode(s, 'incision'), 3);
+
+  const u4 = upgradeRoom(s, data, 1, 'f1_s2');
+  assert.equal(u4.ok, false);
+  assert.equal(u4.error, 'MAX_LEVEL_REACHED');
+
+  // Build stairs to unlock floor 2
+  const stRes = buildRoom(s, data, 1, 'f1_s3', 'stairs_f2');
+  assert.equal(stRes.ok, true);
+  assert.equal(stRes.unlockedFloor, 2);
+  assert.equal(s.buildings[0].floors[1].unlocked, true);
+
+  // Build surgery room on floor 2
+  const f2Res = buildRoom(s, data, 2, 'f2_s0', 'surgery_room');
+  assert.equal(f2Res.ok, true);
+  assert.equal(getMaxRoomLevelForMode(s, 'surgery'), 1);
+});
+
+test('3. Consultation interview: unlimited topics, clue hotspot unlock, patience walkout, rejectClient', () => {
+  const s = createInitialState(202, data);
+  const started = startConsult(s, data, 'cli_qr_hunter');
+  assert.equal(started.ok, true);
+
+  const beforeTopics = getAvailableConsultTopics(s, data);
+  assert.ok(beforeTopics.length >= 4, 'Should show 4-6+ topics without 3-card cap');
+
+  // Inspect dashed clue to unlock secret topic
+  const clueRes = inspectClue(s, data, 'cl_qr_2');
+  assert.equal(clueRes.ok, true);
+  assert.equal(clueRes.unlockedTopicId, 'secret_qr_scan');
+  assert.ok(s.activeConsult.revealedSecrets.includes('box_checker'));
+
+  const afterTopics = getAvailableConsultTopics(s, data);
+  assert.ok(afterTopics.some((t) => t.id === 'secret_qr_scan'));
+
+  // Ask multiple topics until patience drains -> walkout + pageRisk increase
+  const riskBefore = s.pageRisk;
+  let walkedOut = false;
+  for (const t of data.consultTopics.topics) {
+    if (!s.activeConsult || s.activeConsult.walkedOut) break;
+    if (t.secretOnly && !s.activeConsult.unlockedTopicIds.includes(t.id)) continue;
+    const ans = askConsultTopic(s, data, t.id);
+    if (ans.walkedOut) walkedOut = true;
+  }
+  assert.equal(walkedOut, true);
+  assert.ok(s.pageRisk > riskBefore);
+
+  // Start another and test rejectClient safely
+  startConsult(s, data, 'cli_office_bride');
+  const rej = rejectClient(s);
+  assert.equal(rej.ok, true);
+  assert.equal(s.activeConsult, null);
+});
+
+test('4. Separate course vs cabinet supplies (6 grades + 3 tricks), emergency buy, box check & delayed backlash', () => {
+  const s = createInitialState(303, data);
+  assert.equal(data.supplies.grades.length, 6);
+  assert.equal(data.supplies.tricks.length, 3);
+
+  // Emergency buy prevents out-of-stock softlock
+  s.stock.inject.clinic_std = 0;
+  const em = buySupply(s, data, 'inject', 'clinic_std', 1, true);
+  assert.equal(em.ok, true);
+  assert.equal(s.stock.inject.clinic_std, 1);
+
+  // Drug rep deal (mystery crate)
+  s.dailyRepDeal = { ...data.supplies.repDeals.find((d) => d.mystery), bought: false };
+  const dealRes = buyRepDeal(s, data, s.dailyRepDeal.id);
+  assert.equal(dealRes.ok, true);
+  assert.ok(s.mysteryCrates.length >= 1);
+
+  // Box checker catches counterfeit without box_swap
+  startConsult(s, data, 'cli_qr_hunter');
+  s.activeConsult.mode = 'inject';
+  const pitched = pitchCourse(s, data, 'inj_gold', 'direct');
+  assert.equal(pitched.ok, true);
+
+  s.stock.inject.counterfeit = 2;
+  const riskBefore = s.pageRisk;
+  const load = selectCabinetLoadout(s, data, { gradeId: 'counterfeit', tricks: ['dilute_saline'] });
+  assert.equal(load.ok, true);
+  assert.equal(s.stock.inject.counterfeit, 1);
+  assert.equal(load.loadout.boxCaught, true);
+  assert.ok(s.pageRisk > riskBefore);
+
+  // Complete procedure -> delayed review should schedule (force high chance with counterfeit)
+  const done = completeProcedure(s, data, { score: 85 });
+  assert.equal(done.ok, true);
+  // Ensure delayed review triggers within 3-7 days
+  s.delayedReviews.push({
+    id: 'dly_test',
+    dueDay: s.day + 3,
+    clientName: 'คุณเบลล์',
+    gradeName: 'ของปลอมตลาดมืด',
+    courseName: 'กล่องทอง (ฉีด)',
+    severity: 'high',
+  });
+  let triggered = 0;
+  for (let i = 0; i < 4; i += 1) {
+    const adv = advanceDay(s, data);
+    triggered += adv.triggeredBacklashCount;
+  }
+  assert.ok(triggered >= 1);
+  assert.ok(s.reviews.some((r) => r.profile === 'delayed_backlash'));
+});
+
+test('5. Pure minigame scorers (inject, incision, surgery) cover 5*, 3*, 1-2*, empty/NaN/out-of-bounds & multipliers', () => {
+  // Inject
+  const inj5 = scoreInjectionTaps([{ errorRatio: 0.02 }, { errorRatio: 0.05 }, { errorRatio: 0.04 }], { expectedTargets: 3, scoreBonus: 0 });
+  assert.equal(inj5.stars, 5);
+  const inj3 = scoreInjectionTaps([{ errorRatio: 0.35 }, { errorRatio: 0.4 }, { errorRatio: 0.35 }], { expectedTargets: 3, scoreBonus: 0 });
+  assert.equal(inj3.stars, 3);
+  const inj1 = scoreInjectionTaps([{ errorRatio: NaN }], { expectedTargets: 3, scoreBonus: -18 });
+  assert.ok(inj1.stars <= 2 && Number.isFinite(inj1.score));
+  const injEmpty = scoreInjectionTaps([], { expectedTargets: 3 });
+  assert.ok(injEmpty.stars <= 2);
+
+  // Incision
+  const wp = [{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 100, y: 0 }];
+  const inc5 = scoreIncisionPath([{ x: 0, y: 1 }, { x: 50, y: -1 }, { x: 100, y: 0 }], wp, 28, { scoreBonus: 0 });
+  assert.equal(inc5.stars, 5);
+  const incBad = scoreIncisionPath([{ x: 0, y: 999 }, { x: 10, y: -500 }], wp, 28, { scoreBonus: -10, snagPenalty: 0.24 });
+  assert.ok(incBad.stars <= 2);
+  const incEmpty = scoreIncisionPath([], wp, 28);
+  assert.ok(incEmpty.stars <= 2);
+
+  // Surgery
+  const sur5 = scoreSurgerySteps({ alignError: 2, tensionDelta: 0.02, stitchesHit: 3, stitchesTotal: 3 }, { scoreBonus: 10 });
+  assert.equal(sur5.stars, 5);
+  const sur3 = scoreSurgerySteps({ alignError: 18, tensionDelta: 0.2, stitchesHit: 2, stitchesTotal: 3 }, { scoreBonus: 0 });
+  assert.equal(sur3.stars, 3);
+  const surFail = scoreSurgerySteps({ alignError: NaN, tensionDelta: 99, stitchesHit: -5, stitchesTotal: 0 }, { scoreBonus: -18 });
+  assert.ok(surFail.stars <= 2 && Number.isFinite(surFail.score));
+});
+
+test('6. 3 post-fail excuses (urgent_tonight counters wait_7_days) & Christmas 3-case one-time reward', () => {
+  const s = createInitialState(606, data);
+  startConsult(s, data, 'cli_rush_date');
+  pitchCourse(s, data, 'inj_std', 'direct');
+  selectCabinetLoadout(s, data, { gradeId: 'clinic_std' });
+  const res = completeProcedure(s, data, { score: 25 });
+  assert.equal(res.result.needsExcuse, true);
+
+  const ex = applyExcuse(s, data, 'wait_7_days');
+  assert.equal(ex.ok, true);
+  assert.equal(ex.outcome.countered, true);
+  assert.equal(ex.outcome.success, false);
+
+  // Complete all 3 Christmas cases -> lightsUnlocked + one-time bonus
+  const xmasIds = ['xmas_date_couple', 'xmas_red_uncle', 'xmas_tree_streamer'];
+  const cashBefore = s.cash;
+  let unlockedCount = 0;
+  for (const cid of xmasIds) {
+    startConsult(s, data, cid);
+    s.activeConsult.mode = 'inject';
+    pitchCourse(s, data, 'inj_promo', 'direct');
+    s.stock.inject.clinic_std += 1;
+    selectCabinetLoadout(s, data, { gradeId: 'clinic_std' });
+    const done = completeProcedure(s, data, { score: 92 });
+    if (done.result.christmasJustUnlocked) unlockedCount += 1;
+  }
+  assert.equal(unlockedCount, 1);
+  assert.equal(s.lightsUnlocked, true);
+  assert.equal(s.christmasRewardClaimed, true);
+  assert.ok(s.cash >= cashBefore + CHRISTMAS_BONUS_CASH);
+
+  // Repeating a Christmas case does NOT grant bonus again
+  startConsult(s, data, 'xmas_date_couple');
+  s.activeConsult.mode = 'inject';
+  pitchCourse(s, data, 'inj_promo', 'direct');
+  s.stock.inject.clinic_std += 1;
+  selectCabinetLoadout(s, data, { gradeId: 'clinic_std' });
+  const repeat = completeProcedure(s, data, { score: 95 });
+  assert.equal(repeat.result.christmasJustUnlocked, false);
+});
+
+test('7. Staff 4 roles, cheap_swapper trait, payroll auto-quit softlock guard, Option B pending queue & fix', () => {
+  const s = createInitialState(707, data);
+  s.cash = 40000;
+  buildRoom(s, data, 1, 'f1_s2', 'pr_office');
+
+  const hDoc = hireStaff(s, data, 'junior_doc', 'f1_s1', 'cheap_swapper');
+  const hSales = hireStaff(s, data, 'clinic_sales', 'f1_s0', 'sweet_talk');
+  const hPr = hireStaff(s, data, 'pr_admin', 'f1_s2', 'light_hand');
+  assert.equal(hDoc.ok, true);
+  assert.equal(hSales.ok, true);
+  assert.equal(hPr.ok, true);
+
+  // Advance days to generate pending review items
+  advanceDay(s, data);
+  advanceDay(s, data);
+  assert.ok(s.pendingReviews.length >= 2);
+
+  // Force one good & one bad item to test bulk approve and manual fix
+  s.pendingReviews[0].stars = 5;
+  s.pendingReviews[1].stars = 2;
+  const badId = s.pendingReviews[1].id;
+
+  const bulk = approveAllGoodPending(s, data);
+  assert.ok(bulk.count >= 1);
+
+  const fixStart = startFixPendingReview(s, data, badId);
+  assert.equal(fixStart.ok, true);
+  const fixDone = completeProcedure(s, data, { score: 94 });
+  assert.equal(fixDone.ok, true);
+  assert.equal(fixDone.result.stars, 5);
+  assert.equal(fixDone.result.fixBonus, 800);
+
+  // Payroll auto-quit when cash = 0 on week boundary
+  s.cash = 0;
+  s.dayOfWeek = 7;
+  const payRes = advanceDay(s, data);
+  assert.ok(payRes.autoQuitStaff.length > 0);
+  assert.equal(s.cash, 0);
+});
+
+test('8. getReviewActionProfile covers 6 profiles, rejects cross-category actions, and limits pin_review to 1/week', () => {
+  assert.equal(REVIEW_PROFILES.length, 6);
+  const s = createInitialState(808, data);
+  s.reviews = [
+    { id: 'r1', day: 1, profile: 'praise', clientName: 'A', stars: 5, text: 'ดีมาก', resolved: false, pinned: false },
+    { id: 'r2', day: 1, profile: 'praise', clientName: 'B', stars: 5, text: 'ปังมาก', resolved: false, pinned: false },
+    { id: 'r3', day: 1, profile: 'complaint', clientName: 'C', stars: 2, text: 'ไม่ตรงปก', resolved: false, pinned: false },
+    { id: 'r4', day: 1, profile: 'delayed_backlash', clientName: 'D', stars: 1, text: 'แฉ!', resolved: false, pinned: false },
+    { id: 'r5', day: 1, profile: 'inspection', clientName: 'E', stars: 0, text: 'ตรวจ', resolved: false, pinned: false },
+    { id: 'r6', day: 1, profile: 'drug_rep', clientName: 'F', stars: 0, text: 'ดีล', resolved: false, pinned: false },
+    { id: 'r7', day: 1, profile: 'christmas', clientName: 'G', stars: 5, text: 'คริสต์มาส', resolved: false, pinned: false },
+  ];
+
+  for (const r of s.reviews) {
+    assert.equal(getReviewActionProfile(r), r.profile);
+  }
+
+  // Reject cross-category action
+  const bad = applyReviewAction(s, data, 'r3', 'pin_review');
+  assert.equal(bad.ok, false);
+  assert.equal(bad.error, 'ACTION_NOT_ALLOWED_FOR_ITEM');
+
+  // pin_review allowed once per week even across save/reload
+  const pin1 = applyReviewAction(s, data, 'r1', 'pin_review');
+  assert.equal(pin1.ok, true);
+  const reloaded = normalizeState(JSON.parse(JSON.stringify(s)), data);
+  const pin2 = applyReviewAction(reloaded, data, 'r2', 'pin_review');
+  assert.equal(pin2.ok, false);
+  assert.equal(pin2.error, 'PIN_WEEKLY_LIMIT_REACHED');
+});
+
+test('9. save.js normalizeState guards NaN/corrupt saves, DMIWV1. round-trip, and heavy state < 60,000 bytes', async () => {
+  const broken = normalizeState({
+    cash: NaN,
+    reputation: 'oops',
+    pageRisk: 999,
+    inspectRisk: -50,
+    stock: { inject: { clinic_std: NaN } },
+  }, data);
+  assert.ok(Number.isFinite(broken.cash) && broken.cash >= 0);
+  assert.ok(Number.isFinite(broken.reputation) && broken.reputation <= 5);
+  assert.equal(broken.pageRisk, 100);
+  assert.equal(broken.inspectRisk, 0);
+  assert.equal(broken.stock.inject.clinic_std, 0);
+
+  // Heavy stress state
+  const heavy = createInitialState(909, data);
+  for (let i = 0; i < 40; i += 1) {
+    heavy.reviews.push({ id: `rev_${i}`, day: i + 1, profile: 'praise', clientName: `ลูกค้าคนที่ ${i}`, stars: 5, text: 'รีวิวทดสอบความยาวข้อความภาษาไทยเพื่อให้แน่ใจว่าขนาดเซฟไม่เกินงบ', resolved: false, pinned: false });
+    heavy.album.push({ id: `alb_${i}`, day: i + 1, clientId: 'cli_office_bride', clientName: 'คุณแป้ง', mode: 'inject', stars: 5, faceMood: 'glow', failStyle: null, legendTitle: 'หน้าใสออร่าอัพกูจอง' });
+    heavy.delayedReviews.push({ id: `dly_${i}`, dueDay: i + 5, clientName: 'ลูกค้าเก่า', gradeName: 'ของหิ้วไร้ อย.', courseName: 'กล่องทอง (ฉีด)', severity: 'high' });
+  }
+  const bytes = getSaveByteLength(heavy);
+  assert.ok(bytes < MAX_SAVE_BYTES, `Heavy save bytes (${bytes}) must be < ${MAX_SAVE_BYTES}`);
+
+  const code = exportSaveCode(heavy);
+  assert.ok(code.startsWith(TRANSFER_PREFIX));
+  const imported = importSaveCode(code, data);
+  assert.equal(imported.ok, true);
+  assert.equal(imported.state.seed, heavy.seed);
+
+  // Cloud stub must stay disabled and never fire network
+  assert.equal(CLOUD_CONFIG.enabled, false);
+  assert.equal(CLOUD_CONFIG.gameId, 'doc-make-it-wild');
+  assert.equal(isCloudEnabled(), false);
+  const cloudRes = await syncCloudSave(heavy);
+  assert.equal(cloudRes.skipped, true);
+});
+
+test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io, zero innerHTML/filter/blur/emoji/legacy keys', () => {
+  const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8'));
+  const ver = JSON.parse(readFileSync(resolve(ROOT, 'version.json'), 'utf8'));
+  const wn = JSON.parse(readFileSync(resolve(ROOT, 'data/whatsNew.json'), 'utf8'));
+  const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
+  const sw = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
+
+  assert.equal(pkg.version, '0.1.0');
+  assert.equal(ver.version, '0.1.0');
+  assert.equal(wn.version, '0.1.0');
+  assert.equal(GAME_VERSION, '0.1.0');
+  assert.ok(html.includes('content="0.1.0"'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.1.0'"));
+  assert.ok(sw.includes('version.json') && sw.includes('/auth/') && sw.includes('/rest/') && sw.includes("cache: 'reload'"));
+  assert.ok(html.includes(".endsWith('.github.io')") && html.includes('bothklon.goatcounter.com'));
+
+  // Scan all source, data, html, css files
+  const bannedTokens = ['ซอย 9', 'หอนี้มีเรื่อง', 'ต้าวอ้วน', 'คุณบอย', 'หมอภัทร', 'cs9_', 'CS9V1.', 'mtn_', 'MTNV1.'];
+  const emojiRegex = /\p{Extended_Pictographic}/u;
+  const files = walkFiles(ROOT).filter((f) => ['.js', '.mjs', '.html', '.css', '.json'].includes(extname(f)) && !f.endsWith('engine.test.mjs'));
+
+  for (const file of files) {
+    const content = readFileSync(file, 'utf8');
+    assert.equal(content.includes('.innerHTML'), false, `Found .innerHTML in ${file}`);
+    assert.equal(content.includes('<filter'), false, `Found <filter in ${file}`);
+    assert.equal(content.includes('blur('), false, `Found blur( in ${file}`);
+    assert.equal(emojiRegex.test(content), false, `Found emoji in ${file}`);
+    for (const token of bannedTokens) {
+      assert.equal(content.includes(token), false, `Found banned legacy token "${token}" in ${file}`);
+    }
+  }
+});

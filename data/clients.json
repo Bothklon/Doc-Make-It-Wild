@@ -1,0 +1,261 @@
+{
+  "clients": [
+    {
+      "id": "cli_office_bride",
+      "name": "คุณแป้ง · สาวออฟฟิศว่าที่เจ้าสาว",
+      "role": "สาวออฟฟิศก่อนงานแต่ง",
+      "tier": "normal",
+      "festive": false,
+      "preferredMode": "inject",
+      "budget": 4200,
+      "patience": 100,
+      "openingLine": "หมอคะ อีกสองวันจะถ่ายพรีเวดดิ้งแล้ว ขอหน้าตึงแบบไม่โป๊ะนะ!",
+      "secrets": ["urgent_tonight", "sensitive_swelling"],
+      "look": { "skin": "#F7D9C4", "hair": "#2E2522", "hairStyle": "bob", "outfit": "#F2B8B5", "cheek": "#F09B9B", "brow": "soft", "accessory": "pearl" },
+      "clues": [
+        { "id": "cl_bride_1", "label": "การ์ดงานแต่งในกระเป๋า", "x": 202, "y": 212, "hint": "เห็นวันที่งานแต่งใกล้มาก รีบใช้หน้าด่วน!", "unlockTopicId": "secret_deadline", "revealsSecret": "urgent_tonight" },
+        { "id": "cl_bride_2", "label": "รอยแดงข้างแก้ม", "x": 118, "y": 134, "hint": "ผิวดูบอบบาง น่าจะแพ้ง่ายหรือบวมง่าย", "unlockTopicId": "secret_allergy", "revealsSecret": "sensitive_swelling" }
+      ]
+    },
+    {
+      "id": "cli_sugar_uncle",
+      "name": "เฮียต๋อง · ลุงสายเปย์แอบเมีย",
+      "role": "เจ้าของโรงพิมพ์ย่านตลาด",
+      "tier": "normal",
+      "festive": false,
+      "preferredMode": "inject",
+      "budget": 7500,
+      "patience": 85,
+      "openingLine": "ทำยังไงก็ได้ให้ดูหนุ่มลงสิบปี แต่อย่าให้คนที่บ้านจับได้ล่ะหมอ",
+      "secrets": ["hiding_from_partner", "high_budget"],
+      "look": { "skin": "#E7BC98", "hair": "#474340", "hairStyle": "sidepart", "outfit": "#496970", "cheek": "#D9947A", "brow": "thick", "accessory": "watch" },
+      "clues": [
+        { "id": "cl_uncle_1", "label": "นาฬิกาเรือนทอง", "x": 86, "y": 224, "hint": "งบหนาพอตัว กล้าจ่ายคอร์สแพงถ้าเนียน", "unlockTopicId": "secret_budget_flex", "revealsSecret": "high_budget" },
+        { "id": "cl_uncle_2", "label": "มือถือสั่นชื่อ 'ผบ.ทบ.'", "x": 208, "y": 202, "hint": "แอบแฟนมาทำหน้า ห้ามมีรอยช้ำกลับบ้านเด็ดขาด", "unlockTopicId": "secret_hiding", "revealsSecret": "hiding_from_partner" }
+      ]
+    },
+    {
+      "id": "cli_night_owl",
+      "name": "คุณเจมส์ · หนุ่มนอนดึกใต้ตาดำ",
+      "role": "โปรแกรมเมอร์กะดึก",
+      "tier": "normal",
+      "festive": false,
+      "preferredMode": "inject",
+      "budget": 3200,
+      "patience": 95,
+      "openingLine": "เพื่อนทักว่าหน้าเหมือนแพนด้ามาสามเดือนแล้วครับ เก็บใต้ตาให้ที",
+      "secrets": ["tight_budget", "box_checker"],
+      "look": { "skin": "#EBC8AA", "hair": "#252932", "hairStyle": "messy", "outfit": "#5E7B74", "cheek": "#C99A88", "brow": "flat", "accessory": "glasses" },
+      "clues": [
+        { "id": "cl_owl_1", "label": "แอปสแกน QR เปิดค้าง", "x": 204, "y": 204, "hint": "สายอ่านรีวิวและชอบขอดูกล่องยาสแกน QR!", "unlockTopicId": "secret_qr_scan", "revealsSecret": "box_checker" },
+        { "id": "cl_owl_2", "label": "คูปองส่วนลดในมือ", "x": 92, "y": 218, "hint": "งบจำกัด ถ้าขายแพงเกินอาจปฏิเสธ", "unlockTopicId": "secret_budget_flex", "revealsSecret": "tight_budget" }
+      ]
+    },
+    {
+      "id": "cli_fresh_grad",
+      "name": "น้องมิ้นต์ · เด็กจบใหม่ขอหน้าตรงปกเรซูเม่",
+      "role": "นักศึกษาจบใหม่หางาน",
+      "tier": "normal",
+      "festive": false,
+      "preferredMode": "incision",
+      "budget": 4600,
+      "patience": 100,
+      "openingLine": "หนูแต่งรูปเรซูเม่จนตาโตเกินจริงไปนิด หมอช่วยทำของจริงให้ตรงปกทีค่ะ",
+      "secrets": ["tight_budget", "urgent_tonight"],
+      "look": { "skin": "#F9DFCA", "hair": "#3B2820", "hairStyle": "long", "outfit": "#E9A984", "cheek": "#F2A5A5", "brow": "soft", "accessory": "hairclip" },
+      "clues": [
+        { "id": "cl_grad_1", "label": "แฟ้มเรซูเม่สัมภาษณ์พรุ่งนี้", "x": 198, "y": 214, "hint": "นัดสัมภาษณ์งานเช้าพรุ่งนี้ รีบใช้หน้ามาก", "unlockTopicId": "secret_deadline", "revealsSecret": "urgent_tonight" },
+        { "id": "cl_grad_2", "label": "กระเป๋าตังค์ใบจิ๋ว", "x": 96, "y": 220, "hint": "เพิ่งเรียนจบ งบไม่ได้สูงมาก", "unlockTopicId": "secret_budget_flex", "revealsSecret": "tight_budget" }
+      ]
+    },
+    {
+      "id": "cli_smile_sales",
+      "name": "คุณนัท · พนักงานขายขอหน้ายิ้มตลอดเวลา",
+      "role": "เซลล์ขายรถหรู",
+      "tier": "normal",
+      "festive": false,
+      "preferredMode": "inject",
+      "budget": 5200,
+      "patience": 90,
+      "openingLine": "หัวหน้าบ่นว่าเวลาไม่พูดผมหน้าดุ ขอทรงมุมปากยกยิ้มอัตโนมัติครับ",
+      "secrets": ["repeat_fixer", "high_budget"],
+      "look": { "skin": "#DFB28E", "hair": "#222024", "hairStyle": "slick", "outfit": "#3E5668", "cheek": "#D4927A", "brow": "sharp", "accessory": "tie" },
+      "clues": [
+        { "id": "cl_sales_1", "label": "รอยปะเก่าข้างมุมปาก", "x": 168, "y": 146, "hint": "เคยทำหน้ามาแล้วหลายรอบ ผังเดิมค่อนข้างตึง", "unlockTopicId": "secret_history", "revealsSecret": "repeat_fixer" },
+        { "id": "cl_sales_2", "label": "นามบัตรยอดขายอันดับหนึ่ง", "x": 200, "y": 212, "hint": "ยอมจ่ายคอร์สดีถ้าช่วยปิดยอดได้", "unlockTopicId": "secret_budget_flex", "revealsSecret": "high_budget" }
+      ]
+    },
+    {
+      "id": "cli_rush_date",
+      "name": "คุณเมย์ · สาวนัดเดตคืนนี้",
+      "role": "กราฟิกดีไซเนอร์",
+      "tier": "normal",
+      "festive": false,
+      "preferredMode": "inject",
+      "budget": 3800,
+      "patience": 80,
+      "openingLine": "สองทุ่มนี้มีดินเนอร์กับคนที่แอบชอบ ขอแบบสวยทันทีห้ามบวมนะหมอ!",
+      "secrets": ["urgent_tonight", "influencer_leak"],
+      "look": { "skin": "#F5D4BC", "hair": "#54322A", "hairStyle": "wave", "outfit": "#D97B73", "cheek": "#F09B98", "brow": "arch", "accessory": "earring" },
+      "clues": [
+        { "id": "cl_date_1", "label": "แอปจองร้านอาหาร 20:00", "x": 204, "y": 206, "hint": "รีบใช้หน้าคืนนี้ แถว่ารอ 7 วันมีระเบิดแน่!", "unlockTopicId": "secret_deadline", "revealsSecret": "urgent_tonight" },
+        { "id": "cl_date_2", "label": "ไม้เซลฟี่โผล่จากกระเป๋า", "x": 92, "y": 216, "hint": "ชอบลงสตอรี่รีวิว ถ้าพังคือลงเพจแฉไวมาก", "unlockTopicId": "secret_social", "revealsSecret": "influencer_leak" }
+      ]
+    },
+    {
+      "id": "cli_qr_hunter",
+      "name": "คุณเบลล์ · สายสแกน QR ตรวจกล่อง",
+      "role": "นักรีวิวบิวตี้สายละเอียด",
+      "tier": "normal",
+      "festive": false,
+      "preferredMode": "incision",
+      "budget": 6200,
+      "patience": 85,
+      "openingLine": "ก่อนลงมือขอดูกล่องยา แกะซีลต่อหน้า แล้วให้หนูสแกนคิวอาร์โค้ดด้วยนะคะ",
+      "secrets": ["box_checker", "influencer_leak"],
+      "look": { "skin": "#F6D9C5", "hair": "#3D2B24", "hairStyle": "ponytail", "outfit": "#7A9E8E", "cheek": "#ED9B9B", "brow": "arch", "accessory": "glasses" },
+      "clues": [
+        { "id": "cl_qr_1", "label": "กล้องจิ๋วหนีบปกเสื้อ", "x": 168, "y": 196, "hint": "สายรีวิว/แฉ ถ้างานพังหรือของปลอมคือขึ้นฟีดทันที", "unlockTopicId": "secret_social", "revealsSecret": "influencer_leak" },
+        { "id": "cl_qr_2", "label": "รายชื่อเลข อย. ในโน้ต", "x": 206, "y": 208, "hint": "สายขอดูกล่องตัวจริง ห้ามแอบสับของมั่ว!", "unlockTopicId": "secret_qr_scan", "revealsSecret": "box_checker" }
+      ]
+    },
+    {
+      "id": "cli_undercover_insp",
+      "name": "คุณสุชาติ · ลูกค้ามาดนิ่งขอดูใบอนุญาต",
+      "role": "ชายวัยกลางคนถือแฟ้ม",
+      "tier": "normal",
+      "festive": false,
+      "preferredMode": "surgery",
+      "budget": 6800,
+      "patience": 75,
+      "openingLine": "ผมผ่านมาแถวนี้พอดีครับ เห็นป้ายโปรหน้าคลินิกน่าสนใจ เลยแวะมาดูมาตรฐาน",
+      "secrets": ["undercover_inspector", "box_checker"],
+      "look": { "skin": "#D8AA86", "hair": "#2E2E32", "hairStyle": "sidepart", "outfit": "#515C6B", "cheek": "#C88E76", "brow": "thick", "accessory": "badge_clip" },
+      "clues": [
+        { "id": "cl_insp_1", "label": "สายคล้องบัตรซ่อนในอกเสื้อ", "x": 164, "y": 198, "hint": "มีพิรุธเหมือนสายตรวจนอกเครื่องแบบ!", "unlockTopicId": "secret_inspector", "revealsSecret": "undercover_inspector" },
+        { "id": "cl_insp_2", "label": "สมุดเช็กลิสต์สีน้ำตาล", "x": 92, "y": 216, "hint": "คอยจดความสะอาดและตรวจกล่องยาทุกรายละเอียด", "unlockTopicId": "secret_qr_scan", "revealsSecret": "box_checker" }
+      ]
+    },
+    {
+      "id": "cli_rival_spy",
+      "name": "เจ๊เกด · ลูกค้าร้านคู่แข่งแอบสืบ",
+      "role": "เจ้าของซาลอนซอยข้าง ๆ",
+      "tier": "normal",
+      "festive": false,
+      "preferredMode": "incision",
+      "budget": 5500,
+      "patience": 78,
+      "openingLine": "ได้ยินว่าร้านนี้มือเบาจังเลยค่ะ ขอลองดูหน่อยว่าจะแน่สักแค่ไหน",
+      "secrets": ["rival_spy", "repeat_fixer"],
+      "look": { "skin": "#F0CBB0", "hair": "#6B3832", "hairStyle": "wave", "outfit": "#C96D68", "cheek": "#E89390", "brow": "sharp", "accessory": "sunglasses" },
+      "clues": [
+        { "id": "cl_rival_1", "label": "ถุงกระดาษคลินิกคู่แข่ง", "x": 90, "y": 220, "hint": "มาจากร้านคู่แข่ง ตั้งใจมาจับผิดเต็มที่!", "unlockTopicId": "secret_rival", "revealsSecret": "rival_spy" },
+        { "id": "cl_rival_2", "label": "แว่นดำไม่ยอมถอด", "x": 144, "y": 110, "hint": "เคยทำตามาแล้วหลายรอบ มีรอยเดิมซ่อนอยู่", "unlockTopicId": "secret_history", "revealsSecret": "repeat_fixer" }
+      ]
+    },
+    {
+      "id": "cli_nose_dream",
+      "name": "คุณต้น · หนุ่มสายคอนเทนต์ขอสันดั้งพุ่ง",
+      "role": "ครีเอเตอร์สายท่องเที่ยว",
+      "tier": "normal",
+      "festive": false,
+      "preferredMode": "surgery",
+      "budget": 10500,
+      "patience": 90,
+      "openingLine": "อยากได้ทรงดั้งแบบหันข้างแล้วแสงลงพอดีเป๊ะเลยครับหมอ จัดเต็มได้!",
+      "secrets": ["high_budget", "sensitive_swelling"],
+      "look": { "skin": "#E6BE9E", "hair": "#2E2622", "hairStyle": "messy", "outfit": "#5B8379", "cheek": "#D99A84", "brow": "thick", "accessory": "camera" },
+      "clues": [
+        { "id": "cl_nose_1", "label": "กล้องมิเรอร์เลสคล้องคอ", "x": 144, "y": 204, "hint": "พร้อมจ่ายคอร์สผ่าตัดระดับดีถ้าได้ทรงเป๊ะ", "unlockTopicId": "secret_budget_flex", "revealsSecret": "high_budget" },
+        { "id": "cl_nose_2", "label": "ผ้าเช็ดหน้าซับจมูก", "x": 196, "y": 210, "hint": "แพ้อากาศง่าย ผิวบวมง่ายหลังทำ", "unlockTopicId": "secret_allergy", "revealsSecret": "sensitive_swelling" }
+      ]
+    },
+    {
+      "id": "vip_drama_actor",
+      "name": "คุณภาคิน · อดีตพระเอกละครเย็น",
+      "role": "แขก VIP · นักแสดงคัมแบ็ก",
+      "tier": "vip",
+      "festive": false,
+      "preferredMode": "surgery",
+      "budget": 18500,
+      "patience": 82,
+      "openingLine": "เดือนหน้าผมมีคิวเปิดกล้องละครหลังข่าว ขอหน้าคมขึ้นกล้องแบบไม่ให้สื่อจับได้ว่าทำมานะ",
+      "secrets": ["high_budget", "repeat_fixer", "influencer_leak"],
+      "look": { "skin": "#ECC5A4", "hair": "#1E222B", "hairStyle": "slick", "outfit": "#2B4652", "cheek": "#DD9B84", "brow": "sharp", "accessory": "sunglasses" },
+      "clues": [
+        { "id": "cl_vip1_1", "label": "บทละครม้วนในกระเป๋า", "x": 202, "y": 210, "hint": "เป็นคนดัง ถ้าทำพังจะกลายเป็นข่าวบันเทิงทันที", "unlockTopicId": "secret_social", "revealsSecret": "influencer_leak" },
+        { "id": "cl_vip1_2", "label": "บัตรเครดิตแพลทินัม", "x": 92, "y": 220, "hint": "งบสูงมาก กล้าซื้อกล่องทองพรีเมียม", "unlockTopicId": "secret_budget_flex", "revealsSecret": "high_budget" },
+        { "id": "cl_vip1_3", "label": "รอยปะเก่าข้างขมับ", "x": 176, "y": 112, "hint": "เคยผ่านการดึงหน้ามาแล้ว ต้องเบามือเป็นพิเศษ", "unlockTopicId": "secret_history", "revealsSecret": "repeat_fixer" }
+      ]
+    },
+    {
+      "id": "vip_2am_queen",
+      "name": "เจ๊ดาหลา · เจ้าแม่ไลฟ์สดตีสอง",
+      "role": "แขก VIP · แม่ค้าไลฟ์สดเงินล้าน",
+      "tier": "vip",
+      "festive": false,
+      "preferredMode": "incision",
+      "budget": 14500,
+      "patience": 80,
+      "openingLine": "แม่จะไลฟ์ปิดยอดตีสองคืนนี้จ้ะหมอ! ขอหน้าเป๊ะสู้ไฟริงไลต์แบบไม่ต้องเปิดฟิลเตอร์!",
+      "secrets": ["high_budget", "urgent_tonight", "influencer_leak", "box_checker"],
+      "look": { "skin": "#F7DAC5", "hair": "#4B262B", "hairStyle": "wave", "outfit": "#C85A66", "cheek": "#F2999E", "brow": "arch", "accessory": "earring" },
+      "clues": [
+        { "id": "cl_vip2_1", "label": "ไฟริงไลต์พกพา", "x": 206, "y": 206, "hint": "ไลฟ์สดคืนนี้เลย รีบใช้หน้าและคนดูเป็นหมื่น!", "unlockTopicId": "secret_deadline", "revealsSecret": "urgent_tonight" },
+        { "id": "cl_vip2_2", "label": "เครื่องยิงบาร์โค้ดจิ๋ว", "x": 90, "y": 218, "hint": "สายเช็กของแท้ตัวแม่ อย่าคิดแอบสับของง่าย ๆ", "unlockTopicId": "secret_qr_scan", "revealsSecret": "box_checker" },
+        { "id": "cl_vip2_3", "label": "มือถือแจ้งเตือนออเดอร์รัว", "x": 170, "y": 196, "hint": "กระเป๋าหนัก พร้อมจ่ายกล่องทองและให้ทิปงาม", "unlockTopicId": "secret_budget_flex", "revealsSecret": "high_budget" }
+      ]
+    },
+    {
+      "id": "xmas_date_couple",
+      "name": "คุณพลอยใส · คู่รักรีบปังก่อนเดต 25 ธ.ค.",
+      "role": "เคสคริสต์มาส · นัดถ่ายรูปต้นคริสต์มาส",
+      "tier": "festive",
+      "festive": true,
+      "preferredMode": "inject",
+      "budget": 5600,
+      "patience": 95,
+      "openingLine": "คืน 25 ธ.ค. นี้แฟนจะพาไปถ่ายรูปไฟคริสต์มาสค่ะ ขอแก้มใสวิ้งรับแสงไฟหน่อย!",
+      "secrets": ["urgent_tonight", "sensitive_swelling"],
+      "look": { "skin": "#F9DFCB", "hair": "#3E2A22", "hairStyle": "bob", "outfit": "#B8424A", "cheek": "#F29B9F", "brow": "soft", "accessory": "santa_ribbon" },
+      "clues": [
+        { "id": "cl_xmas1_1", "label": "โบว์คริสต์มาสสีแดงทอง", "x": 168, "y": 76, "hint": "นัดเดตคืนคริสต์มาส รีบใช้หน้าแบบห้ามบวม!", "unlockTopicId": "secret_deadline", "revealsSecret": "urgent_tonight" },
+        { "id": "cl_xmas1_2", "label": "เจลประคบเย็นในกระเป๋า", "x": 92, "y": 218, "hint": "ผิวบวมง่าย ต้องระวังเกรดยาเป็นพิเศษ", "unlockTopicId": "secret_allergy", "revealsSecret": "sensitive_swelling" }
+      ]
+    },
+    {
+      "id": "xmas_red_uncle",
+      "name": "คุณลุงแซม · คุณลุงชุดแดงขอเก็บใต้ตา",
+      "role": "เคสคริสต์มาส · เพิ่งส่งของรอบโลก",
+      "tier": "festive",
+      "festive": true,
+      "preferredMode": "incision",
+      "budget": 9500,
+      "patience": 92,
+      "openingLine": "โฮะ ๆ อดนอนส่งกล่องของขวัญทั้งคืน ใต้ตาห้อยหมดแล้วหมอ ช่วยเก็บให้ดูสดใสที!",
+      "secrets": ["high_budget", "hiding_from_partner"],
+      "look": { "skin": "#F2CCB2", "hair": "#EAE5DC", "hairStyle": "fluffy", "outfit": "#B53841", "cheek": "#EC9B94", "brow": "thick", "accessory": "santa_hat" },
+      "clues": [
+        { "id": "cl_xmas2_1", "label": "ถุงกำมะหยี่สีแดงแน่นปึ้ก", "x": 204, "y": 212, "hint": "งบไม่อั้น แถมแจกทิปเทศกาลถ้างานออกมาเนียน", "unlockTopicId": "secret_budget_flex", "revealsSecret": "high_budget" },
+        { "id": "cl_xmas2_2", "label": "โพสต์อิท 'อย่าบอกป้าคลอส'", "x": 92, "y": 216, "hint": "แอบคนที่บ้านมาทำหน้า ห้ามมีรอยพลาสเตอร์เด่นเกิน", "unlockTopicId": "secret_hiding", "revealsSecret": "hiding_from_partner" }
+      ]
+    },
+    {
+      "id": "xmas_tree_streamer",
+      "name": "น้องพาย · สตรีมเมอร์ต้นคริสต์มาส",
+      "role": "เคสคริสต์มาส · ขอหน้าขึ้นกล้องคืนไลฟ์",
+      "tier": "festive",
+      "festive": true,
+      "preferredMode": "surgery",
+      "budget": 12800,
+      "patience": 88,
+      "openingLine": "คืนนี้มีไลฟ์แต่งชุดต้นคริสต์มาสฉลอง 25 ธ.ค. ค่ะ ขอทรงหน้าเป๊ะขึ้นกล้องแบบไม่ต้องพึ่งฟิลเตอร์!",
+      "secrets": ["influencer_leak", "urgent_tonight", "box_checker"],
+      "look": { "skin": "#F6D9C4", "hair": "#2E4C3E", "hairStyle": "ponytail", "outfit": "#3F7356", "cheek": "#F09B9C", "brow": "arch", "accessory": "star_clip" },
+      "clues": [
+        { "id": "cl_xmas3_1", "label": "กิ๊บดาวไฟกระพริบ", "x": 168, "y": 78, "hint": "ไลฟ์สดคืนนี้ รีบใช้หน้าและมีผู้ชมรอเพียบ!", "unlockTopicId": "secret_deadline", "revealsSecret": "urgent_tonight" },
+        { "id": "cl_xmas3_2", "label": "สคริปต์รีวิวคลินิกในมือถือ", "x": 204, "y": 204, "hint": "ทั้งขอดูกล่องและพร้อมลงรีวิวทันทีหลังทำ!", "unlockTopicId": "secret_qr_scan", "revealsSecret": "box_checker" }
+      ]
+    }
+  ]
+}

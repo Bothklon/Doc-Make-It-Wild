@@ -1,0 +1,247 @@
+/**
+ * Save / Load / Defensive Normalization / Transfer Code (DMIWV1.)
+ * Storage keys: dmiw_save_v1, dmiw_save_bak_v1
+ * Keeps serialized JSON strictly under 60,000 bytes keepalive budget.
+ */
+
+import {
+  GAME_VERSION,
+  SAVE_VERSION,
+  GRADE_IDS,
+  MODES,
+  createInitialState,
+  createEmptyStock,
+  safeNum,
+  clamp,
+} from './engine.js';
+
+export const STORAGE_PREFIX = 'dmiw_';
+export const SAVE_KEY = `${STORAGE_PREFIX}save_v1`;
+export const SAVE_BAK_KEY = `${STORAGE_PREFIX}save_bak_v1`;
+export const TRANSFER_PREFIX = 'DMIWV1.';
+export const MAX_SAVE_BYTES = 60000;
+
+function utf8ToBase64Url(str) {
+  let b64;
+  if (typeof Buffer !== 'undefined') {
+    b64 = Buffer.from(str, 'utf8').toString('base64');
+  } else {
+    const bytes = new TextEncoder().encode(str);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i]);
+    b64 = btoa(bin);
+  }
+  return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function base64UrlToUtf8(b64url) {
+  const pad = b64url.length % 4 === 0 ? '' : '='.repeat(4 - (b64url.length % 4));
+  const b64 = b64url.replace(/-/g, '+').replace(/_/g, '/') + pad;
+  if (typeof Buffer !== 'undefined') {
+    return Buffer.from(b64, 'base64').toString('utf8');
+  }
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+function getSafeStorage(customStorage) {
+  if (customStorage && typeof customStorage.getItem === 'function' && typeof customStorage.setItem === 'function') {
+    return customStorage;
+  }
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function') {
+      return localStorage;
+    }
+  } catch {}
+  return null;
+}
+
+export function normalizeState(raw, data = null) {
+  const base = createInitialState(safeNum(raw?.seed, 20261225), data);
+  if (!raw || typeof raw !== 'object') return base;
+
+  const stock = createEmptyStock();
+  for (const m of MODES) {
+    for (const g of GRADE_IDS) {
+      const val = raw.stock?.[m]?.[g];
+      stock[m][g] = val !== undefined ? Math.max(0, Math.floor(safeNum(val, 0))) : base.stock[m][g];
+    }
+  }
+
+  const buildings = Array.isArray(raw.buildings) && raw.buildings.length > 0
+    ? raw.buildings.map((b, idx) => {
+      const fallbackB = base.buildings[idx] || base.buildings[0];
+      return {
+        id: String(b?.id || fallbackB?.id || `b_${idx}`),
+        name: String(b?.name || fallbackB?.name || 'ตึกคลินิก'),
+        subtitle: String(b?.subtitle || fallbackB?.subtitle || ''),
+        unlocked: Boolean(b?.unlocked),
+        comingSoon: Boolean(b?.comingSoon),
+        vision: String(b?.vision || fallbackB?.vision || ''),
+        floors: Array.isArray(b?.floors)
+          ? b.floors.map((f, fIdx) => ({
+            floor: Math.max(1, Math.floor(safeNum(f?.floor, fIdx + 1))),
+            label: String(f?.label || `ชั้น ${fIdx + 1}`),
+            unlocked: Boolean(f?.unlocked),
+            slots: Array.isArray(f?.slots)
+              ? f.slots.map((s, sIdx) => ({
+                slotId: String(s?.slotId || `f${fIdx + 1}_s${sIdx}`),
+                roomType: s?.roomType ? String(s.roomType) : null,
+                level: Math.max(0, Math.min(3, Math.floor(safeNum(s?.level, 0)))),
+              }))
+              : [],
+          }))
+          : [],
+      };
+    })
+    : base.buildings;
+
+  const out = {
+    ...base,
+    v: SAVE_VERSION,
+    gameVersion: typeof raw.gameVersion === 'string' ? raw.gameVersion : GAME_VERSION,
+    seed: (safeNum(raw.seed, base.seed) >>> 0) || base.seed,
+    rngState: (safeNum(raw.rngState, base.rngState) >>> 0) || base.rngState,
+    seq: Math.max(10, Math.floor(safeNum(raw.seq, base.seq))),
+    day: Math.max(1, Math.floor(safeNum(raw.day, 1))),
+    week: Math.max(1, Math.floor(safeNum(raw.week, 1))),
+    dayOfWeek: clamp(Math.floor(safeNum(raw.dayOfWeek, 1)), 1, 7),
+    cash: Math.max(0, Math.round(safeNum(raw.cash, base.cash))),
+    reputation: Number(clamp(safeNum(raw.reputation, base.reputation), 1.0, 5.0).toFixed(2)),
+    pageRisk: clamp(Math.round(safeNum(raw.pageRisk, base.pageRisk)), 0, 100),
+    inspectRisk: clamp(Math.round(safeNum(raw.inspectRisk, base.inspectRisk)), 0, 100),
+    activeBuildingId: typeof raw.activeBuildingId === 'string' ? raw.activeBuildingId : 'main_clinic',
+    activeFloor: clamp(Math.floor(safeNum(raw.activeFloor, 1)), 1, 2),
+    buildings,
+    stock,
+    mysteryCrates: Array.isArray(raw.mysteryCrates) ? raw.mysteryCrates.slice(0, 12) : [],
+    staff: Array.isArray(raw.staff)
+      ? raw.staff.slice(0, 16).map((s, i) => ({
+        id: String(s?.id || `stf_${i}`),
+        name: String(s?.name || 'พนักงานคลินิก'),
+        roleId: String(s?.roleId || 'junior_doc'),
+        roleName: String(s?.roleName || 'หมอลูกมือ'),
+        slotId: String(s?.slotId || 'f1_s1'),
+        roomType: String(s?.roomType || 'inject_room'),
+        traitId: String(s?.traitId || 'light_hand'),
+        traitName: String(s?.traitName || 'มือเบา'),
+        weeklyWage: Math.max(0, Math.round(safeNum(s?.weeklyWage, 1000))),
+      }))
+      : [],
+    pendingReviews: Array.isArray(raw.pendingReviews) ? raw.pendingReviews.slice(0, 12) : [],
+    reviews: Array.isArray(raw.reviews) ? raw.reviews.slice(0, 30) : [],
+    delayedReviews: Array.isArray(raw.delayedReviews)
+      ? raw.delayedReviews.slice(0, 20).map((d, i) => ({
+        id: String(d?.id || `dly_${i}`),
+        dueDay: Math.max(1, Math.floor(safeNum(d?.dueDay, safeNum(raw.day, 1) + 3))),
+        clientName: String(d?.clientName || 'ลูกค้าเก่า'),
+        gradeName: String(d?.gradeName || 'ของหิ้ว'),
+        courseName: String(d?.courseName || 'คอร์สคลินิก'),
+        severity: d?.severity === 'high' ? 'high' : 'medium',
+      }))
+      : [],
+    album: Array.isArray(raw.album) ? raw.album.slice(0, 24) : [],
+    christmasCompletedIds: Array.isArray(raw.christmasCompletedIds)
+      ? [...new Set(raw.christmasCompletedIds.map(String))].slice(0, 5)
+      : [],
+    christmasRewardClaimed: Boolean(raw.christmasRewardClaimed),
+    lightsUnlocked: Boolean(raw.lightsUnlocked),
+    pinUsedWeek: Math.max(0, Math.floor(safeNum(raw.pinUsedWeek, 0))),
+    activeConsult: raw.activeConsult && typeof raw.activeConsult === 'object' ? raw.activeConsult : null,
+    activeCase: raw.activeCase && typeof raw.activeCase === 'object' ? raw.activeCase : null,
+    lastResult: raw.lastResult && typeof raw.lastResult === 'object' ? raw.lastResult : null,
+    dailyRepDeal: raw.dailyRepDeal && typeof raw.dailyRepDeal === 'object' ? raw.dailyRepDeal : base.dailyRepDeal,
+    stats: {
+      casesDone: Math.max(0, Math.floor(safeNum(raw.stats?.casesDone, 0))),
+      perfectCases: Math.max(0, Math.floor(safeNum(raw.stats?.perfectCases, 0))),
+      funnyFails: Math.max(0, Math.floor(safeNum(raw.stats?.funnyFails, 0))),
+      rejectedCases: Math.max(0, Math.floor(safeNum(raw.stats?.rejectedCases, 0))),
+      totalRevenue: Math.max(0, Math.round(safeNum(raw.stats?.totalRevenue, 0))),
+      totalProfit: Math.round(safeNum(raw.stats?.totalProfit, 0)),
+      staffFixedCases: Math.max(0, Math.floor(safeNum(raw.stats?.staffFixedCases, 0))),
+    },
+  };
+
+  return out;
+}
+
+export function serializeState(state) {
+  const clean = normalizeState(state);
+  return JSON.stringify(clean);
+}
+
+export function getSaveByteLength(state) {
+  const json = serializeState(state);
+  if (typeof Buffer !== 'undefined') return Buffer.byteLength(json, 'utf8');
+  return new TextEncoder().encode(json).length;
+}
+
+export function saveGame(state, storage = null) {
+  const store = getSafeStorage(storage);
+  if (!store) return { ok: false, error: 'STORAGE_UNAVAILABLE' };
+  try {
+    const prev = store.getItem(SAVE_KEY);
+    if (prev) {
+      try { store.setItem(SAVE_BAK_KEY, prev); } catch {}
+    }
+    const payload = serializeState(state);
+    store.setItem(SAVE_KEY, payload);
+    return { ok: true, bytes: payload.length };
+  } catch (err) {
+    return { ok: false, error: String(err?.message || 'SAVE_FAILED') };
+  }
+}
+
+export function loadGame(data = null, storage = null) {
+  const store = getSafeStorage(storage);
+  if (!store) return { ok: false, restoredFromBackup: false, state: createInitialState(20261225, data) };
+  try {
+    const raw = store.getItem(SAVE_KEY);
+    if (raw) {
+      return { ok: true, restoredFromBackup: false, state: normalizeState(JSON.parse(raw), data) };
+    }
+  } catch {
+    // Fall through to backup slot
+  }
+  try {
+    const bak = store.getItem(SAVE_BAK_KEY);
+    if (bak) {
+      return { ok: true, restoredFromBackup: true, state: normalizeState(JSON.parse(bak), data) };
+    }
+  } catch {}
+  return { ok: false, restoredFromBackup: false, state: createInitialState(20261225, data) };
+}
+
+export function clearSave(storage = null) {
+  const store = getSafeStorage(storage);
+  if (!store) return false;
+  try {
+    store.removeItem(SAVE_KEY);
+    store.removeItem(SAVE_BAK_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function exportSaveCode(state) {
+  const json = serializeState(state);
+  return `${TRANSFER_PREFIX}${utf8ToBase64Url(json)}`;
+}
+
+export function importSaveCode(code, data = null) {
+  const str = String(code || '').trim();
+  if (!str.startsWith(TRANSFER_PREFIX)) {
+    return { ok: false, error: 'INVALID_PREFIX' };
+  }
+  try {
+    const rawJson = base64UrlToUtf8(str.slice(TRANSFER_PREFIX.length));
+    const parsed = JSON.parse(rawJson);
+    if (!parsed || typeof parsed !== 'object') return { ok: false, error: 'INVALID_PAYLOAD' };
+    return { ok: true, state: normalizeState(parsed, data) };
+  } catch {
+    return { ok: false, error: 'DECODE_FAILED' };
+  }
+}

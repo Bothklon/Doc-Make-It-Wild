@@ -1,0 +1,140 @@
+{
+  "modes": {
+    "inject": { "id": "inject", "label": "ฉีด", "roomType": "inject_room", "shortHint": "แตะวงเป้าตามจังหวะ" },
+    "incision": { "id": "incision", "label": "ลงมีด", "roomType": "incision_room", "shortHint": "ลากนิ้วตามเส้นรอยปะโค้ง" },
+    "surgery": { "id": "surgery", "label": "ผ่าตัด", "roomType": "surgery_room", "shortHint": "วางทรง + คุมเกจ + แปะเทปดาว" }
+  },
+  "courses": [
+    {
+      "id": "inj_promo",
+      "mode": "inject",
+      "tier": "flash_promo",
+      "name": "โปรไฟไหม้ดึงคิว · จิ้มหน้าตึง",
+      "shortName": "โปรไฟไหม้ (ฉีด)",
+      "price": 1400,
+      "expectedGrade": 3,
+      "expectedStars": 3.0,
+      "desc": "ราคาดึงคิว กำไรบางแต่ปิดดีลง่าย"
+    },
+    {
+      "id": "inj_std",
+      "mode": "inject",
+      "tier": "standard",
+      "name": "คอร์สมาตรฐาน · โบ+ฟิลเลอร์ตรงปก",
+      "shortName": "มาตรฐาน (ฉีด)",
+      "price": 3000,
+      "expectedGrade": 4,
+      "expectedStars": 3.8,
+      "desc": "ยอดนิยมประจำคลินิก คาดหวังของแท้มาตรฐาน"
+    },
+    {
+      "id": "inj_gold",
+      "mode": "inject",
+      "tier": "gold_vip",
+      "name": "คอร์สกล่องทองพรีเมียม · ออร่าอัพกูจอง",
+      "shortName": "กล่องทอง (ฉีด)",
+      "price": 5800,
+      "expectedGrade": 5,
+      "expectedStars": 4.4,
+      "desc": "ราคาแรง กำไรหนัก ลูกค้าจับตาเกรดของเป็นพิเศษ"
+    },
+    {
+      "id": "inc_promo",
+      "mode": "incision",
+      "tier": "flash_promo",
+      "name": "โปรไฟไหม้ · กรีดชั้นตาด่วน",
+      "shortName": "โปรไฟไหม้ (ลงมีด)",
+      "price": 2800,
+      "expectedGrade": 3,
+      "expectedStars": 3.0,
+      "desc": "ราคาโปรเรียกแขก ต้องระวังรอยปะเบี้ยว"
+    },
+    {
+      "id": "inc_std",
+      "mode": "incision",
+      "tier": "standard",
+      "name": "คอร์สมาตรฐาน · เก็บใต้ตา+ชั้นตาคม",
+      "shortName": "มาตรฐาน (ลงมีด)",
+      "price": 5400,
+      "expectedGrade": 4,
+      "expectedStars": 3.8,
+      "desc": "งานละเอียดมาตรฐานคลินิก"
+    },
+    {
+      "id": "inc_gold",
+      "mode": "incision",
+      "tier": "gold_vip",
+      "name": "คอร์สกล่องทองพรีเมียม · ตาหวานไร้รอยปะ",
+      "shortName": "กล่องทอง (ลงมีด)",
+      "price": 9200,
+      "expectedGrade": 5,
+      "expectedStars": 4.4,
+      "desc": "แพ็กเกจตัวท็อป เน้นงานเนียนวิ้ง"
+    },
+    {
+      "id": "sur_promo",
+      "mode": "surgery",
+      "tier": "flash_promo",
+      "name": "โปรไฟไหม้ · เสริมดั้งด่วนทันนัด",
+      "shortName": "โปรไฟไหม้ (ผ่าตัด)",
+      "price": 5200,
+      "expectedGrade": 3,
+      "expectedStars": 3.1,
+      "desc": "โปรแรงเปิดบิลไว เน้นทำรอบ"
+    },
+    {
+      "id": "sur_std",
+      "mode": "surgery",
+      "tier": "standard",
+      "name": "คอร์สมาตรฐาน · ปรับทรงหน้าวีไลน์",
+      "shortName": "มาตรฐาน (ผ่าตัด)",
+      "price": 9800,
+      "expectedGrade": 4,
+      "expectedStars": 3.9,
+      "desc": "คอร์สผ่าตัดหลัก รายได้ดีและชื่อเสียงพุ่ง"
+    },
+    {
+      "id": "sur_gold",
+      "mode": "surgery",
+      "tier": "gold_vip",
+      "name": "คอร์สกล่องทองพรีเมียม · รีเฟซระดับไอดอล",
+      "shortName": "กล่องทอง (ผ่าตัด)",
+      "price": 16200,
+      "expectedGrade": 5,
+      "expectedStars": 4.5,
+      "desc": "คอร์สเรือธงอัพกูจอง พลาดทีมีสิทธิ์ขึ้นเพจแฉ"
+    }
+  ],
+  "pitchStyles": [
+    {
+      "id": "direct",
+      "label": "จัดตรงจุด",
+      "tone": "green",
+      "priceMult": 1.0,
+      "expectDelta": 0,
+      "acceptBonus": 20,
+      "pageRiskDelta": 0,
+      "note": "ตรงไปตรงมา ปิดดีลง่าย ปลอดภัย"
+    },
+    {
+      "id": "upsell",
+      "label": "อัพแพ็กเกจ",
+      "tone": "yellow",
+      "priceMult": 1.25,
+      "expectDelta": 0.3,
+      "acceptBonus": 0,
+      "pageRiskDelta": 2,
+      "note": "บวกเพิ่ม 25% ลูกค้าคาดหวังสูงขึ้นนิด"
+    },
+    {
+      "id": "hard_sell",
+      "label": "ป้ายยาจัดหนัก",
+      "tone": "red",
+      "priceMult": 1.55,
+      "expectDelta": 0.65,
+      "acceptBonus": -18,
+      "pageRiskDelta": 6,
+      "note": "ฟันราคา +55% แต่เสี่ยงโดนแฉถ้างานไม่เป๊ะ"
+    }
+  ]
+}

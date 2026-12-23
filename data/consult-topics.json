@@ -1,0 +1,160 @@
+{
+  "secretLabels": {
+    "urgent_tonight": "รีบใช้หน้าคืนนี้",
+    "sensitive_swelling": "แพ้ง่าย / บวมง่าย",
+    "hiding_from_partner": "แอบแฟนมาทำ",
+    "high_budget": "งบหนาพร้อมเปย์",
+    "tight_budget": "งบจำกัด",
+    "box_checker": "สายขอดูกล่อง / สแกน QR",
+    "influencer_leak": "สายแฉ / อินฟลู",
+    "undercover_inspector": "สายตรวจนอกเครื่องแบบ",
+    "rival_spy": "ลูกค้าร้านคู่แข่ง",
+    "repeat_fixer": "เคยแก้มาแล้วหลายรอบ"
+  },
+  "topics": [
+    {
+      "id": "ask_goal",
+      "label": "ถามทรงหน้าที่อยากได้",
+      "patienceCost": 10,
+      "secretOnly": false,
+      "targetSecrets": ["urgent_tonight", "repeat_fixer"],
+      "replyHit": "อยากได้แบบเป๊ะเลยค่ะ เพราะจริง ๆ มีเรื่องต้องใช้หน้าด่วน/เคยแก้มาก่อน",
+      "replyMiss": "ขอแค่ดูสดใสขึ้นนิดนึง ไม่ต้องเปลี่ยนจนเพื่อนจำไม่ได้ก็พอครับ"
+    },
+    {
+      "id": "ask_budget",
+      "label": "เลียบ ๆ เคียง ๆ ถามงบในใจ",
+      "patienceCost": 14,
+      "secretOnly": false,
+      "targetSecrets": ["high_budget", "tight_budget"],
+      "replyHit": "พูดตรง ๆ เรื่องงบของผมก็ตามที่เห็นเลยครับ ไม่ต้องอ้อมค้อม",
+      "replyMiss": "งบกลาง ๆ ครับ ขอแค่คุ้มค่ากับราคาคอร์สก็โอเคแล้ว"
+    },
+    {
+      "id": "ask_allergy",
+      "label": "เช็กประวัติแพ้ยา / บวมง่าย",
+      "patienceCost": 10,
+      "secretOnly": false,
+      "targetSecrets": ["sensitive_swelling"],
+      "replyHit": "จริง ๆ เป็นคนผิวบางบวมง่ายมากค่ะ ขอของแท้เบา ๆ นะหมอ",
+      "replyMiss": "ปกติผิวถึกอยู่ครับ ไม่ค่อยแพ้อะไรง่าย ๆ หรอก"
+    },
+    {
+      "id": "ask_history",
+      "label": "ถามว่าเคยทำคลินิกอื่นมาก่อนไหม",
+      "patienceCost": 15,
+      "secretOnly": false,
+      "targetSecrets": ["repeat_fixer", "rival_spy"],
+      "replyHit": "เอ่อ...ก็เคยผ่านมาหลายที่อยู่เหมือนกันครับ เลยพอรู้แกวคลินิกแถวนี้",
+      "replyMiss": "เพิ่งมาลองที่คลินิกหมอเป็นที่แรกเลยค่ะ ตื่นเต้นมาก"
+    },
+    {
+      "id": "ask_schedule",
+      "label": "ถามตารางงานช่วง 3-7 วันนี้",
+      "patienceCost": 12,
+      "secretOnly": false,
+      "targetSecrets": ["urgent_tonight", "hiding_from_partner"],
+      "replyHit": "มีนัดสำคัญติดกันเลยครับ ห้ามมีรอยช้ำหรือบวมนานเด็ดขาด!",
+      "replyMiss": "ช่วงนี้ทำงานอยู่บ้านครับ พักฟื้นได้สบาย ๆ หลายวัน"
+    },
+    {
+      "id": "ask_brand_care",
+      "label": "หยั่งเชิงว่าซีเรียสเรื่องกล่องยาไหม",
+      "patienceCost": 18,
+      "secretOnly": false,
+      "targetSecrets": ["box_checker", "undercover_inspector"],
+      "replyHit": "ซีเรียสมากครับ ก่อนทำต้องให้ดูกล่องแกะซีลต่อหน้าและเช็กมาตรฐานได้",
+      "replyMiss": "ไม่ค่อยรู้เรื่องยี่ห้อหรอกค่ะ เชื่อมือหมอจัดให้เลย"
+    },
+    {
+      "id": "ask_social",
+      "label": "ชวนคุยเรื่องเพจรีวิวและโซเชียล",
+      "patienceCost": 16,
+      "secretOnly": false,
+      "targetSecrets": ["influencer_leak", "rival_spy"],
+      "replyHit": "ปกติชอบอัปสตอรี่รีวิวตลอดครับ ถ้าร้านไหนทำพังคนติดตามผมรู้ไวแน่",
+      "replyMiss": "ไม่ค่อยเล่นโซเชียลเท่าไรครับ เน้นทำเงียบ ๆ สวยคนเดียว"
+    },
+    {
+      "id": "secret_deadline",
+      "label": "[ลับ] จี้ถามเรื่องนัดด่วนคืนนี้",
+      "patienceCost": 18,
+      "secretOnly": true,
+      "targetSecrets": ["urgent_tonight"],
+      "replyHit": "ตาไวจังหมอ! ใช่ค่ะ ต้องใช้หน้าคืนนี้จริง ๆ ถ้าบวมหรือเบี้ยวคือจบเห่!",
+      "replyMiss": "เปล่าหรอกค่ะ แค่พกติดกระเป๋าไว้เฉย ๆ"
+    },
+    {
+      "id": "secret_allergy",
+      "label": "[ลับ] ทักเรื่องผิวแดงและเจลประคบ",
+      "patienceCost": 14,
+      "secretOnly": true,
+      "targetSecrets": ["sensitive_swelling"],
+      "replyHit": "ยอมรับก็ได้ค่ะว่าบวมง่ายมาก ขอของดี ๆ หน่อยนะหมอ",
+      "replyMiss": "แค่อากาศร้อนนิดหน่อยค่ะ ไม่มีอะไร"
+    },
+    {
+      "id": "secret_budget_flex",
+      "label": "[ลับ] ส่องของใช้แล้วลองเสนอแพ็กเกจตรงงบ",
+      "patienceCost": 16,
+      "secretOnly": true,
+      "targetSecrets": ["high_budget", "tight_budget"],
+      "replyHit": "รู้ทันงบผมจนได้นะหมอ ถ้าจัดคอร์สให้เหมาะผมพร้อมเคาะเลย",
+      "replyMiss": "อย่าเพิ่งรีบประเมินจากของนอกกายสิครับหมอ"
+    },
+    {
+      "id": "secret_hiding",
+      "label": "[ลับ] แซวเบา ๆ เรื่องแอบคนที่บ้านมา",
+      "patienceCost": 22,
+      "secretOnly": true,
+      "targetSecrets": ["hiding_from_partner"],
+      "replyHit": "ชู่ว์! อย่าเสียงดังสิหมอ ขอเนียนที่สุด ห้ามมีเทปแปะเด่นกลับบ้านนะ!",
+      "replyMiss": "ไม่ได้แอบใครสักหน่อยครับ แค่ไม่ชอบเล่าให้ใครฟัง"
+    },
+    {
+      "id": "secret_qr_scan",
+      "label": "[ลับ] ขอดูแอปสแกน QR / ลิสต์เลข อย.",
+      "patienceCost": 22,
+      "secretOnly": true,
+      "targetSecrets": ["box_checker"],
+      "replyHit": "ใช่เลยค่ะ หนูเช็กกล่องทุกเคส ถ้าคลินิกใช้ของแท้ก็ไม่ต้องกลัวจริงไหมคะ",
+      "replyMiss": "แค่เปิดค้างไว้ตอนจ่ายเงินร้านกาแฟเฉย ๆ ครับ"
+    },
+    {
+      "id": "secret_social",
+      "label": "[ลับ] ถามตรง ๆ ว่าเป็นอินฟลู/สายรีวิวใช่ไหม",
+      "patienceCost": 24,
+      "secretOnly": true,
+      "targetSecrets": ["influencer_leak"],
+      "replyHit": "แหม ดูออกด้วย! ถ้าทำออกมาปังเดี๋ยวรีวิวให้ฟรี แต่ถ้าพังก็รีวิวตามจริงนะ",
+      "replyMiss": "แค่ชอบถ่ายรูปเล่นเฉย ๆ ค่ะ ไม่ใช่คนดังอะไร"
+    },
+    {
+      "id": "secret_inspector",
+      "label": "[ลับ] ทักเรื่องสายคล้องบัตรในอกเสื้อ",
+      "patienceCost": 28,
+      "secretOnly": true,
+      "targetSecrets": ["undercover_inspector"],
+      "replyHit": "สังเกตดีมากครับ...เอาเป็นว่าถ้าคลินิกใช้ของแท้มี อย. ก็ไม่มีอะไรต้องห่วง",
+      "replyMiss": "บัตรจอดรถตึกแถวนี้ครับหมอ คิดมากไปแล้ว"
+    },
+    {
+      "id": "secret_rival",
+      "label": "[ลับ] ทักถุงกระดาษร้านคู่แข่ง",
+      "patienceCost": 26,
+      "secretOnly": true,
+      "targetSecrets": ["rival_spy"],
+      "replyHit": "อุ๊ย ตาดีนะยะ! ก็แค่แวะมาเทียบฝีมือดูว่าคลินิกใหม่จะรอดไหม",
+      "replyMiss": "แค่ยืมถุงเพื่อนมาใส่ของเฉย ๆ ค่ะ"
+    },
+    {
+      "id": "secret_history",
+      "label": "[ลับ] ส่องรอยปะเก่าแล้วถามจำนวนรอบที่เคยแก้",
+      "patienceCost": 20,
+      "secretOnly": true,
+      "targetSecrets": ["repeat_fixer"],
+      "replyHit": "แก้มาสามรอบแล้วครับหมอ รอบนี้ขอจบสวย ๆ ทีเดียวพอ!",
+      "replyMiss": "รอยเดิมตั้งแต่วัยรุ่นครับ ไม่ใช่รอยทำหน้าหรอก"
+    }
+  ]
+}
