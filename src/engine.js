@@ -20,7 +20,7 @@ import {
 
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
-export const GAME_VERSION = '0.2.1';
+export const GAME_VERSION = '0.2.2';
 export const SAVE_VERSION = 1;
 
 export const GRADE_IDS = Object.freeze([
@@ -1605,6 +1605,86 @@ export function applyExcuse(state, data, excuseId) {
 /* ===========================
  * STAFF & OPTION B REVIEW QUEUE
  * =========================== */
+
+/* ---------- Staff tab: pure read-only helpers ---------- */
+
+/** Head count, weekly payroll and tray size. Pending count is the same number the dock badge shows. */
+export function getStaffOverview(state) {
+  const team = Array.isArray(state?.staff) ? state.staff : [];
+  const pending = Array.isArray(state?.pendingReviews) ? state.pendingReviews : [];
+  return {
+    count: team.length,
+    weeklyWages: team.reduce((sum, s) => sum + Math.max(0, safeNum(s?.weeklyWage, 0)), 0),
+    pendingCount: pending.length,
+    goodPendingCount: pending.filter((p) => safeNum(p?.stars, 0) >= 4).length,
+  };
+}
+
+/** Mirrors the checks of hireStaff (room first, then cash) without touching state. */
+export function getHireOffer(state, data, roleId) {
+  const role = (data?.staff?.roles || []).find((r) => r.id === roleId);
+  if (!role) return null;
+  const hasRoom = getAllSlots(state).some((x) => role.assignedRoomTypes.includes(x.slot.roomType));
+  const hireCost = Math.max(0, Math.round(safeNum(role.hireCost, 2000)));
+  const shortBy = Math.max(0, hireCost - safeNum(state?.cash, 0));
+  const wages = (data?.staff?.traits || []).map((t) => Math.round(safeNum(role.weeklyWage, 1000) * safeNum(t.wageMult, 1)));
+  const facts = {
+    junior_doc: 'รับเคสเอง 1 เคสต่อวัน · ผลงานขึ้นกับนิสัย',
+    clinic_sales: '1 คนเปิด 1 ข้อ · 2 คนขึ้นไปเปิด 2 ข้อ',
+    nurse_assist: 'คนเดียวช่วยได้ทุกโหมด · จ้างเพิ่มผลไม่ซ้อน',
+    pr_admin: 'เพจแฉ -4% ทุกครั้งที่ขึ้นวันใหม่',
+  };
+  return {
+    roleId,
+    status: !hasRoom ? 'locked' : (shortBy > 0 ? 'no_cash' : 'ready'),
+    requiredRooms: role.assignedRoomTypes.map((t) => String(data?.buildings?.roomTypes?.[t]?.shortName || '').replace(/^ห้อง/u, '')).filter(Boolean),
+    hireCost,
+    shortBy,
+    wageMin: Math.min(...wages),
+    wageMax: Math.max(...wages),
+    hiredCount: (state?.staff || []).filter((s) => s.roleId === roleId).length,
+    fact: facts[roleId] || '',
+  };
+}
+
+/** Only junior doctors produce scored work, so only they get a score/swap line. */
+export function getStaffTraitPerk(data, member) {
+  if (member?.roleId !== 'junior_doc') return '';
+  const trait = (data?.staff?.traits || []).find((t) => t.id === member.traitId);
+  if (!trait) return '';
+  const bonus = safeNum(trait.scoreBonus, 0);
+  const parts = [bonus === 0 ? 'คะแนนงานมาตรฐาน' : `คะแนนงาน ${bonus > 0 ? '+' : ''}${bonus}`];
+  if (safeNum(trait.swapChance, 0) > 0) parts.push(`แอบใช้ของหิ้ว ${Math.round(trait.swapChance * 100)}%`);
+  return parts.join(' · ');
+}
+
+/** Re-voices the excuse from staff.json so older saves also match the staff member's gender. */
+export function getStaffExcuseLine(data, item) {
+  const trait = (data?.staff?.traits || []).find((t) => t.name === item?.staffTrait);
+  return formatStaffLine(data, item?.staffName, trait?.excuse || item?.staffExcuse || 'ทำเต็มที่แล้ว{ka}หมอ', item?.mode);
+}
+
+/** What each tray decision will really change, using the same formulas and clamps as the actions below. */
+export function getPendingReviewPreview(state, item) {
+  const price = safeNum(item?.agreedPrice, 0);
+  const cost = safeNum(item?.effectiveCost, 0);
+  const rep = safeNum(state?.reputation, 1);
+  const risk = safeNum(state?.pageRisk, 0);
+  const repStep = item?.stars >= 4 ? 0.06 : item?.stars === 3 ? 0 : -0.15;
+  const riskStep = item?.swappedByStaff ? 7 : (item?.stars <= 2 ? 5 : 0);
+  const riskDelta = (step) => clamp(risk + step, 0, 100) - risk;
+  const refund = Math.round(price * 0.35);
+  return {
+    approve: {
+      cash: Math.max(0, price - cost),
+      repDelta: Number((Number(clamp(rep + repStep, 1.0, 5.0).toFixed(2)) - rep).toFixed(2)),
+      pageRiskDelta: riskDelta(riskStep),
+      delayedBacklash: Boolean(item?.swappedByStaff),
+    },
+    fix: { cash: price, bonus: 800 },
+    excuse: { refund, cash: Math.max(0, price - cost - refund), pageRiskDelta: riskDelta(-2) },
+  };
+}
 
 export function hireStaff(state, data, roleId, slotId = null, forcedTraitId = null) {
   const role = (data?.staff?.roles || []).find((r) => r.id === roleId);

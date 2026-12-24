@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -41,6 +42,14 @@ import {
   completeProcedure,
   applyExcuse,
   hireStaff,
+  fireStaff,
+  approvePendingReview,
+  excusePendingReview,
+  getStaffOverview,
+  getHireOffer,
+  getStaffTraitPerk,
+  getStaffExcuseLine,
+  getPendingReviewPreview,
   advanceDay,
   approveAllGoodPending,
   startFixPendingReview,
@@ -73,6 +82,7 @@ import {
   generateLookFromArchetype,
   pickClientAppearance,
   resolveClientLook,
+  resolveStaffLook,
   buildArchetypesById,
   buildClientsById,
   MAX_RECENT_SPAWN_KEYS,
@@ -99,7 +109,7 @@ test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () 
   const a = createInitialState(20261225, data);
   const b = createInitialState(20261225, data);
   assert.deepEqual(a, b);
-  assert.equal(a.gameVersion, '0.2.1');
+  assert.equal(a.gameVersion, '0.2.2');
   assert.equal(GAME_TITLE, 'หมอ....ทำหน้าให้มันส์หน่อย');
   assert.equal(GAME_TITLE_EN, 'Doc, Make It Wild!');
   assert.ok(Number.isFinite(a.cash) && a.cash > 0);
@@ -416,15 +426,15 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   const sw = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
-  assert.equal(pkg.version, '0.2.1');
-  assert.equal(ver.version, '0.2.1');
-  assert.equal(wn.version, '0.2.1');
-  assert.equal(GAME_VERSION, '0.2.1');
-  assert.ok(html.includes('content="0.2.1"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.2.1'"));
-  assert.equal(ver.cache, 'dmiw-v0.2.1');
-  assert.equal(wn.cache, 'dmiw-v0.2.1');
-  assert.ok(html.includes('?v=0.2.1'));
+  assert.equal(pkg.version, '0.2.2');
+  assert.equal(ver.version, '0.2.2');
+  assert.equal(wn.version, '0.2.2');
+  assert.equal(GAME_VERSION, '0.2.2');
+  assert.ok(html.includes('content="0.2.2"'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.2.2'"));
+  assert.equal(ver.cache, 'dmiw-v0.2.2');
+  assert.equal(wn.cache, 'dmiw-v0.2.2');
+  assert.ok(html.includes('?v=0.2.2'));
   assert.ok(sw.includes('./src/clinic-svg.js'));
   assert.ok(sw.includes('./src/dialogue.js'));
   assert.ok(sw.includes('./src/character-gen.js'));
@@ -1618,4 +1628,151 @@ test('29. stock tab: buySupply cash/stock math, low-stock flag, Lv.3 lock, no ne
   assert.equal(hasUnreadRepDeal(b), true);
   assert.equal(buyRepDeal(b, data).ok, true);
   assert.equal(hasUnreadRepDeal(b), false);
+});
+
+/* ===========================
+ * v0.2.2 STAFF TAB & TRIAGE
+ * =========================== */
+
+const NAME_GENDER = data.staff.nameGender;
+
+function makePending(overrides = {}) {
+  return {
+    id: 'pnd_t', day: 1, staffId: 'stf_t', staffName: 'หมอพลอย', staffTrait: 'มือเบา', staffExcuse: 'x',
+    clientId: 'cli_office_bride', displayName: 'คุณแป้ง', clientName: 'คุณแป้ง', mode: 'inject', courseId: 'inj_std', courseName: 'มาตรฐาน (ฉีด)',
+    agreedPrice: 3000, usedGradeId: 'clinic_std', usedGradeName: 'ของแท้คลินิกมาตรฐาน', swappedByStaff: false, effectiveCost: 850,
+    score: 80, stars: 4, faceMood: 'glow', failStyle: null, ...overrides,
+  };
+}
+
+test('30. resolveStaffLook: deterministic, follows nameGender, neutral names stay neutral, no festive/VIP props, client generator untouched', () => {
+  const banned = /santa|reindeer|festive|vip/i;
+  const seen = new Set();
+  for (const name of data.staff.namePool) {
+    for (const role of data.staff.roles) {
+      for (let i = 0; i < 12; i += 1) {
+        const member = { id: `stf_${i}`, name, roleId: role.id };
+        const frozen = structuredClone(member);
+        const look = resolveStaffLook(member, data.archetypes, NAME_GENDER);
+        assert.deepEqual(look, resolveStaffLook(member, buildArchetypesById(data.archetypes), NAME_GENDER));
+        assert.deepEqual(member, frozen, 'staff record must not be changed');
+        assert.equal(look.gender, NAME_GENDER[name] || 'neutral');
+        assert.ok(!banned.test(JSON.stringify(Object.values(look))), JSON.stringify(look));
+        assert.equal(look.festiveProp, null);
+        assert.equal(look.facialMark, 'none');
+        assert.ok(SKIN_TONES[look.skinTone]);
+        if (look.gender === 'neutral') assert.ok(['bob', 'curly', 'messy'].includes(look.hairStyle));
+        seen.add(`${look.hairStyle}|${look.hairColor}|${look.skinTone}`);
+      }
+    }
+  }
+  assert.ok(seen.size > 20, 'portraits must vary');
+  for (const name of ['พี่เบนซ์', 'น้องบีม']) assert.equal(NAME_GENDER[name], undefined);
+  assert.equal(resolveStaffLook(null, null).gender, 'neutral');
+  // Hash of the v0.2.1 client generator output, so an accidental change to it is caught
+  const looks = [];
+  for (const c of data.clients.clients.filter((x) => x.archetypeId)) for (let i = 0; i < 20; i += 1) looks.push(pickClientAppearance(c, data.archetypes, i * 977 + 5));
+  assert.equal(createHash('sha256').update(JSON.stringify(looks)).digest('hex').slice(0, 16), '3372dc50d75a3f46');
+});
+
+test('31. staff tab copy: gender-correct excuses (old saves too), no tokens, no raw mode ids, no native dialogs, scoped CSS guardrails', () => {
+  for (const name of data.staff.namePool) {
+    for (const t of data.staff.traits) {
+      for (const mode of DIALOGUE_MODES) {
+        const line = getStaffExcuseLine(data, makePending({ staffName: name, staffTrait: t.name, staffExcuse: 'หนูทำเต็มที่แล้วครับ {ka}', mode }));
+        assertSafeText(line, `${name} ${t.id}`);
+        assertModeClean(line, mode, name);
+        const g = NAME_GENDER[name];
+        if (g) assertGenderClean(line, g, name);
+        else assert.ok(!/ครับ|ค่ะ|คะ|ผม|หนู/u.test(line), `neutral voice: ${line}`);
+      }
+      const perk = getStaffTraitPerk(data, { roleId: 'junior_doc', traitId: t.id });
+      assertSafeText(perk, t.id);
+      assert.equal(getStaffTraitPerk(data, { roleId: 'pr_admin', traitId: t.id }), '');
+    }
+  }
+  const s = createInitialState(30, data);
+  for (const r of data.staff.roles) {
+    const o = getHireOffer(s, data, r.id);
+    assertSafeText(o.fact, r.id);
+    for (const room of o.requiredRooms) assertSafeText(room, r.id);
+  }
+  const ui = readFileSync(resolve(ROOT, 'src/ui.js'), 'utf8');
+  const src = ui.slice(ui.indexOf('function renderStaffTab()'), ui.indexOf('function renderReviewsTab()'))
+    + ui.slice(ui.indexOf('function createStaffFace('), ui.indexOf('function openAccountModal()'));
+  assert.ok(src.length > 5000);
+  for (const need of ['resolveStaffLook(', 'resolveClientLook(', 'createSupplyBoxSvg(', 'getStaffExcuseLine(data', 'openFireStaffModal(', 'ถาดรอตรวจว่าง · เคสที่ลูกน้องทำจะเข้าที่นี่', 'ก่อนทำ', 'หลังทำ']) assert.ok(src.includes(need), need);
+  for (const word of ['confirm(', 'alert(', '.innerHTML', 'requestAnimationFrame', '...\'', '…', 'item.staffExcuse']) assert.ok(!src.includes(word), word);
+  assert.ok(!/text: [^\n]*\$\{(mode|p\.mode|item\.mode)\}/.test(src));
+  const css = readFileSync(resolve(ROOT, 'src/paper.css'), 'utf8');
+  const staffCss = css.slice(css.indexOf('/* Tab: Staff & Pending Triage (v0.2.2)'));
+  assert.ok(staffCss.includes('.triage-sheet'));
+  assert.ok(!/filter|blur|--border-ink|will-change|ellipsis/.test(staffCss));
+  for (const m of staffCss.matchAll(/line-height: ([\d.]+);/g)) assert.ok(Number(m[1]) >= 1.45);
+});
+
+test('32. staff tab: hire/fire/triage previews match the real cash, staff, badge, and risk changes with no negative cash or NaN', () => {
+  const s = createInitialState(31, data);
+  const frozen = structuredClone(s);
+  assert.deepEqual(getStaffOverview(s), { count: 0, weeklyWages: 0, pendingCount: 0, goodPendingCount: 0 });
+  for (const r of data.staff.roles) {
+    const o = getHireOffer(s, data, r.id);
+    const trial = structuredClone(s);
+    const res = hireStaff(trial, data, r.id);
+    assert.equal(res.ok, o.status === 'ready', r.id);
+    if (res.ok) {
+      assert.equal(trial.cash, s.cash - o.hireCost);
+      assert.ok(res.member.weeklyWage >= o.wageMin && res.member.weeklyWage <= o.wageMax);
+      assert.equal(getStaffOverview(trial).weeklyWages, res.member.weeklyWage);
+      assert.equal(getHireOffer(trial, data, r.id).hiredCount, 1);
+      const cash = trial.cash;
+      assert.equal(fireStaff(trial, res.member.id).ok, true);
+      assert.equal(trial.cash, cash, 'firing is free and gives no refund');
+      assert.equal(getStaffOverview(trial).count, 0);
+    }
+  }
+  assert.deepEqual(s, frozen, 'helpers must be read-only');
+  assert.equal(getHireOffer(s, data, 'pr_admin').status, 'locked');
+  assert.equal(hireStaff(structuredClone(s), data, 'pr_admin').error, 'NO_ELIGIBLE_ROOM');
+  const poor = createInitialState(31, data);
+  poor.cash = 100;
+  const po = getHireOffer(poor, data, 'junior_doc');
+  assert.equal(po.status, 'no_cash');
+  assert.equal(po.shortBy, po.hireCost - 100);
+  assert.equal(hireStaff(poor, data, 'junior_doc').error, 'INSUFFICIENT_CASH');
+  assert.equal(poor.cash, 100);
+
+  for (const [rep, risk] of [[3.2, 40], [1, 0], [5, 99]]) {
+    for (const item of [makePending(), makePending({ stars: 3 }), makePending({ stars: 1 }), makePending({ stars: 2, swappedByStaff: true }), makePending({ effectiveCost: 9000 })]) {
+      const base = createInitialState(32, data);
+      base.reputation = rep;
+      base.pageRisk = risk;
+      base.pendingReviews = [item];
+      const view = getPendingReviewPreview(base, item);
+
+      const a = structuredClone(base);
+      assert.equal(approvePendingReview(a, data, item.id).ok, true);
+      assert.equal(a.cash - base.cash, view.approve.cash);
+      assert.equal(Number((a.reputation - rep).toFixed(2)), view.approve.repDelta);
+      assert.equal(a.pageRisk - risk, view.approve.pageRiskDelta);
+      assert.equal(a.delayedReviews.length > base.delayedReviews.length, view.approve.delayedBacklash);
+      assert.equal(getStaffOverview(a).pendingCount, 0);
+      assert.equal(approvePendingReview(a, data, item.id).ok, false);
+
+      const e = structuredClone(base);
+      assert.equal(excusePendingReview(e, data, item.id).net, view.excuse.cash);
+      assert.equal(e.cash - base.cash, view.excuse.cash);
+      assert.equal(e.pageRisk - risk, view.excuse.pageRiskDelta);
+      assert.equal(e.reputation, rep);
+
+      const x = structuredClone(base);
+      assert.equal(startFixPendingReview(x, data, item.id).ok, true);
+      assert.equal(getStaffOverview(x).pendingCount, 1, 'the case stays in the tray until the fix is finished');
+      const done = completeProcedure(x, data, { score: 88 }).result;
+      assert.equal(done.fixBonus, view.fix.bonus);
+      assert.equal(done.agreedPrice, view.fix.cash);
+      assert.equal(getStaffOverview(x).pendingCount, 0);
+      for (const st of [a, e, x]) assert.ok(Number.isFinite(st.cash) && st.cash >= 0 && Number.isFinite(st.pageRisk));
+    }
+  }
 });

@@ -45,6 +45,11 @@ import {
   applyExcuse,
   hireStaff,
   fireStaff,
+  getStaffOverview,
+  getHireOffer,
+  getStaffTraitPerk,
+  getStaffExcuseLine,
+  getPendingReviewPreview,
   approvePendingReview,
   approveAllGoodPending,
   startFixPendingReview,
@@ -58,7 +63,7 @@ import { exportSaveCode, importSaveCode, clearSave } from './save.js';
 import { CLOUD_NOT_ENABLED_MSG } from './cloud-save.js';
 import { createIcon } from './ui-icons.js';
 import { createSupplyBoxSvg, createTrickIconSvg } from './supply-svg.js';
-import { createFaceSvg } from './face-svg.js';
+import { createFaceSvg, resolveDefectType } from './face-svg.js';
 import {
   createConsultBackdropSvg,
   createConsultForegroundSvg,
@@ -66,7 +71,7 @@ import {
   CONSULT_STAGE_W,
   CONSULT_STAGE_H,
 } from './consult-svg.js';
-import { resolveClientLook } from './character-gen.js';
+import { resolveClientLook, resolveStaffLook } from './character-gen.js';
 import { createClinicRoofSvg, createClinicStreetSvg, createRoomInteriorSvg, createConstructionSlotSvg } from './clinic-svg.js';
 import { createTreatmentBackdropSvg, createTreatmentBibSvg } from './treatment-svg.js';
 import { mountMinigame, getActiveRafCount } from './minigames.js';
@@ -764,98 +769,178 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
   }
 
   function renderStaffTab() {
+    const overview = getStaffOverview(state);
     const pending = state.pendingReviews || [];
-    const goodCount = pending.filter((p) => p.stars >= 4).length;
+    const team = state.staff || [];
 
-    // Pending Review Queue (Option B)
-    const pendingCard = h('div', { class: 'paper-card' }, [
-      h('div', { class: 'card-top' }, [
-        h('span', { text: `ถาดรอตรวจงานลูกน้อง (${pending.length})` }),
-        goodCount > 0 ? h('button', {
-          type: 'button',
-          class: 'btn btn-primary paper-press',
-          text: `ปล่อยผ่านงานเนียน (${goodCount})`,
-          onClick: () => {
-            const r = approveAllGoodPending(state, data);
-            audio.play('coin');
-            persist();
-            showToast(`ปล่อยผ่านงานเนียน ${r.count} เคส รับกำไรรวม ${fmtMoney(r.totalProfit)}`);
-            render();
-          },
-        }) : null,
+    // Re-rendering empties the scroller, so keep the thumb position after every action
+    const rerenderInPlace = (anchorSelector = null) => {
+      const topOf = () => (anchorSelector ? sceneRoot.querySelector(anchorSelector)?.getBoundingClientRect().top : undefined);
+      const scrollTop = sceneRoot.scrollTop;
+      const before = topOf();
+      render();
+      sceneRoot.scrollTop = scrollTop;
+      const after = topOf();
+      if (before !== undefined && after !== undefined) sceneRoot.scrollTop = scrollTop + after - before;
+    };
+
+    const head = h('div', { class: 'staff-head' }, [
+      h('h2', { class: 'staff-title', text: 'ทีมงาน & ถาดรอตรวจ' }),
+      h('div', { class: 'staff-head-chips' }, [
+        h('span', { class: 'staff-chip', 'data-staff-count': String(overview.count), text: `พนักงาน ${overview.count} คน` }),
+        h('span', { class: 'staff-chip', 'data-staff-wages': String(overview.weeklyWages), text: `ค่าจ้าง ${fmtMoney(overview.weeklyWages)}/สัปดาห์` }),
+        h('span', {
+          class: `staff-chip ${overview.pendingCount > 0 ? 'is-alert' : ''}`,
+          'data-staff-pending': String(overview.pendingCount),
+          text: `รอตรวจ ${overview.pendingCount} เคส`,
+        }),
       ]),
-      pending.length === 0
-        ? h('div', { class: 'card-sub', text: 'ยังไม่มีเคสรอตรวจ จ้างหมอลูกมือแล้วกด "ขึ้นวันใหม่" เพื่อรับคิวรอตรวจ' })
-        : h('div', { class: 'staff-list', style: 'margin-top:8px;' }, pending.map((p) => h('button', {
-          type: 'button',
-          class: 'select-card paper-press',
-          onClick: () => { audio.play('click'); openPendingReviewModal(p); },
-        }, [
-          h('div', { class: 'card-top' }, [
-            h('span', { text: `${p.displayName || p.clientName}` }),
-            h('span', { class: 'tag-pill', text: `${p.stars} ดาว` }),
-          ]),
-          h('div', { class: 'card-sub', text: `ทำโดย ${p.staffName} (${p.staffTrait}) · ใช้ ${p.usedGradeName}` }),
-        ]))),
     ]);
 
-    // Current staff list
-    const staffCard = h('div', { class: 'paper-card' }, [
-      h('h3', { class: 'section-title', text: `ทีมงานปัจจุบัน (${(state.staff || []).length} คน)` }),
-      (state.staff || []).length === 0
-        ? h('div', { class: 'card-sub', text: 'ยังไม่มีพนักงาน ตอนนี้หมอทำเองทุกอย่างคนเดียว' })
-        : h('div', { class: 'staff-list', style: 'margin-top:8px;' }, state.staff.map((s) => h('div', { class: 'select-card' }, [
-          h('div', { class: 'card-top' }, [
-            h('span', { text: `${s.name} · ${s.roleName}` }),
-            h('span', { class: 'tag-pill', text: s.traitName }),
+    const renderPendingCard = (p) => {
+      const mode = MODES.includes(p.mode) ? p.mode : 'inject';
+      const stars = Number(p.stars) || 0;
+      const tone = stars >= 4 ? 'high' : (stars === 3 ? 'mid' : 'low');
+      return h('article', { class: 'triage-card', 'data-pending-id': p.id }, [
+        h('div', { class: 'triage-card-top' }, [
+          h('div', { class: 'triage-client-face', 'data-client-face': p.clientId || '' }, [createPendingFace(p, 'after')]),
+          h('div', { class: 'triage-card-info' }, [
+            h('div', { class: 'triage-name-row' }, [
+              h('span', { class: 'triage-name', text: p.displayName || p.clientName || 'ลูกค้าคลินิก' }),
+              h('span', { class: `triage-stamp is-${tone}`, text: tone === 'high' ? 'งานเนียน' : (tone === 'mid' ? 'พอไหว' : 'งานพลาด') }),
+            ]),
+            h('div', { class: 'triage-stars-row' }, [
+              createPaperStarsSvg(stars),
+              h('span', { class: 'triage-score', text: `${stars} ดาว · ${p.score} คะแนน` }),
+            ]),
+            h('div', { class: 'triage-line', text: resolveCourseDisplayLabel(data, { courseId: p.courseId, courseName: p.courseName, mode }) }),
+            h('div', { class: 'triage-line triage-supply', 'data-supply-grade': p.usedGradeId || 'clinic_std' }, [
+              createSupplyBoxSvg(p.usedGradeId || 'clinic_std', { size: 22 }),
+              h('span', { text: `ใช้${getGradeSpec(data, p.usedGradeId)?.shortName || 'แท้มาตรฐาน'}` }),
+            ]),
           ]),
-          h('div', { class: 'card-sub', text: `ค่าแรงรายสัปดาห์ ${fmtMoney(s.weeklyWage)} (ประจำช่อง ${s.slotId})` }),
-          h('button', {
-            type: 'button',
-            class: 'btn btn-secondary paper-press',
-            style: 'margin-top:6px;',
-            text: 'เลิกจ้าง',
-            onClick: () => {
-              fireStaff(state, s.id);
-              audio.play('click');
-              persist();
-              showToast(`เลิกจ้าง ${s.name} เรียบร้อย`);
-              render();
-            },
-          }),
-        ]))),
-    ]);
-
-    // Hireable roles
-    const hireCard = h('div', { class: 'paper-card' }, [
-      h('h3', { class: 'section-title', text: 'ประกาศรับสมัคร 4 ตำแหน่ง' }),
-      h('div', { class: 'staff-list', style: 'margin-top:8px;' }, (data?.staff?.roles || []).map((r) => h('div', { class: 'select-card' }, [
-        h('div', { class: 'card-top' }, [
-          h('span', { text: r.name }),
-          h('span', { class: 'lv-tag', text: `จ้าง ${fmtMoney(r.hireCost)}` }),
         ]),
-        h('div', { class: 'card-sub', text: `${r.effect} (ค่าแรง ${fmtMoney(r.weeklyWage)}/สัปดาห์)` }),
+        h('div', { class: 'triage-excuse' }, [
+          h('span', { class: 'triage-excuse-by', text: `${p.staffName}: ` }),
+          h('span', { text: getStaffExcuseLine(data, p) }),
+        ]),
         h('button', {
           type: 'button',
-          class: 'btn btn-primary paper-press',
-          style: 'margin-top:6px;',
-          text: `จ้าง ${r.name}`,
-          onClick: () => {
-            const res = hireStaff(state, data, r.id);
-            if (!res.ok) {
-              showToast(res.error === 'NO_ELIGIBLE_ROOM' ? 'ยังไม่มีห้องที่รองรับตำแหน่งนี้บนตึก' : 'เงินร้านไม่พอค่าจ้างแรกเข้า');
-              return;
-            }
-            audio.play('coin');
-            persist();
-            showToast(`รับ ${res.member.name} (${res.member.traitName}) เข้าทีมแล้ว!`);
-            render();
-          },
+          class: 'staff-btn is-go triage-open-btn paper-press',
+          'data-act': 'open-triage',
+          text: 'ตรวจเคสนี้',
+          onClick: () => { audio.play('click'); openPendingReviewModal(p); },
         }),
-      ]))),
+      ]);
+    };
+
+    const tray = pending.length === 0
+      ? h('div', { class: 'triage-empty', 'data-triage-tray': 'empty', text: 'ถาดรอตรวจว่าง · เคสที่ลูกน้องทำจะเข้าที่นี่' })
+      : h('section', { class: 'triage-tray', 'data-triage-tray': 'open' }, [
+        h('div', { class: 'triage-tray-head' }, [
+          h('h3', { class: 'staff-section-title', text: `ถาดรอตรวจ ${pending.length} เคส` }),
+          overview.goodPendingCount > 0 ? h('button', {
+            type: 'button',
+            class: 'staff-btn is-soft paper-press',
+            'data-act': 'approve-good',
+            text: `ปล่อยผ่านงานเนียน (${overview.goodPendingCount})`,
+            onClick: () => {
+              const r = approveAllGoodPending(state, data);
+              audio.play('coin');
+              persist();
+              showToast(`ปล่อยผ่านงานเนียน ${r.count} เคส รับกำไรรวม ${fmtMoney(r.totalProfit)}`);
+              rerenderInPlace();
+            },
+          }) : null,
+        ]),
+        ...pending.map(renderPendingCard),
+      ]);
+
+    const roomLabel = (roomType) => data?.buildings?.roomTypes?.[roomType]?.shortName || 'คลินิก';
+    const roleOf = (roleId) => (data?.staff?.roles || []).find((r) => r.id === roleId);
+
+    const teamSection = h('section', { class: 'staff-section', 'data-staff-section': 'team' }, [
+      h('h3', { class: 'staff-section-title', text: 'ทีมงานปัจจุบัน' }),
+      team.length === 0
+        ? h('div', { class: 'staff-empty', text: 'ยังไม่มีพนักงาน ตอนนี้หมอทำเองทุกอย่างคนเดียว' })
+        : null,
+      ...team.map((s) => {
+        const role = roleOf(s.roleId);
+        const perk = getStaffTraitPerk(data, s);
+        return h('article', { class: 'staff-card', 'data-staff-id': s.id }, [
+          h('div', { class: 'staff-card-top' }, [
+            h('div', { class: 'staff-face', 'data-staff-face': s.id }, [createStaffFace(s)]),
+            h('div', { class: 'staff-card-info' }, [
+              h('div', { class: 'staff-name-row' }, [
+                h('span', { class: 'staff-name', text: s.name }),
+                h('span', { class: 'staff-chip is-trait', text: `นิสัย ${s.traitName}` }),
+              ]),
+              h('div', { class: 'staff-role', text: `${s.roleName} · ประจำ${roomLabel(s.roomType)}` }),
+              h('div', { class: 'staff-desc' }, staffTextNodes(role?.effect || 'ช่วยงานในคลินิก')),
+              perk ? h('div', { class: 'staff-perk', text: perk }) : null,
+            ]),
+          ]),
+          h('div', { class: 'staff-card-foot' }, [
+            h('span', { class: 'staff-wage', text: `ค่าจ้าง ${fmtMoney(s.weeklyWage)}/สัปดาห์` }),
+            h('button', {
+              type: 'button',
+              class: 'staff-btn is-quiet paper-press',
+              'data-act': 'fire-staff',
+              'aria-label': `เลิกจ้าง ${s.name}`,
+              text: 'เลิกจ้าง',
+              onClick: () => { audio.play('click'); openFireStaffModal(s, () => rerenderInPlace()); },
+            }),
+          ]),
+        ]);
+      }),
     ]);
 
-    sceneRoot.append(pendingCard, staffCard, hireCard);
+    const hireSection = h('section', { class: 'staff-section', 'data-staff-section': 'hire' }, [
+      h('h3', { class: 'staff-section-title', text: 'ประกาศรับสมัคร' }),
+      h('div', { class: 'staff-note', text: 'ชื่อและนิสัยสุ่มตอนรับเข้าทีม · จ้างซ้ำตำแหน่งเดิมได้' }),
+      ...(data?.staff?.roles || []).map((r) => {
+        const offer = getHireOffer(state, data, r.id);
+        const label = offer.status === 'locked'
+          ? `ล็อก · ต้องสร้างห้อง${offer.requiredRooms.join('/')}`
+          : (offer.status === 'no_cash' ? `เงินไม่พอ (ขาด ${fmtMoney(offer.shortBy)})` : 'จ้างเข้าทีม');
+        return h('article', { class: `staff-card is-hire ${offer.status === 'locked' ? 'is-locked' : ''}`, 'data-hire-role': r.id, 'data-hire-status': offer.status }, [
+          h('div', { class: 'staff-card-top' }, [
+            h('div', { class: 'staff-face', 'data-staff-face': r.id }, [createStaffFace({ roleId: r.id })]),
+            h('div', { class: 'staff-card-info' }, [
+              h('div', { class: 'staff-name-row' }, [
+                h('span', { class: 'staff-name', text: r.name }),
+                offer.hiredCount > 0 ? h('span', { class: 'staff-chip', text: `จ้างแล้ว ${offer.hiredCount} คน` }) : null,
+              ]),
+              h('div', { class: 'staff-desc' }, staffTextNodes(r.effect)),
+              h('div', { class: 'staff-perk', text: offer.fact }),
+            ]),
+          ]),
+          h('div', { class: 'staff-card-foot' }, [
+            h('div', { class: 'staff-cost' }, [
+              h('div', { class: 'staff-wage', text: `ค่าแรกเข้า ${fmtMoney(offer.hireCost)}` }),
+              h('div', { class: 'staff-wage-sub', text: `ค่าจ้าง ${offer.wageMin.toLocaleString('th-TH')}–${fmtMoney(offer.wageMax)}/สัปดาห์` }),
+            ]),
+            h('button', {
+              type: 'button',
+              class: 'staff-btn is-go paper-press',
+              'data-act': 'hire-staff',
+              'aria-label': `${label} ${r.name}`,
+              disabled: offer.status !== 'ready',
+              onClick: () => {
+                const res = hireStaff(state, data, r.id);
+                if (!res.ok) { showToast('จ้างตำแหน่งนี้ไม่ได้'); return; }
+                audio.play('coin');
+                persist();
+                showToast(`รับ ${res.member.name} (${res.member.traitName}) เข้าทีมแล้ว!`);
+                rerenderInPlace(`[data-hire-role="${r.id}"]`);
+              },
+            }, label.split(' · ').map((part, i, all) => h('span', { class: 'staff-phrase', text: i < all.length - 1 ? `${part} · ` : part }))),
+          ]),
+        ]);
+      }),
+    ]);
+
+    sceneRoot.append(h('div', { class: 'staff-stack' }, [head, tray, teamSection, hireSection]));
   }
 
   function renderReviewsTab() {
@@ -2203,69 +2288,188 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
     openModal(spec.name, body);
   }
 
-  function openPendingReviewModal(item) {
+  /** Browsers may split these Thai words across two lines, so each one stays in an unbreakable span. */
+  function staffTextNodes(text) {
+    return String(text).split(/(เช็กก่อนปล่อย|คอมเมนต์)/).filter(Boolean)
+      .map((part) => h('span', { class: /^(เช็กก่อนปล่อย|คอมเมนต์)$/.test(part) ? 'staff-keep' : '', text: part }));
+  }
+
+  function createStaffFace(staff) {
+    return createFaceSvg(resolveStaffLook(staff, data?.archetypes, data?.staff?.nameGender), { mode: 'staff', mood: 'neutral', expression: 'happy' });
+  }
+
+  function createPendingFace(item, view) {
     const look = resolveClientLook(item, data?.clients, data?.archetypes);
-    const face = createFaceSvg(look, {
-      mode: 'after',
-      mood: item.faceMood,
+    return createFaceSvg(look, {
+      mode: view,
+      mood: view === 'before' ? 'neutral' : item.faceMood,
       procedureMode: item.mode,
-      defectType: item.failStyle,
-      failStyle: item.failStyle,
+      defectType: view === 'before' ? null : item.failStyle,
+      failStyle: view === 'before' ? null : item.failStyle,
       compact: true,
     });
-    const body = [
-      h('div', { style: 'display:flex;justify-content:center;' }, [face]),
-      h('div', { class: 'paper-card', style: 'margin:8px 0;' }, [
-        h('div', { class: 'card-top' }, [
-          h('span', { text: `${item.staffName} (${item.staffTrait})` }),
-          h('span', { class: 'tag-pill', text: `${item.stars} ดาว` }),
+  }
+
+  /** Opens the shared sheet with the borderless staff skin, and drops the skin again on close. */
+  function openStaffSheet(title, bodyNodes) {
+    if (!modalEl) return;
+    modalEl.classList.add('staff-modal');
+    modalEl.addEventListener('close', () => modalEl.classList.remove('staff-modal'), { once: true });
+    openModal(title, bodyNodes);
+    modalEl.scrollTop = 0;
+  }
+
+  function openFireStaffModal(member, onDone) {
+    const waiting = (state.pendingReviews || []).filter((p) => p.staffId === member.id).length;
+    openStaffSheet('ยืนยันเลิกจ้าง', [
+      h('div', { class: 'staff-fire-sheet', 'data-fire-sheet': member.id }, [
+        h('div', { class: 'staff-card-top' }, [
+          h('div', { class: 'staff-face' }, [createStaffFace(member)]),
+          h('div', { class: 'staff-card-info' }, [
+            h('div', { class: 'staff-name', text: member.name }),
+            h('div', { class: 'staff-role', text: member.roleName }),
+            h('div', { class: 'staff-desc', text: `ค่าจ้างทีมลดลง ${fmtMoney(member.weeklyWage)}/สัปดาห์ · ไม่คืนค่าแรกเข้า` }),
+            waiting > 0 ? h('div', { class: 'staff-desc', text: `เคสที่ทำไว้ ${waiting} เคสยังอยู่ในถาดรอตรวจ` }) : null,
+          ]),
         ]),
-        h('div', { class: 'card-sub', text: `ขายคอร์ส: ${item.courseName} | ของที่ใช้จริง: ${item.usedGradeName}` }),
-        h('div', { class: 'dialogue-box', style: 'margin-top:6px;', text: `"${item.staffExcuse}"` }),
+        h('div', { class: 'staff-fire-actions' }, [
+          h('button', {
+            type: 'button',
+            class: 'staff-btn is-quiet paper-press',
+            'data-act': 'fire-cancel',
+            text: 'ยังไม่เลิกจ้าง',
+            onClick: () => { audio.play('click'); modalEl.close(); },
+          }),
+          h('button', {
+            type: 'button',
+            class: 'staff-btn is-danger paper-press',
+            'data-act': 'fire-confirm',
+            text: 'ยืนยันเลิกจ้าง',
+            onClick: () => {
+              const r = fireStaff(state, member.id);
+              modalEl.close();
+              if (!r.ok) return;
+              audio.play('click');
+              persist();
+              showToast(`เลิกจ้าง ${member.name} เรียบร้อย`);
+              onDone();
+            },
+          }),
+        ]),
       ]),
-      h('div', { class: 'topic-list' }, [
-        h('button', {
-          type: 'button',
-          class: 'btn btn-primary paper-press',
-          text: 'ปล่อยผ่าน & รับเงิน',
-          onClick: () => {
-            const r = approvePendingReview(state, data, item.id);
-            audio.play('coin');
-            persist();
-            modalEl.close();
-            showToast(`ปล่อยผ่านแล้ว รับกำไร ${fmtMoney(r.profit)}`);
-            render();
-          },
+    ]);
+  }
+
+  function openPendingReviewModal(item) {
+    const mode = MODES.includes(item.mode) ? item.mode : 'inject';
+    const stars = Number(item.stars) || 0;
+    const tone = stars >= 4 ? 'high' : (stars === 3 ? 'mid' : 'low');
+    const preview = getPendingReviewPreview(state, item);
+    const doer = (state.staff || []).find((s) => s.id === item.staffId)
+      || { id: item.staffId, name: item.staffName, roleId: 'junior_doc' };
+    const grade = getGradeSpec(data, item.usedGradeId) || getGradeSpec(data, 'clinic_std');
+    const pageText = (d) => (d === 0 ? 'เพจแฉเท่าเดิม' : `เพจแฉ ${fmtSignedNum(d, '%')}`);
+    const repText = (d) => (d === 0 ? 'ชื่อเสียงเท่าเดิม' : `ชื่อเสียง ${fmtSignedNum(d, '', 2)}`);
+
+    const finish = (msg) => {
+      const top = sceneRoot.scrollTop;
+      persist();
+      modalEl.close();
+      showToast(msg);
+      render();
+      sceneRoot.scrollTop = top;
+    };
+
+    const photo = (view, label) => h('div', { class: `ba-photo-frame ba-photo-${view} ${view === 'after' ? `ba-after-${tone}` : ''}` }, [
+      h('span', { class: `ba-tab-pill ${view === 'after' ? `ba-tab-after-${tone}` : 'ba-tab-before'}`, text: label }),
+      h('div', { class: 'ba-face-slot' }, [createPendingFace(item, view)]),
+    ]);
+
+    // Effects are phrases that never break in the middle, so Thai copy wraps between facts only
+    const decision = (act, cls, label, facts, onClick) => h('button', {
+      type: 'button',
+      class: `triage-decision ${cls} paper-press`,
+      'data-triage-act': act,
+      onClick,
+    }, [
+      h('span', { class: 'triage-decision-label', text: label }),
+      h('span', { class: 'triage-decision-effect' }, facts.map((f, i) => h('span', { text: i < facts.length - 1 ? `${f} · ` : f }))),
+    ]);
+
+    const body = h('div', { class: 'triage-sheet', 'data-triage-mode': mode }, [
+      h('div', { class: 'triage-sheet-client' }, [
+        h('div', { class: 'triage-card-info' }, [
+          h('div', { class: 'triage-name', text: item.displayName || item.clientName || 'ลูกค้าคลินิก' }),
+          h('div', { class: 'triage-line', text: resolveResultTitle(mode, stars, resolveDefectType(mode, item.failStyle), 0) }),
+        ]),
+        h('div', { class: 'triage-star-sticker' }, [
+          createPaperStarsSvg(stars),
+          h('span', { class: 'triage-score', text: `${stars} ดาว · ${item.score} คะแนน` }),
+        ]),
+      ]),
+      h('div', { class: 'ba-studio-pair triage-pair' }, [
+        photo('before', 'ก่อนทำ'),
+        h('div', { class: 'ba-arrow-badge', 'aria-hidden': 'true' }, [createStudioArrowSvg()]),
+        photo('after', 'หลังทำ'),
+      ]),
+      h('div', { class: 'triage-doer' }, [
+        h('div', { class: 'staff-face is-mini', 'data-staff-face': doer.id || '' }, [createStaffFace(doer)]),
+        h('div', { class: 'triage-card-info' }, [
+          h('div', { class: 'triage-doer-name', text: `${item.staffName} · นิสัย ${item.staffTrait}` }),
+          h('div', { class: 'triage-doer-line', 'data-staff-excuse': item.staffName, text: getStaffExcuseLine(data, item) }),
+        ]),
+      ]),
+      h('div', { class: 'triage-facts' }, [
+        h('div', { class: 'triage-fact' }, [
+          h('span', { class: 'triage-fact-k', text: 'คอร์ส' }),
+          h('span', { class: 'triage-fact-v', text: `${resolveCourseDisplayLabel(data, { courseId: item.courseId, courseName: item.courseName, mode })} · ${fmtMoney(item.agreedPrice)}` }),
+        ]),
+        h('div', { class: 'triage-fact' }, [
+          h('span', { class: 'triage-fact-k', text: 'ของที่ใช้จริง' }),
+          h('span', { class: 'triage-fact-v triage-supply', 'data-supply-grade': grade?.id || 'clinic_std' }, [
+            createSupplyBoxSvg(grade?.id || 'clinic_std', { size: 24 }),
+            h('span', { text: grade?.name || 'ของแท้คลินิกมาตรฐาน' }),
+          ]),
+        ]),
+      ]),
+      h('div', { class: 'triage-actions' }, [
+        decision('approve', 'is-approve', 'ปล่อยผ่าน & รับเงิน', [
+          `รับ ${fmtMoney(preview.approve.cash)}`,
+          repText(preview.approve.repDelta),
+          pageText(preview.approve.pageRiskDelta),
+          ...(preview.approve.delayedBacklash ? ['อีก 3–6 วันโดนรีวิวแฉ'] : []),
+        ], () => {
+          const r = approvePendingReview(state, data, item.id);
+          if (!r.ok) { modalEl.close(); return; }
+          audio.play('coin');
+          finish(`ปล่อยผ่านแล้ว รับเงิน ${fmtMoney(Math.max(0, r.profit))}`);
         }),
-        h('button', {
-          type: 'button',
-          class: 'btn btn-gold paper-press',
-          text: 'ลงมือแก้เอง (มินิเกมซ่อมด่วน)',
-          onClick: () => {
-            startFixPendingReview(state, data, item.id);
-            audio.play('click');
-            modalEl.close();
-            scene = 'minigame';
-            persist();
-            render();
-          },
+        decision('fix', 'is-fix', 'ลงมือแก้เอง', [
+          `${MODE_LABELS_TH[mode]}ใหม่เอง`,
+          `รับ ${fmtMoney(preview.fix.cash)}`,
+          `4 ดาวขึ้นไป +${fmtMoney(preview.fix.bonus)}`,
+        ], () => {
+          const r = startFixPendingReview(state, data, item.id);
+          modalEl.close();
+          if (!r.ok) return;
+          audio.play('click');
+          scene = 'minigame';
+          persist();
+          render();
         }),
-        h('button', {
-          type: 'button',
-          class: 'btn btn-coral paper-press',
-          text: 'แถ / ปลอบใจก่อนกลับ',
-          onClick: () => {
-            excusePendingReview(state, data, item.id, 'free_fix_refund');
-            audio.play('click');
-            persist();
-            modalEl.close();
-            showToast('ปลอบใจลูกค้าเรียบร้อย ลดเสี่ยงเพจแฉลงแล้ว');
-            render();
-          },
+        decision('excuse', 'is-excuse', 'แถ / ปลอบใจก่อนกลับ', [
+          `คืนลูกค้า ${fmtMoney(preview.excuse.refund)}`,
+          `เหลือ ${fmtMoney(preview.excuse.cash)}`,
+          pageText(preview.excuse.pageRiskDelta),
+        ], () => {
+          const r = excusePendingReview(state, data, item.id, 'free_fix_refund');
+          if (!r.ok) { modalEl.close(); return; }
+          audio.play('click');
+          finish(`ปลอบใจลูกค้าแล้ว เหลือรับ ${fmtMoney(r.net)}`);
         }),
       ]),
-    ];
-    openModal(`ตรวจงานลูกน้อง · ${item.displayName || item.clientName}`, body);
+    ]);
+    openStaffSheet('ตรวจงานลูกน้อง', [body]);
   }
 
   function openAccountModal() {
@@ -2367,9 +2571,15 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
     const isConsultRoom = scene === 'consult' && !consultPitchOpen;
     const isCabinetPrep = scene === 'cabinet_prep';
     const isStockTab = scene === 'hub' && activeTab === 'cabinet';
+    const isStaffTab = scene === 'hub' && activeTab === 'staff';
     if (sceneRoot) {
       if (isStockTab && !sceneRoot.classList.contains('stock-mode')) clearToast();
       sceneRoot.classList.toggle('stock-mode', isStockTab);
+      if (isStaffTab && !sceneRoot.classList.contains('staff-mode')) {
+        clearToast();
+        sceneRoot.scrollTop = 0;
+      }
+      sceneRoot.classList.toggle('staff-mode', isStaffTab);
       sceneRoot.classList.toggle('consult-mode', isConsultRoom);
       sceneRoot.classList.toggle('pitch-mode', isPitchView);
       sceneRoot.classList.toggle('cabinet-prep-mode', isCabinetPrep);

@@ -339,3 +339,46 @@ export function resolveClientLook(record, clientsById, archetypesById) {
   }
   return generateLookFromArchetype(null, 1);
 }
+
+const STAFF_ROLE_STYLE = Object.freeze({
+  junior_doc: { posterHair: 'messy', outfits: ['blazer'], colors: ['#E3E7DF', '#DCE6E2', '#E9E2D4'], accessories: ['glasses', 'badge_clip', null] },
+  clinic_sales: { posterHair: 'curly', outfits: ['blazer', 'shirt'], colors: ['#D9786E', '#C27D70', '#B9716A'], accessories: ['badge_clip', 'watch', null] },
+  nurse_assist: { posterHair: 'bob', outfits: ['shirt', 'turtleneck'], colors: ['#6D9485', '#7FA79B', '#5A857C'], accessories: ['badge_clip', null] },
+  pr_admin: { posterHair: 'messy', outfits: ['knit', 'turtleneck'], colors: ['#D9A15A', '#537188', '#8E6B8A'], accessories: ['glasses', 'camera', null] },
+});
+const STAFF_BASE_ARCHETYPES = Object.freeze(['office_young', 'grad_late_night', 'sporty_casual', 'sales_pro']);
+
+/**
+ * Pure staff portrait: same id/role/name always gives the same face, and nothing is written to the save.
+ * Gender comes only from the nameGender map. An unlisted name stays 'neutral': no lashes, earrings or facial hair.
+ * Reads the client generator without changing it, so client spawns are unaffected.
+ */
+export function resolveStaffLook(staff, archetypesById, nameGender = {}) {
+  const archMap = archetypesById && archetypesById.archetypes
+    ? buildArchetypesById(archetypesById)
+    : (archetypesById || {});
+  const roleId = STAFF_ROLE_STYLE[staff?.roleId] ? staff.roleId : 'junior_doc';
+  const name = String(staff?.name || '');
+  const gender = normalizeGender(nameGender?.[name]);
+  const seed = deriveSeed(0, `staff:${staff?.id || 'role'}:${roleId}:${name}`);
+  const next = createPrng(seed);
+  const archetype = archMap[pickFrom(STAFF_BASE_ARCHETYPES, next)] || null;
+  const base = generateLookFromArchetype(archetype, seed, { gender: gender || 'm' });
+  const style = STAFF_ROLE_STYLE[roleId];
+  const look = {
+    ...base,
+    gender: gender || 'neutral',
+    outfit: pickFrom(style.outfits, next, 'shirt'),
+    outfitColor: pickFrom(style.colors, next, '#5A857C'),
+    accessory: pickFrom(style.accessories, next, null),
+    facialMark: 'none',
+    festiveProp: null,
+  };
+  if (!gender) {
+    // Hiring cards have no name yet, so each role keeps its own hair and the four posters differ
+    look.hairStyle = pickFrom(['bob', 'curly', 'messy'], next, 'bob');
+    if (!name) look.hairStyle = style.posterHair || look.hairStyle;
+    look.brows = 'soft';
+  }
+  return look;
+}
