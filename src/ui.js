@@ -58,6 +58,13 @@ import {
   getReviewActionProfile,
   getReviewActionSpecs,
   applyReviewAction,
+  ALBUM_GROUPS,
+  getAlbumGroup,
+  getAlbumView,
+  getReviewActionPreview,
+  getReviewsOverview,
+  getReviewView,
+  getRiskGauges,
 } from './engine.js';
 import { exportSaveCode, importSaveCode, clearSave } from './save.js';
 import { CLOUD_NOT_ENABLED_MSG } from './cloud-save.js';
@@ -124,6 +131,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
   let activeMinigameHandle = null;
   let toastTimer = null;
   let headerMenuOpen = false;
+  let reviewsView = 'feed'; // 'feed' | 'album'
+  let albumGroup = 'all';
 
   const hudEl = document.getElementById('hud');
   const sceneRoot = document.getElementById('scene-root');
@@ -944,82 +953,313 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
   }
 
   function renderReviewsTab() {
-    const xmasCount = (state.christmasCompletedIds || []).length;
-    const summaryCard = h('div', { class: 'paper-card' }, [
-      h('div', { class: 'card-top' }, [
-        h('span', { text: 'สรุปผลงาน & เทศกาลคริสต์มาส' }),
-        h('span', { class: 'tag-pill festive', text: `คริสต์มาส ${xmasCount}/${CHRISTMAS_TARGET_COUNT}` }),
+    const info = getReviewsOverview(state, data);
+    const risk = getRiskGauges(state);
+
+    const chip = (key, text, cls = '') => h('span', { class: `reviews-chip ${cls}`, [`data-reviews-${key}`]: '', text });
+    const head = h('header', { class: 'reviews-head' }, [
+      h('h2', { class: 'reviews-title', text: 'รีวิว & ผลงาน' }),
+      h('div', { class: 'reviews-chip-row' }, [
+        chip('count', `รีวิว ${info.reviewCount} โพสต์`),
+        chip('album', `ผลงาน ${info.albumCount} เคส`),
+        chip('queue', `รอขึ้นฟีด ${info.delayedCount}`, info.delayedCount > 0 ? 'is-gold' : ''),
+        info.averageStars !== null ? chip('average', `เฉลี่ย ${info.averageStars} ดาว`, 'is-gold') : null,
       ]),
-      h('div', { class: 'card-sub', text: `ทำเคสแล้ว ${state.stats.casesDone} · งานปัง 4-5 ดาว ${state.stats.perfectCases} · เบี้ยวฮา ${state.stats.funnyFails} · กำไรสะสม ${fmtMoney(state.stats.totalProfit)}` }),
     ]);
 
-    const reviewList = h('div', { class: 'review-list' });
-    if (!(state.reviews || []).length) {
-      reviewList.appendChild(h('div', { class: 'paper-card card-sub', text: 'ยังไม่มีรีวิวหรือแจ้งเตือน ลองรับลูกค้าเคสแรกที่หน้าตึกได้เลย' }));
-    } else {
-      for (const item of state.reviews) {
-        const profile = getReviewActionProfile(item);
-        const specs = getReviewActionSpecs(state, item);
-        const profileLabel = {
-          praise: 'รีวิวชม',
-          complaint: 'ลูกค้าร้องเรียน',
-          delayed_backlash: 'แฉย้อนหลัง!',
-          inspection: 'สายตรวจ',
-          drug_rep: 'เซลล์ยา',
-          christmas: 'คริสต์มาส',
-        }[profile] || profile;
+    const gauge = (key, label, g) => h('div', { class: `reviews-gauge is-${g.level}`, 'data-risk-gauge': key, 'data-risk-level': g.level }, [
+      h('div', { class: 'reviews-gauge-label', text: label }),
+      h('div', { class: 'reviews-gauge-value', text: `${g.value}%` }),
+      h('div', { class: 'reviews-gauge-track', 'aria-hidden': 'true' }, [
+        h('div', { class: 'reviews-gauge-fill', style: `width:${g.value}%` }),
+      ]),
+      h('div', { class: 'reviews-gauge-note', text: g.note }),
+    ]);
+    const gauges = h('section', { class: 'reviews-gauges', 'aria-label': 'มาตรวัดความเสี่ยง' }, [
+      gauge('page', 'ความเสี่ยงเพจแฉ', risk.page),
+      gauge('inspect', 'ความเสี่ยงสายตรวจ', risk.inspect),
+      risk.prReliefPerDay > 0
+        ? h('div', { class: 'reviews-pr-note', 'data-pr-relief': '', text: `ทีม PR ช่วยลดเพจแฉวันละ ${risk.prReliefPerDay}%` })
+        : null,
+    ]);
 
-        reviewList.appendChild(h('div', { class: 'paper-card' }, [
-          h('div', { class: 'card-top' }, [
-            h('span', { text: `${item.clientName} (วัน ${item.day})` }),
-            h('span', { class: `tag-pill ${profile === 'delayed_backlash' || profile === 'complaint' ? 'festive' : ''}`, text: profileLabel }),
+    const tabBtn = (id, label) => h('button', {
+      type: 'button',
+      class: `reviews-tab paper-press ${reviewsView === id ? 'is-active' : ''}`,
+      'data-reviews-view': id,
+      'aria-pressed': String(reviewsView === id),
+      text: label,
+      onClick: () => {
+        if (reviewsView === id) return;
+        audio.play('click');
+        reviewsView = id;
+        rerenderReviews();
+      },
+    });
+    const tabs = h('div', { class: 'reviews-tabs' }, [tabBtn('feed', 'ฟีดรีวิว'), tabBtn('album', 'อัลบั้มผลงาน')]);
+
+    sceneRoot.append(h('div', { class: 'reviews-stack' }, [
+      head,
+      gauges,
+      tabs,
+      reviewsView === 'album' ? createAlbumSection() : createReviewFeed(info.delayedCount),
+    ]));
+  }
+
+  /** Redraws the tab without jumping back to the top. */
+  function rerenderReviews() {
+    const top = sceneRoot.scrollTop;
+    render();
+    sceneRoot.scrollTop = top;
+  }
+
+  function createReviewFeed(delayedCount) {
+    const reviews = state.reviews || [];
+    return h('section', { class: 'reviews-feed', 'data-reviews-feed': '' }, [
+      delayedCount > 0
+        ? h('div', { class: 'reviews-queue', 'data-delayed-strip': '', text: `มีรีวิวติดตามผลรอขึ้นฟีดอีก ${delayedCount} เคส` })
+        : null,
+      ...(reviews.length
+        ? reviews.map((item) => createReviewCard(item))
+        : [h('div', { class: 'reviews-empty', 'data-reviews-empty': 'feed' }, [
+          h('div', { class: 'reviews-empty-title', text: 'ยังไม่มีรีวิวเข้าฟีด' }),
+          h('div', { text: 'ปิดเคสแล้วรีวิวขึ้นทันที บางเคสมีโพสต์ตามมาอีกใน 3–7 วัน' }),
+        ])]),
+    ]);
+  }
+
+  function createReviewCard(item) {
+    const view = getReviewView(state, data, item);
+    const tone = { delayed_backlash: 'is-bad', complaint: 'is-bad', inspection: 'is-gold', christmas: 'is-festive' }[view.profile] || '';
+    const course = view.courseName || (view.modeLabel ? `งาน${view.modeLabel}` : '');
+    const deltas = view.deltas ? [
+      ['ชื่อเสียง', view.deltas.reputation, ' ดาว', 2, 1],
+      ['เพจแฉ', view.deltas.pageRisk, '%', 0, -1],
+      ['สายตรวจ', view.deltas.inspectRisk, '%', 0, -1],
+    ].filter((d) => d[1] !== 0) : [];
+
+    return h('article', { class: `reviews-card ${tone}`, 'data-review-id': item.id, 'data-review-kind': view.profile }, [
+      h('div', { class: 'reviews-card-top' }, [
+        h('div', { class: 'reviews-face', 'data-review-face': view.record ? 'client' : 'none' }, [createReviewFace(view)]),
+        h('div', { class: 'reviews-card-info' }, [
+          h('div', { class: 'reviews-name-row' }, [
+            h('span', { class: 'reviews-name', text: view.name }),
+            h('span', { class: 'reviews-day', text: `วันที่ ${view.day}` }),
           ]),
-          h('div', { class: 'card-sub', style: 'margin:6px 0;', text: `${item.stars > 0 ? `[${item.stars} ดาว] ` : ''}${item.text}` }),
-          h('div', { class: 'row-btns' }, specs.map((sp) => h('button', {
-            type: 'button',
-            class: 'btn btn-secondary paper-press',
-            disabled: sp.disabled,
-            text: sp.label,
-            onClick: () => {
-              if (sp.id === 'open_cabinet_deal') {
-                activeTab = 'cabinet';
-                if (hasUnreadRepDeal(state)) {
-                  markRepDealSeen(state);
-                  persist();
-                }
-                render();
-                return;
-              }
-              const r = applyReviewAction(state, data, item.id, sp.id);
-              if (!r.ok) {
-                showToast(r.error === 'INSUFFICIENT_CASH' ? 'เงินร้านไม่พอสำหรับตัวเลือกนี้' : 'ดำเนินการไม่ได้แล้ว');
-                return;
-              }
-              audio.play('click');
-              persist();
-              showToast('จัดการรีวิวเรียบร้อย!');
-              render();
-            },
-          }))),
-        ]));
-      }
+          h('div', { class: 'reviews-tag-row' }, [
+            h('span', { class: `reviews-tag ${tone}`, text: view.kindLabel }),
+            view.isVip ? h('span', { class: 'reviews-tag is-gold', text: 'VIP' }) : null,
+            view.isFestive && view.profile !== 'christmas' ? h('span', { class: 'reviews-tag is-festive', text: 'คริสต์มาส' }) : null,
+            course ? h('span', { class: 'reviews-tag is-plain', text: course }) : null,
+          ]),
+          view.stars > 0
+            ? h('div', { class: 'reviews-stars', role: 'img', 'aria-label': `${view.stars} จาก 5 ดาว` }, [createPaperStarsSvg(view.stars)])
+            : null,
+        ]),
+      ]),
+      h('p', { class: 'reviews-text', text: view.text }),
+      deltas.length
+        ? h('div', { class: 'reviews-tag-row' }, deltas.map(([label, val, unit, dec, good]) => h('span', {
+          class: `reviews-delta ${val * good > 0 ? 'is-good' : 'is-bad'}`,
+          text: `${label} ${fmtSignedNum(val, unit, dec)}`,
+        })))
+        : null,
+      createReviewActions(item),
+    ]);
+  }
+
+  /** Real client face when the save says who posted, a plain paper sticker when it does not. */
+  function createReviewFace(view) {
+    if (!view.record) {
+      const icon = { inspection: 'alert', drug_rep: 'cabinet', christmas: 'tree' }[view.profile] || 'review';
+      return h('div', { class: 'reviews-face-sticker' }, [createIcon(icon, 30)]);
     }
+    const look = resolveClientLook(view.record, data?.clients, data?.archetypes);
+    if (view.profile === 'delayed_backlash') return createFaceSvg(look, { mode: 'consult', expression: 'annoyed', compact: true });
+    return createFaceSvg(look, {
+      mode: 'after',
+      mood: view.stars >= 4 ? 'glow' : view.stars === 3 ? 'ok' : 'wild_fail',
+      procedureMode: view.mode,
+      failStyle: view.record.failStyle || null,
+      compact: true,
+    });
+  }
 
-    // Album preview
-    const albumCard = h('div', { class: 'paper-card' }, [
-      h('h3', { class: 'section-title', text: `อัลบั้มทรงหน้าตำนาน (${(state.album || []).length})` }),
-      (state.album || []).length === 0
-        ? h('div', { class: 'card-sub', text: 'หลังจบแต่ละเคส ผลงาน Before/After จะถูกเก็บสะสมที่นี่' })
-        : h('div', { class: 'staff-list', style: 'margin-top:8px;' }, state.album.slice(0, 6).map((a) => h('div', { class: 'select-card' }, [
-          h('div', { class: 'card-top' }, [
-            h('span', { text: a.legendTitle }),
-            h('span', { class: 'lv-tag', text: `${a.stars} ดาว` }),
-          ]),
-          h('div', { class: 'card-sub', text: `${a.displayName || a.clientName}${a.roleLabel ? ` · ${a.roleLabel}` : ''} · วัน ${a.day}` }),
-        ]))),
+  function createReviewActions(item) {
+    const specs = getReviewActionSpecs(state, item);
+    const doneText = item.pinned ? 'ปักหมุดหน้าร้านแล้ว' : 'จัดการโพสต์นี้แล้ว';
+    const open = specs.filter((sp) => !sp.disabled);
+    // The weekly pin limit is worth explaining only while the post is still unanswered
+    const shown = item.resolved ? open : specs.filter((sp) => !(sp.id === 'pin_review' && item.pinned));
+    return h('div', { class: 'reviews-actions-wrap' }, [
+      item.resolved || item.pinned ? h('div', { class: 'reviews-done', text: doneText }) : null,
+      shown.length ? h('div', { class: `reviews-actions ${shown.length === 1 ? 'is-single' : ''}` }, shown.map((sp) => {
+        const p = getReviewActionPreview(state, data, item, sp);
+        const effects = [
+          sp.id === 'open_cabinet_deal' ? 'ดูราคาก่อนซื้อ' : '',
+          p.cost > 0 ? `จ่าย ${fmtMoney(p.cost)}` : '',
+          p.reputation !== 0 ? `ชื่อเสียง ${fmtSignedNum(p.reputation, '', 2)}` : '',
+          p.pageRisk !== 0 ? `เพจแฉ ${fmtSignedNum(p.pageRisk, '%')}` : '',
+          p.inspectRisk !== 0 ? `สายตรวจ ${fmtSignedNum(p.inspectRisk, '%')}` : '',
+        ].filter(Boolean);
+        const weeklyUsed = sp.id === 'pin_review' && sp.disabled;
+        const note = weeklyUsed ? 'สัปดาห์นี้ใช้สิทธิ์แล้ว'
+          : p.shortBy > 0 ? `เงินไม่พอ ขาด ${fmtMoney(p.shortBy)}`
+            : effects.join(' · ') || 'ค่าเต็มแล้ว ไม่มีผลเพิ่ม';
+        return h('button', {
+          type: 'button',
+          class: `reviews-act paper-press ${sp.id === specs[0].id ? 'is-main' : ''}`,
+          'data-review-act': sp.id,
+          disabled: sp.disabled || p.shortBy > 0,
+          onClick: () => runReviewAction(item, sp.id),
+        }, [
+          h('span', { class: 'reviews-act-label', text: sp.label.replace(/\s*\([^)]*\)$/, '') }),
+          h('span', { class: 'reviews-act-note' }, note.split(' · ').map((text) => h('span', { text }))),
+        ]);
+      })) : null,
     ]);
+  }
 
-    sceneRoot.append(summaryCard, reviewList, albumCard);
+  function runReviewAction(item, actionId) {
+    if (actionId === 'open_cabinet_deal') {
+      activeTab = 'cabinet';
+      if (hasUnreadRepDeal(state)) {
+        markRepDealSeen(state);
+        persist();
+      }
+      render();
+      return;
+    }
+    const r = applyReviewAction(state, data, item.id, actionId);
+    if (!r.ok) {
+      showToast(r.error === 'INSUFFICIENT_CASH' ? 'เงินร้านไม่พอสำหรับตัวเลือกนี้' : 'ดำเนินการไม่ได้แล้ว');
+      return;
+    }
+    audio.play('click');
+    persist();
+    showToast('จัดการรีวิวเรียบร้อย!');
+    rerenderReviews();
+  }
+
+  function createAlbumFace(record, view, side) {
+    return createFaceSvg(resolveClientLook(record, data?.clients, data?.archetypes), {
+      mode: side,
+      mood: side === 'before' ? 'neutral' : view.faceMood,
+      procedureMode: view.mode,
+      failStyle: side === 'before' ? null : view.failStyle,
+      compact: true,
+    });
+  }
+
+  function createAlbumPair(record, view, labels) {
+    const tone = view.stars >= 4 ? 'high' : view.stars === 3 ? 'mid' : 'low';
+    return h('div', { class: 'album-pair', 'data-album-pair': view.mode || 'none' }, [
+      h('div', { class: 'album-photo' }, [
+        h('span', { class: 'album-photo-tag', text: labels[0] }),
+        createAlbumFace(record, view, 'before'),
+      ]),
+      h('div', { class: `album-photo is-${tone}` }, [
+        h('span', { class: `album-photo-tag is-${tone}`, text: labels[1] }),
+        createAlbumFace(record, view, 'after'),
+      ]),
+    ]);
+  }
+
+  function createAlbumTags(view) {
+    const tags = [
+      view.isVip ? ['VIP', 'is-gold'] : null,
+      view.isFestive ? ['คริสต์มาส', 'is-festive'] : null,
+      view.swapped === true ? ['แอบสับ', 'is-bad'] : null,
+      view.swapped === false ? ['ตรงปก', ''] : null,
+      view.modeLabel ? [view.modeLabel, 'is-plain'] : null,
+    ].filter(Boolean);
+    return h('div', { class: 'reviews-tag-row' }, tags.map(([text, cls]) => h('span', { class: `reviews-tag ${cls}`, text })));
+  }
+
+  function createAlbumSection() {
+    if (!(state.album || []).length) {
+      return h('section', { class: 'album-section' }, [
+        h('div', { class: 'reviews-empty', 'data-reviews-empty': 'album' }, [
+          h('div', { class: 'reviews-empty-title', text: 'ยังไม่มีผลงานในอัลบั้ม' }),
+          h('div', { text: 'ทำเคสแรกเพื่อเริ่มสะสม' }),
+        ]),
+      ]);
+    }
+    if (!getAlbumGroup(state, data, albumGroup).length) albumGroup = 'all';
+    const xmasCount = Math.min((state.christmasCompletedIds || []).length, CHRISTMAS_TARGET_COUNT);
+    return h('section', { class: 'album-section' }, [
+      h('div', { class: 'album-groups' }, ALBUM_GROUPS.map((g) => {
+        const count = getAlbumGroup(state, data, g.id).length;
+        return h('button', {
+          type: 'button',
+          class: `album-group paper-press ${albumGroup === g.id ? 'is-active' : ''}`,
+          'data-album-group': g.id,
+          'aria-pressed': String(albumGroup === g.id),
+          disabled: count === 0,
+          onClick: () => {
+            audio.play('click');
+            albumGroup = g.id;
+            rerenderReviews();
+          },
+        }, [h('span', { text: g.label }), h('span', { class: 'album-group-count', text: String(count) })]);
+      })),
+      h('div', { class: 'album-summary' }, [
+        `ทำแล้ว ${state.stats.casesDone} เคส`,
+        `งานปัง ${state.stats.perfectCases}`,
+        `เบี้ยวฮา ${state.stats.funnyFails}`,
+        `คริสต์มาส ${xmasCount}/${CHRISTMAS_TARGET_COUNT}`,
+        `กำไรสะสม ${fmtMoney(state.stats.totalProfit)}`,
+      ].map((text) => h('span', { text }))),
+      h('div', { class: 'album-grid' }, getAlbumGroup(state, data, albumGroup).map((record) => {
+        const view = getAlbumView(state, data, record);
+        return h('button', {
+          type: 'button',
+          class: 'album-card paper-press',
+          'data-album-id': record.id,
+          'aria-label': `ดูภาพใหญ่ ${view.title} ของ ${view.name}`,
+          onClick: () => { audio.play('click'); openAlbumModal(record); },
+        }, [
+          createAlbumPair(record, view, ['ก่อน', 'หลัง']),
+          h('div', { class: 'album-card-title', text: view.title }),
+          h('div', { class: 'reviews-stars' }, [createPaperStarsSvg(view.stars)]),
+          h('div', { class: 'album-card-name', text: view.name }),
+          createAlbumTags(view),
+        ]);
+      })),
+    ]);
+  }
+
+  function openAlbumModal(record) {
+    if (!modalEl) return;
+    const view = getAlbumView(state, data, record);
+    const fact = (key, label, value) => h('div', { class: 'album-fact', 'data-album-fact': key }, [
+      h('span', { class: 'album-fact-k', text: label }),
+      h('span', { class: 'album-fact-v' }, [value]),
+    ]);
+    const missing = 'เคสเก่าไม่ได้จดไว้';
+    modalEl.classList.add('album-modal');
+    modalEl.addEventListener('close', () => modalEl.classList.remove('album-modal'), { once: true });
+    openModal('ผลงานก่อนทำ & หลังทำ', [
+      h('div', { class: 'album-sheet', 'data-album-sheet': record.id }, [
+        createAlbumPair(record, view, ['ก่อนทำ', 'หลังทำ']),
+        h('div', { class: 'album-sheet-title', text: view.title }),
+        h('div', { class: 'album-sheet-stars' }, [createPaperStarsSvg(view.stars), h('span', { text: `${view.stars} จาก 5 ดาว` })]),
+        h('div', { class: 'album-sheet-client' }, [
+          h('span', { class: 'reviews-name', text: view.name }),
+          view.subtitle ? h('span', { class: 'album-sheet-role', text: view.subtitle }) : null,
+        ]),
+        createAlbumTags(view),
+        h('div', { class: 'album-facts' }, [
+          fact('course', 'คอร์ส', view.courseName || (view.modeLabel ? `งาน${view.modeLabel} (ไม่ได้จดชื่อคอร์ส)` : missing)),
+          fact('supply', 'ของที่ใช้จริง', view.supply
+            ? h('span', { class: 'album-supply' }, [createSupplyBoxSvg(view.supply.gradeId, { size: 34 }), h('span', { text: view.supply.name })])
+            : missing),
+          fact('score', 'คะแนนฝีมือ', view.score !== null ? `${view.score}/100` : missing),
+          fact('day', 'วันที่ทำ', `วันที่ ${view.day} ของคลินิก`),
+        ]),
+      ]),
+    ]);
+    modalEl.scrollTop = 0;
   }
 
   /* ==================== SCENE 2: CONSULT & INTERVIEW ==================== */
@@ -2572,6 +2812,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
     const isCabinetPrep = scene === 'cabinet_prep';
     const isStockTab = scene === 'hub' && activeTab === 'cabinet';
     const isStaffTab = scene === 'hub' && activeTab === 'staff';
+    const isReviewsTab = scene === 'hub' && activeTab === 'reviews';
     if (sceneRoot) {
       if (isStockTab && !sceneRoot.classList.contains('stock-mode')) clearToast();
       sceneRoot.classList.toggle('stock-mode', isStockTab);
@@ -2580,6 +2821,13 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
         sceneRoot.scrollTop = 0;
       }
       sceneRoot.classList.toggle('staff-mode', isStaffTab);
+      if (isReviewsTab && !sceneRoot.classList.contains('reviews-mode')) {
+        clearToast();
+        sceneRoot.scrollTop = 0;
+        reviewsView = 'feed';
+        albumGroup = 'all';
+      }
+      sceneRoot.classList.toggle('reviews-mode', isReviewsTab);
       sceneRoot.classList.toggle('consult-mode', isConsultRoom);
       sceneRoot.classList.toggle('pitch-mode', isPitchView);
       sceneRoot.classList.toggle('cabinet-prep-mode', isCabinetPrep);

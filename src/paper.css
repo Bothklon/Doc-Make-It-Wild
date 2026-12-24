@@ -4138,3 +4138,612 @@ body {
   display: inline-block;
   white-space: pre-wrap;
 }
+
+/* Tab: Reviews & Album (v0.2.3) — borderless flat papercut cards */
+.scene-root.reviews-mode {
+  padding: 8px 10px 16px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+
+.reviews-stack,
+.reviews-feed,
+.album-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.reviews-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.55;
+  color: var(--sage-dark);
+}
+
+.reviews-chip-row,
+.reviews-tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 5px;
+}
+
+.reviews-chip-row {
+  margin-top: 3px;
+}
+
+.reviews-chip,
+.reviews-tag,
+.reviews-delta {
+  border-radius: 99px;
+  padding: 1px 8px;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.6;
+  background: var(--sage-soft);
+  color: var(--sage-dark);
+}
+
+.reviews-chip.is-gold,
+.reviews-tag.is-gold {
+  background: #F8E3AE;
+  color: #6B4D12;
+}
+
+.reviews-tag.is-bad,
+.reviews-tag.is-festive {
+  background: var(--coral-dark);
+  color: #FFFDF8;
+}
+
+.reviews-tag.is-festive {
+  background: #2F6B4F;
+}
+
+.reviews-tag.is-plain {
+  background: #F1E6D3;
+  color: #5C4E3C;
+}
+
+.reviews-delta.is-bad {
+  background: var(--coral-soft);
+  color: #8A3A26;
+}
+
+.reviews-gauges,
+.reviews-tabs,
+.album-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.reviews-gauge {
+  background: #E9F2ED;
+  border-radius: 12px;
+  box-shadow: 0 3px 0 #C3D8CD;
+  padding: 7px 10px 9px;
+}
+
+.reviews-gauge.is-mid {
+  background: #FBEFCF;
+  box-shadow: 0 3px 0 #E6CD8F;
+}
+
+.reviews-gauge.is-high {
+  background: #FBE0D7;
+  box-shadow: 0 3px 0 #E6B3A2;
+}
+
+.reviews-gauge-label {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.reviews-gauge-value {
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.45;
+  color: var(--sage-dark);
+}
+
+.reviews-gauge.is-mid .reviews-gauge-value {
+  color: #7A5312;
+}
+
+.reviews-gauge.is-high .reviews-gauge-value {
+  color: var(--coral-dark);
+}
+
+.reviews-gauge-track {
+  height: 9px;
+  border-radius: 99px;
+  background: #FFFDF8;
+  overflow: hidden;
+}
+
+.reviews-gauge-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: #5E9A83;
+}
+
+.reviews-gauge.is-mid .reviews-gauge-fill {
+  background: #E5A233;
+}
+
+.reviews-gauge.is-high .reviews-gauge-fill {
+  background: var(--coral-main);
+}
+
+.reviews-gauge-note {
+  margin-top: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #54493F;
+}
+
+.reviews-pr-note {
+  grid-column: 1 / -1;
+  justify-self: start;
+  background: var(--sage-soft);
+  color: var(--sage-dark);
+  border-radius: 99px;
+  padding: 1px 10px;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.6;
+}
+
+.reviews-tab,
+.album-group {
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: #EFE4D0;
+  box-shadow: 0 3px 0 #CFBC9D;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.55;
+}
+
+.reviews-tab.is-active,
+.album-group.is-active {
+  background: var(--sage-main);
+  box-shadow: 0 3px 0 var(--sage-dark);
+  color: #FFFDF8;
+}
+
+.reviews-queue {
+  background: #F8E3AE;
+  color: #6B4D12;
+  border-radius: 10px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.55;
+}
+
+.reviews-empty {
+  background: #F4ECDD;
+  border-radius: 12px;
+  padding: 14px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.55;
+  color: var(--ink-muted);
+}
+
+.reviews-empty-title {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.reviews-card {
+  background: var(--card-paper);
+  border-radius: 13px;
+  box-shadow: 0 3px 0 #DFD0B8;
+  padding: 9px 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.reviews-card.is-bad {
+  background: #FFF5F0;
+  box-shadow: 0 3px 0 #E9C6B9;
+}
+
+.reviews-card-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.reviews-face {
+  flex-shrink: 0;
+  width: 72px;
+  height: 76px;
+}
+
+.reviews-face > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.reviews-face-sticker {
+  width: 64px;
+  height: 64px;
+  margin: 6px 4px;
+  border-radius: 50%;
+  background: #F1E6D3;
+  color: #6B5B48;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.reviews-card-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.reviews-name-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.reviews-name {
+  font-size: 14.5px;
+  font-weight: 800;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.reviews-day {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.55;
+  color: var(--ink-muted);
+}
+
+.reviews-stars svg {
+  display: block;
+  width: 88px;
+  height: 16px;
+}
+
+.reviews-text {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+.reviews-actions-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.reviews-actions-wrap:empty {
+  display: none;
+}
+
+.reviews-done {
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.55;
+  color: var(--sage-dark);
+}
+
+.reviews-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.reviews-actions.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.reviews-act {
+  min-height: 52px;
+  border: 0;
+  border-radius: 10px;
+  padding: 4px 6px;
+  background: #EFE4D0;
+  box-shadow: 0 3px 0 #CFBC9D;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.reviews-act.is-main {
+  background: var(--sage-main);
+  box-shadow: 0 3px 0 var(--sage-dark);
+  color: #FFFDF8;
+}
+
+.reviews-act:disabled {
+  background: #E9E0D1;
+  box-shadow: none;
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+.reviews-act-label {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.55;
+}
+
+.reviews-act-note {
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.reviews-act-note {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 9px;
+}
+
+.album-summary {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+}
+
+.album-groups {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.album-group {
+  min-height: 48px;
+  padding: 2px 0;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.album-group:disabled {
+  background: #F1EADD;
+  box-shadow: none;
+  color: #746858;
+  cursor: not-allowed;
+}
+
+.album-group-count {
+  font-size: 11.5px;
+}
+
+.album-summary {
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.55;
+  color: var(--ink-muted);
+}
+
+.album-card {
+  border: 0;
+  border-radius: 13px;
+  background: var(--card-paper);
+  box-shadow: 0 3px 0 #DFD0B8;
+  padding: 7px 7px 10px;
+  color: var(--ink);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 4px;
+}
+
+.album-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.album-photo {
+  background: #F3E9D6;
+  border-radius: 9px;
+  padding: 4px 2px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.album-photo.is-high {
+  background: #DDEDE4;
+}
+
+.album-photo.is-mid {
+  background: #F9ECC9;
+}
+
+.album-photo.is-low {
+  background: #F7DCD2;
+}
+
+.album-photo svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.album-photo-tag {
+  border-radius: 99px;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.55;
+  background: #E0D0B5;
+  color: #5C4E3C;
+}
+
+.album-photo-tag.is-high {
+  background: var(--sage-main);
+  color: #FFFDF8;
+}
+
+.album-photo-tag.is-mid {
+  background: #E8B04B;
+  color: #4A3509;
+}
+
+.album-photo-tag.is-low {
+  background: var(--coral-dark);
+  color: #FFFDF8;
+}
+
+.album-card-title {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+
+.album-card-name {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.55;
+  color: var(--ink-muted);
+}
+
+/* Shared sheet, album skin only while an album case is open */
+.album-modal {
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 5px 0 #CDB999;
+  padding: 10px 12px 14px;
+  max-height: calc(100vh - 20px);
+  max-height: calc(100dvh - 20px);
+  overscroll-behavior-y: contain;
+}
+
+.album-modal .modal-head {
+  margin-bottom: 6px;
+}
+
+.album-modal .modal-head .btn {
+  border: 0;
+  min-width: 72px;
+  background: #EFE4D0;
+  box-shadow: 0 3px 0 #CFBC9D;
+}
+
+.album-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.album-sheet .album-pair {
+  gap: 9px;
+}
+
+.album-sheet .album-photo {
+  padding: 6px 4px 4px;
+}
+
+.album-sheet .album-photo-tag {
+  font-size: 12.5px;
+}
+
+.album-sheet-title {
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.55;
+  color: var(--sage-dark);
+}
+
+.album-sheet-stars {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.55;
+  color: #7A5312;
+}
+
+.album-sheet-stars svg {
+  width: 110px;
+  height: 20px;
+}
+
+.album-sheet-client {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+
+.album-sheet-role {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.55;
+  color: var(--ink-muted);
+}
+
+.album-facts {
+  background: #F8F0E1;
+  border-radius: 11px;
+  padding: 6px 10px;
+}
+
+.album-fact {
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.album-fact-k {
+  flex-shrink: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.55;
+  color: var(--ink-muted);
+}
+
+.album-fact-v {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.55;
+  text-align: right;
+  color: var(--ink);
+}
+
+.album-supply {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

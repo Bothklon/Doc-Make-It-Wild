@@ -55,6 +55,14 @@ import {
   startFixPendingReview,
   getReviewActionProfile,
   applyReviewAction,
+  getReviewActionSpecs,
+  getReviewActionPreview,
+  getReviewsOverview,
+  getReviewView,
+  getRiskGauges,
+  getAlbumGroup,
+  getAlbumView,
+  findReviewClientRecord,
   REVIEW_PROFILES,
   RESULT_TITLES_BY_MODE,
   resolveRecordSpeaker,
@@ -109,7 +117,7 @@ test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () 
   const a = createInitialState(20261225, data);
   const b = createInitialState(20261225, data);
   assert.deepEqual(a, b);
-  assert.equal(a.gameVersion, '0.2.2');
+  assert.equal(a.gameVersion, '0.2.3');
   assert.equal(GAME_TITLE, 'หมอ....ทำหน้าให้มันส์หน่อย');
   assert.equal(GAME_TITLE_EN, 'Doc, Make It Wild!');
   assert.ok(Number.isFinite(a.cash) && a.cash > 0);
@@ -426,15 +434,15 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   const sw = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
-  assert.equal(pkg.version, '0.2.2');
-  assert.equal(ver.version, '0.2.2');
-  assert.equal(wn.version, '0.2.2');
-  assert.equal(GAME_VERSION, '0.2.2');
-  assert.ok(html.includes('content="0.2.2"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.2.2'"));
-  assert.equal(ver.cache, 'dmiw-v0.2.2');
-  assert.equal(wn.cache, 'dmiw-v0.2.2');
-  assert.ok(html.includes('?v=0.2.2'));
+  assert.equal(pkg.version, '0.2.3');
+  assert.equal(ver.version, '0.2.3');
+  assert.equal(wn.version, '0.2.3');
+  assert.equal(GAME_VERSION, '0.2.3');
+  assert.ok(html.includes('content="0.2.3"'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.2.3'"));
+  assert.equal(ver.cache, 'dmiw-v0.2.3');
+  assert.equal(wn.cache, 'dmiw-v0.2.3');
+  assert.ok(html.includes('?v=0.2.3'));
   assert.ok(sw.includes('./src/clinic-svg.js'));
   assert.ok(sw.includes('./src/dialogue.js'));
   assert.ok(sw.includes('./src/character-gen.js'));
@@ -1775,4 +1783,158 @@ test('32. staff tab: hire/fire/triage previews match the real cash, staff, badge
       for (const st of [a, e, x]) assert.ok(Number.isFinite(st.cash) && st.cash >= 0 && Number.isFinite(st.pageRisk));
     }
   }
+});
+
+/* ===========================
+ * v0.2.3 REVIEWS FEED & ALBUM
+ * =========================== */
+
+function playCase(s, clientId, mode, score, gradeId = 'clinic_std', trickIds = []) {
+  s.cash = Math.max(s.cash, 50000);
+  s.stock[mode][gradeId] = 5;
+  startConsult(s, data, clientId);
+  const course = data.treatments.courses.find((c) => c.mode === mode && c.tier === 'standard');
+  // Skip the haggling: this test is about what gets recorded afterwards
+  for (let i = 0; i < 40 && !s.activeCase; i += 1) {
+    if (!s.activeConsult) startConsult(s, data, clientId);
+    pitchCourse(s, data, course.id, 'direct');
+  }
+  assert.ok(s.activeCase, clientId);
+  assert.equal(selectCabinetLoadout(s, data, { gradeId, trickIds }).ok, true);
+  return completeProcedure(s, data, { score }).result;
+}
+
+function createPlayedReviews(seed = 33) {
+  const s = createAllModesState(seed);
+  playCase(s, 'cli_office_bride', 'inject', 97);
+  playCase(s, 'vip_drama_actor', 'surgery', 96);
+  playCase(s, 'xmas_date_couple', 'incision', 95);
+  playCase(s, 'cli_nose_dream', 'surgery', 12);
+  return s;
+}
+
+test('33. reviews tab: overview, album groups & risk gauges match real data with no NaN and never write to the save', () => {
+  const s = createPlayedReviews();
+  s.delayedReviews = [{ id: 'dly_900', dueDay: s.day + 3, clientName: 'คุณลับ', courseName: 'มาตรฐาน (ฉีด)', severity: 'high' }];
+  s.reviews.unshift({ id: 'rev_901', day: 1, profile: 'inspection', clientName: 'ชุดตรวจย่านอัพกูจอง', stars: 0, text: 'x', resolved: false, pinned: false });
+  const frozen = structuredClone(s);
+  const o = getReviewsOverview(s, data);
+  const rated = s.reviews.filter((r) => r.stars > 0);
+  assert.equal(o.averageStars, Number((rated.reduce((a, r) => a + r.stars, 0) / rated.length).toFixed(1)));
+  assert.deepEqual([o.reviewCount, o.delayedCount, o.albumCount, o.albumNormal, o.albumVip, o.albumChristmas], [5, 1, 4, 2, 1, 1]);
+  assert.equal(getAlbumGroup(s, data, 'great').length, s.album.filter((a) => a.stars >= 4).length);
+  assert.equal(getAlbumGroup(s, data, 'funny').length, s.album.filter((a) => a.stars <= 2).length);
+  for (const r of s.reviews) { getReviewView(s, data, r); for (const sp of getReviewActionSpecs(s, r)) getReviewActionPreview(s, data, r, sp); }
+  for (const a of s.album) getAlbumView(s, data, a);
+  getRiskGauges(s);
+  assert.deepEqual(s, frozen, 'helpers must be read-only');
+
+  for (const empty of [createInitialState(1, data), {}, null, { reviews: [{ stars: 'x' }], pageRisk: NaN }]) {
+    const e = getReviewsOverview(empty, data);
+    assert.equal(e.averageStars, null);
+    assert.ok(!/NaN|undefined/.test(JSON.stringify([Object.values(e), getRiskGauges(empty)].flat())));
+    assert.ok(Object.entries(e).every(([k, v]) => k === 'averageStars' || Number.isFinite(v)));
+  }
+  assert.deepEqual([0, 30, 60].map((n) => getRiskGauges({ pageRisk: n, inspectRisk: n }).page.level), ['low', 'mid', 'high']);
+
+  // The gauge copy follows the real daily rules
+  const inspections = (risk) => {
+    let hits = 0;
+    for (let i = 0; i < 400; i += 1) {
+      const t = createInitialState(i * 31 + 1, data);
+      t.inspectRisk = risk;
+      advanceDay(t, data);
+      hits += t.reviews.filter((r) => r.profile === 'inspection').length;
+    }
+    return hits / 400;
+  };
+  assert.equal(getRiskGauges({ inspectRisk: 34 }).inspect.level, 'mid');
+  assert.equal(inspections(34), 0);
+  assert.equal(getRiskGauges({ inspectRisk: 35 }).inspect.level, 'high');
+  assert.ok(Math.abs(inspections(35) - 0.45) < 0.08);
+  const pr = createInitialState(5, data);
+  pr.pageRisk = 60;
+  pr.staff = [{ id: 'a', roleId: 'pr_admin', weeklyWage: 0, name: 'x' }];
+  pr.buildings[0].floors[0].slots[1].roomType = 'pr_office';
+  pr.buildings[0].floors[0].slots[1].level = 2;
+  const relief = getRiskGauges(pr).prReliefPerDay;
+  assert.ok(relief > 0);
+  advanceDay(pr, data);
+  assert.equal(pr.pageRisk, 60 - relief);
+});
+
+test('34. reviews tab: posts and album entries resolve to the real client, old saves stay safe, copy is mode-clean', () => {
+  const s = createPlayedReviews(34);
+  for (let i = 0; i < 4; i += 1) {
+    const rec = findReviewClientRecord(s, data, s.reviews[i]);
+    assert.equal(rec, s.album[i], 'each review links to its own case');
+    const v = getReviewView(s, data, s.reviews[i]);
+    assertSafeText(v.text, 'review');
+    assertModeClean(v.text, rec.mode, 'review');
+    const a = getAlbumView(s, data, rec);
+    assertSafeText(a.title, 'album');
+    assert.ok(Object.values(RESULT_TITLES_BY_MODE[rec.mode]).flat().includes(a.title));
+    assert.equal(a.stars, rec.stars);
+    // Only the newest case still has its course and supply in the save
+    assert.equal(a.supply !== null, i === 0);
+    assert.equal(a.courseName !== '', i === 0);
+  }
+  assert.equal(getAlbumView(s, data, s.album[0]).supply.gradeId, s.lastResult.gradeId);
+  assert.equal(getAlbumView(s, data, s.album[1]).isFestive, true);
+  assert.equal(getAlbumView(s, data, s.album[2]).isVip, true);
+
+  // Old save: no lookSeed, no ids that line up, cross-mode title, raw mode id and token in the text
+  const client = data.clients.clients[0];
+  const old = normalizeState({
+    day: 6,
+    album: [{ id: 'x', day: 2, clientId: client.id, clientName: client.name, mode: 'inject', stars: 1, legendTitle: 'ดั้งเอียงสู้ชีวิต' }],
+    reviews: [
+      { id: 'y', day: 6, profile: 'delayed_backlash', clientName: client.name, stars: 1, text: 'ผลหายเกลี้ยง{ka} (มาตรฐาน (inject))' },
+      { id: 'z', day: 6, clientName: 'ใครไม่รู้', stars: 5, text: 'ดีมาก' },
+      { id: 'w' },
+    ],
+  }, data);
+  const [bad, stranger, bare] = old.reviews.map((r) => getReviewView(old, data, r));
+  assert.equal(old.album[0].lookSeed, null);
+  assert.deepEqual(resolveClientLook(bad.record, data.clients, data.archetypes), client.look);
+  assert.equal(bad.courseName, 'มาตรฐาน (ฉีด)');
+  assert.equal(bad.kindLabel, 'โพสต์เพจแฉ');
+  for (const v of [bad, stranger, bare]) { assertSafeText(v.text, 'old'); assert.ok(!RAW_MODE_RE.test(JSON.stringify([v.text, v.courseName, v.name, v.modeLabel]))); }
+  assert.equal(stranger.record, null, 'an unknown poster never gets a made-up face');
+  assertModeClean(getAlbumView(old, data, old.album[0]).title, 'inject', 'old title');
+  assert.equal(getAlbumView(old, data, old.album[0]).supply, null);
+  assert.ok(getSaveByteLength(s) < 60000);
+});
+
+test('35. reviews tab: button previews equal the real action, queue gives no spoiler, UI/CSS guardrails', () => {
+  const profiles = REVIEW_PROFILES.map((profile, i) => ({ id: `rev_${50 + i}`, day: 1, profile, clientName: 'คุณแป้ง', stars: 3, text: 'x', resolved: false, pinned: false }));
+  for (const [rep, risk] of [[3, 40], [5, 1], [1, 100]]) {
+    for (const item of profiles) {
+      const base = createInitialState(35, data);
+      Object.assign(base, { cash: 9000, reputation: rep, pageRisk: risk, inspectRisk: risk, reviews: [structuredClone(item)] });
+      for (const sp of getReviewActionSpecs(base, item)) {
+        const p = getReviewActionPreview(base, data, item, sp);
+        const t = structuredClone(base);
+        assert.equal(applyReviewAction(t, data, item.id, sp.id).ok, true);
+        assert.equal(base.cash - t.cash, p.cost);
+        assert.equal(Number((t.reputation - rep).toFixed(2)), p.reputation);
+        assert.equal(t.pageRisk - risk, p.pageRisk);
+        assert.equal(t.inspectRisk - risk, p.inspectRisk);
+        assert.equal(getReviewActionPreview({ ...base, cash: 0 }, data, item, sp).shortBy, p.cost);
+      }
+    }
+  }
+
+  const ui = readFileSync(resolve(ROOT, 'src/ui.js'), 'utf8');
+  const src = ui.slice(ui.indexOf('function renderReviewsTab()'), ui.indexOf('SCENE 2: CONSULT'));
+  assert.ok(src.length > 5000);
+  for (const need of ['createFaceSvg(', 'resolveClientLook(', 'createSupplyBoxSvg(', 'getReviewView(', 'getAlbumView(', 'มีรีวิวติดตามผลรอขึ้นฟีดอีก']) assert.ok(src.includes(need), need);
+  assert.ok(!/state\.delayedReviews|severity|dueDay/.test(src), 'the tab may only see how many posts are waiting');
+  for (const word of ['confirm(', 'alert(', '.innerHTML', 'requestAnimationFrame', '...\'', '…', '(?<']) assert.ok(!src.includes(word), word);
+  assert.ok(!/text: [^\n]*\$\{(mode|view\.mode|item\.mode|record\.mode)\}/.test(src));
+  const css = readFileSync(resolve(ROOT, 'src/paper.css'), 'utf8');
+  const tabCss = css.slice(css.indexOf('/* Tab: Reviews & Album (v0.2.3)'));
+  assert.ok(tabCss.includes('.album-sheet'));
+  assert.ok(!/filter|blur|--border-ink|will-change|ellipsis/.test(tabCss));
+  for (const m of tabCss.matchAll(/line-height: ([\d.]+);/g)) assert.ok(Number(m[1]) >= 1.45);
 });

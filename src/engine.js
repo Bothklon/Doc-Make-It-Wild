@@ -20,7 +20,7 @@ import {
 
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
-export const GAME_VERSION = '0.2.2';
+export const GAME_VERSION = '0.2.3';
 export const SAVE_VERSION = 1;
 
 export const GRADE_IDS = Object.freeze([
@@ -2112,4 +2112,215 @@ export function applyReviewAction(state, data, itemId, actionId) {
   }
 
   return { ok: true, item, actionId };
+}
+
+/* ---------- Reviews tab: pure read-only helpers (nothing here writes to the save) ---------- */
+
+/** advanceDay() rolls a 45% inspection once inspectRisk reaches 35. The header chip warns about the page at 45. */
+export const INSPECT_TRIGGER_RISK = 35;
+export const INSPECT_TRIGGER_PCT = 45;
+export const PAGE_WARN_RISK = 45;
+
+function riskLevel(value, highAt) {
+  if (value >= highAt) return 'high';
+  return value >= highAt / 2 ? 'mid' : 'low';
+}
+
+export function getRiskGauges(state) {
+  const page = Math.round(clamp(safeNum(state?.pageRisk, 0), 0, 100));
+  const inspect = Math.round(clamp(safeNum(state?.inspectRisk, 0), 0, 100));
+  const pageLevel = riskLevel(page, PAGE_WARN_RISK);
+  const inspectLevel = riskLevel(inspect, INSPECT_TRIGGER_RISK);
+  const prAdmins = (state?.staff || []).filter((s) => s.roleId === 'pr_admin').length;
+  const prOfficeLv = state?.buildings ? getRoomLevel(state, 'pr_office') : 0;
+  return {
+    page: {
+      value: page,
+      level: pageLevel,
+      note: { low: 'เพจยังเงียบ สบายใจได้', mid: 'เริ่มมีคนพูดถึงร้านแล้ว', high: 'สูงแล้ว รีบเคลียร์ดราม่า' }[pageLevel],
+    },
+    inspect: {
+      value: inspect,
+      level: inspectLevel,
+      note: {
+        low: `ถึง ${INSPECT_TRIGGER_RISK}% เมื่อไรเริ่มโดนตรวจ`,
+        mid: `ใกล้ ${INSPECT_TRIGGER_RISK}% ที่เริ่มโดนตรวจ`,
+        high: `วันใหม่ลุ้นโดนตรวจ ${INSPECT_TRIGGER_PCT}%`,
+      }[inspectLevel],
+    },
+    prReliefPerDay: prAdmins * 4 + prOfficeLv * 2,
+  };
+}
+
+function isVipRecord(data, record) {
+  return getClientById(data, record?.clientId)?.tier === 'vip';
+}
+
+function isFestiveRecord(data, record) {
+  return Boolean(getClientById(data, record?.clientId)?.festive);
+}
+
+export const ALBUM_GROUPS = Object.freeze([
+  Object.freeze({ id: 'all', label: 'ทั้งหมด' }),
+  Object.freeze({ id: 'vip', label: 'VIP' }),
+  Object.freeze({ id: 'christmas', label: 'คริสต์มาส' }),
+  Object.freeze({ id: 'great', label: 'สวยปัง' }),
+  Object.freeze({ id: 'funny', label: 'พลาดฮา' }),
+]);
+
+export function getAlbumGroup(state, data, groupId = 'all') {
+  const album = (state?.album || []).filter(Boolean);
+  switch (groupId) {
+    case 'vip': return album.filter((a) => isVipRecord(data, a));
+    case 'christmas': return album.filter((a) => isFestiveRecord(data, a));
+    case 'normal': return album.filter((a) => !isVipRecord(data, a) && !isFestiveRecord(data, a));
+    case 'great': return album.filter((a) => safeNum(a.stars, 0) >= 4);
+    case 'funny': return album.filter((a) => safeNum(a.stars, 0) >= 1 && safeNum(a.stars, 0) <= 2);
+    default: return album;
+  }
+}
+
+/** Live totals. averageStars skips notices without stars and is null when nothing is rated yet. */
+export function getReviewsOverview(state, data) {
+  const rated = (state?.reviews || []).map((r) => safeNum(r?.stars, 0)).filter((n) => n > 0);
+  return {
+    reviewCount: (state?.reviews || []).length,
+    averageStars: rated.length ? Number((rated.reduce((a, b) => a + b, 0) / rated.length).toFixed(1)) : null,
+    delayedCount: (state?.delayedReviews || []).length,
+    albumCount: getAlbumGroup(state, data).length,
+    albumNormal: getAlbumGroup(state, data, 'normal').length,
+    albumVip: getAlbumGroup(state, data, 'vip').length,
+    albumChristmas: getAlbumGroup(state, data, 'christmas').length,
+  };
+}
+
+/** Album records keep no course or supply. Only the newest one can be read back, from lastResult. */
+function getStoredCaseDetail(state, record) {
+  const res = state?.lastResult;
+  if (!res || !record || state.album?.[0] !== record) return null;
+  const same = ['clientId', 'lookSeed', 'mode', 'stars', 'legendTitle'].every((k) => (res[k] ?? null) === (record[k] ?? null));
+  return same ? res : null;
+}
+
+export function getAlbumView(state, data, record) {
+  const mode = MODES.includes(record?.mode) ? record.mode : null;
+  const stars = clamp(Math.round(safeNum(record?.stars, 0)), 0, 5);
+  const client = getClientById(data, record?.clientId);
+  const detail = getStoredCaseDetail(state, record);
+  const knownTitles = mode ? Object.values(RESULT_TITLES_BY_MODE[mode]).flat() : [];
+  const fullName = String(record?.displayName || record?.clientName || client?.name || 'ลูกค้าคลินิก');
+  const grade = detail?.gradeId ? getGradeSpec(data, detail.gradeId) : null;
+  return {
+    mode,
+    modeLabel: mode ? MODE_LABELS_TH[mode] : '',
+    stars,
+    title: knownTitles.includes(record?.legendTitle) || !mode
+      ? String(record?.legendTitle || 'ผลงานของคลินิก')
+      : resolveResultTitle(mode, stars, record?.failStyle),
+    faceMood: record?.faceMood || (stars >= 4 ? 'glow' : stars === 3 ? 'ok' : 'wild_fail'),
+    failStyle: record?.failStyle || null,
+    name: fullName.split('·')[0].trim(),
+    subtitle: fullName.split('·')[1]?.trim() || String(record?.roleLabel || client?.role || ''),
+    day: Math.max(1, Math.floor(safeNum(record?.day, 1))),
+    isVip: isVipRecord(data, record),
+    isFestive: isFestiveRecord(data, record),
+    swapped: detail ? Boolean(detail.isSwappedDown) : null,
+    courseName: detail ? resolveCourseDisplayLabel(data, detail) : '',
+    supply: grade ? { gradeId: detail.gradeId, name: String(detail.gradeName || grade.name) } : null,
+    score: detail && Number.isFinite(Number(detail.score)) ? Math.round(Number(detail.score)) : null,
+  };
+}
+
+const recordSeq = (id) => Number(/_(\d+)$/.exec(String(id || ''))?.[1] ?? NaN);
+
+/**
+ * Finds whose post this is. completeProcedure() writes the album record and its review with back-to-back ids.
+ * A follow-up post only keeps a name, so it needs one single match by name, mode, and the 3-7 day delay.
+ * Returns null when the save does not say, so the UI never shows a made-up face.
+ */
+export function findReviewClientRecord(state, data, item) {
+  const name = String(item?.clientName || '');
+  if (!name) return null;
+  const nameOf = (a) => a?.displayName || a?.clientName;
+  const album = (state?.album || []).filter((a) => a && nameOf(a) === name);
+  if (getReviewActionProfile(item) === 'delayed_backlash') {
+    const mode = inferModeFromCourseName(thaiModeText(item?.text));
+    const found = album.filter((a) => item.day - a.day >= 3 && item.day - a.day <= 7 && (!mode || a.mode === mode));
+    if (new Set(found.map((a) => `${a.clientId}|${a.archetypeId}|${a.lookSeed}`)).size === 1) return found[0];
+  } else {
+    const found = album.find((a) => recordSeq(a.id) + 1 === recordSeq(item.id) && a.day === item.day && a.stars === item.stars);
+    if (found) return found;
+  }
+  const client = (data?.clients?.clients || []).find((c) => c.name === name);
+  return client ? { clientId: client.id, displayName: client.name, roleLabel: client.role || '' } : null;
+}
+
+function thaiModeText(text) {
+  return String(text ?? '').replace(/\b(inject|incision|surgery)\b/gi, (m) => MODE_LABELS_TH[m.toLowerCase()]);
+}
+
+const REVIEW_KIND_LABELS = Object.freeze({
+  praise: 'รีวิวลูกค้า',
+  complaint: 'ลูกค้าร้องเรียน',
+  delayed_backlash: 'โพสต์เพจแฉ',
+  inspection: 'สายตรวจ',
+  drug_rep: 'เซลล์ยา',
+  christmas: 'คริสต์มาส',
+});
+
+export function getReviewView(state, data, item) {
+  const profile = getReviewActionProfile(item);
+  const record = findReviewClientRecord(state, data, item);
+  let text = thaiModeText(item?.text);
+  let courseName = '';
+  const tail = /\s*\(([^()]+ \((?:ฉีด|ลงมีด|ผ่าตัด)\))\)$/u.exec(text);
+  if (tail) {
+    text = text.slice(0, tail.index);
+    courseName = tail[1];
+  }
+  const detail = getStoredCaseDetail(state, record);
+  if (!courseName && detail) courseName = resolveCourseDisplayLabel(data, detail);
+  const mode = MODES.includes(record?.mode) ? record.mode : (inferModeFromCourseName(courseName) || null);
+  if (/[{}]/.test(text)) text = formatClientLine(data, { ...(record || {}), mode, courseName }, text);
+  const fullName = String(item?.clientName || 'ลูกค้าคลินิก');
+  return {
+    profile,
+    kindLabel: REVIEW_KIND_LABELS[profile],
+    record,
+    mode,
+    modeLabel: mode ? MODE_LABELS_TH[mode] : '',
+    courseName,
+    name: fullName.split('·')[0].trim(),
+    text: text.trim() || 'โพสต์นี้ไม่มีข้อความ',
+    stars: clamp(Math.round(safeNum(item?.stars, 0)), 0, 5),
+    day: Math.max(1, Math.floor(safeNum(item?.day, 1))),
+    isVip: isVipRecord(data, record),
+    isFestive: isFestiveRecord(data, record),
+    deltas: detail && profile !== 'delayed_backlash'
+      ? { reputation: safeNum(detail.repDelta, 0), pageRisk: safeNum(detail.pageRiskDelta, 0), inspectRisk: safeNum(detail.inspectRiskDelta, 0) }
+      : null,
+  };
+}
+
+/** Runs the real action on a throwaway copy, so the numbers under a button always match what it does. */
+export function getReviewActionPreview(state, data, item, spec) {
+  const cost = safeNum(spec?.cost, 0);
+  const trial = {
+    cash: cost,
+    week: state.week,
+    pinUsedWeek: state.pinUsedWeek,
+    reputation: state.reputation,
+    pageRisk: state.pageRisk,
+    inspectRisk: state.inspectRisk,
+    reviews: [{ ...item }],
+  };
+  const res = applyReviewAction(trial, data, item.id, spec?.id);
+  return {
+    ok: res.ok,
+    cost,
+    shortBy: Math.max(0, cost - safeNum(state.cash, 0)),
+    reputation: Number((trial.reputation - state.reputation).toFixed(2)),
+    pageRisk: Math.round(trial.pageRisk - state.pageRisk),
+    inspectRisk: Math.round(trial.inspectRisk - state.inspectRisk),
+  };
 }
