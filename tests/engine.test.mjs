@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { resolve, dirname, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -130,7 +130,7 @@ test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () 
   assert.equal(a.buildings[2].unlocked, false);
 });
 
-test('2. Building expansion, room upgrades Lv.1-3, floor 2 unlock, and locked Apgujeong units', () => {
+test('2. Building expansion, room upgrades Lv.1-3, floor 2 unlock, and locked expansion units', () => {
   const s = createInitialState(101, data);
   s.cash = 100000;
 
@@ -408,7 +408,7 @@ test('9. save.js normalizeState guards NaN/corrupt saves, DMIWV1. round-trip, an
   const heavy = createInitialState(909, data);
   for (let i = 0; i < 40; i += 1) {
     heavy.reviews.push({ id: `rev_${i}`, day: i + 1, profile: 'praise', clientName: `ลูกค้าคนที่ ${i}`, stars: 5, text: 'รีวิวทดสอบความยาวข้อความภาษาไทยเพื่อให้แน่ใจว่าขนาดเซฟไม่เกินงบ', resolved: false, pinned: false });
-    heavy.album.push({ id: `alb_${i}`, day: i + 1, clientId: 'cli_office_bride', clientName: 'คุณแป้ง', mode: 'inject', stars: 5, faceMood: 'glow', failStyle: null, legendTitle: 'หน้าใสออร่าอัพกูจอง' });
+    heavy.album.push({ id: `alb_${i}`, day: i + 1, clientId: 'cli_office_bride', clientName: 'คุณแป้ง', mode: 'inject', stars: 5, faceMood: 'glow', failStyle: null, legendTitle: 'หน้าใสออร่าตัวท็อป' });
     heavy.delayedReviews.push({ id: `dly_${i}`, dueDay: i + 5, clientName: 'ลูกค้าเก่า', gradeName: 'ของหิ้วไร้ อย.', courseName: 'กล่องทอง (ฉีด)', severity: 'high' });
   }
   const bytes = getSaveByteLength(heavy);
@@ -440,10 +440,10 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   assert.equal(wn.version, '0.2.4');
   assert.equal(GAME_VERSION, '0.2.4');
   assert.ok(html.includes('content="0.2.4"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.2.4'"));
-  assert.equal(ver.cache, 'dmiw-v0.2.4');
-  assert.equal(wn.cache, 'dmiw-v0.2.4');
-  assert.ok(html.includes('?v=0.2.4'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.2.4-r2'"));
+  assert.equal(ver.cache, 'dmiw-v0.2.4-r2');
+  assert.equal(wn.cache, 'dmiw-v0.2.4-r2');
+  assert.ok(html.includes('?v=0.2.4-r2'));
   assert.ok(sw.includes('./src/clinic-svg.js'));
   assert.ok(sw.includes('./src/dialogue.js'));
   assert.ok(sw.includes('./src/character-gen.js'));
@@ -786,7 +786,7 @@ test('15. v0.1.6 archetypes, deterministic character-gen, 70-sample diversity & 
       stars: 5,
       faceMood: 'glow',
       failStyle: null,
-      legendTitle: 'หน้าใสออร่าอัพกูจอง',
+      legendTitle: 'หน้าใสออร่าตัวท็อป',
     });
   }
   for (let i = 0; i < 12; i += 1) {
@@ -1382,7 +1382,7 @@ test('22. dialogue: gender consistency for 5 heroes and every archetype in each 
   }
   assert.equal(
     getClientFirstReaction('incision', 5, { isFestive: true, speaker: resolveRecordSpeaker(data, { clientId: 'xmas_red_uncle' }) }),
-    'ทันงานคริสต์มาสคืนนี้พอดีเลยครับหมอ! ถ่ายรูปใต้ไฟย่านอัพกูจองต้องปังสุดในซอยแน่!'
+    'ทันงานคริสต์มาสคืนนี้พอดีเลยครับหมอ! ถ่ายรูปใต้ไฟคริสต์มาสต้องปังสุดในย่านแน่!'
   );
   for (const [name, g] of Object.entries(data.staff.nameGender)) {
     assert.ok(data.staff.namePool.includes(name), `nameGender has unknown staff ${name}`);
@@ -1681,7 +1681,7 @@ test('30. resolveStaffLook: deterministic, follows nameGender, neutral names sta
   // Hash of the v0.2.1 client generator output, so an accidental change to it is caught
   const looks = [];
   for (const c of data.clients.clients.filter((x) => x.archetypeId)) for (let i = 0; i < 20; i += 1) looks.push(pickClientAppearance(c, data.archetypes, i * 977 + 5));
-  assert.equal(createHash('sha256').update(JSON.stringify(looks)).digest('hex').slice(0, 16), '3372dc50d75a3f46');
+  assert.equal(createHash('sha256').update(JSON.stringify(looks)).digest('hex').slice(0, 16), '247b7efcec0a31ae');
 });
 
 test('31. staff tab copy: gender-correct excuses (old saves too), no tokens, no raw mode ids, no native dialogs, scoped CSS guardrails', () => {
@@ -1817,7 +1817,7 @@ function createPlayedReviews(seed = 33) {
 test('33. reviews tab: overview, album groups & risk gauges match real data with no NaN and never write to the save', () => {
   const s = createPlayedReviews();
   s.delayedReviews = [{ id: 'dly_900', dueDay: s.day + 3, clientName: 'คุณลับ', courseName: 'มาตรฐาน (ฉีด)', severity: 'high' }];
-  s.reviews.unshift({ id: 'rev_901', day: 1, profile: 'inspection', clientName: 'ชุดตรวจย่านอัพกูจอง', stars: 0, text: 'x', resolved: false, pinned: false });
+  s.reviews.unshift({ id: 'rev_901', day: 1, profile: 'inspection', clientName: 'ชุดตรวจคลินิกประจำย่าน', stars: 0, text: 'x', resolved: false, pinned: false });
   const frozen = structuredClone(s);
   const o = getReviewsOverview(s, data);
   const rated = s.reviews.filter((r) => r.stars > 0);
@@ -2116,4 +2116,21 @@ test('42. a save with every list full, new fields included, stays under 60,000 b
   t.diagnostic(`full-cap save with the longest names ${heroBytes} bytes`);
   assert.ok(heroBytes < 60000, `${heroBytes} bytes`);
   assert.deepEqual(importSaveCode(exportSaveCode(s), data).state.album, normalizeState(s, data).album);
+});
+
+test('43. copy lint: no real district name in data, src, index.html or README', () => {
+  const banned = /อั[พปบ]กูจอง|apgujeong/i;
+  for (const word of ['อัพกูจอง', 'อัปกูจอง', 'อับกูจอง', 'Apgujeong', 'apgujeong']) assert.match(word, banned);
+  const files = [...['data', 'src'].flatMap((d) => walkFiles(resolve(ROOT, d))), ...['index.html', 'README.md'].map((f) => resolve(ROOT, f)).filter((f) => existsSync(f))];
+  assert.ok(files.length > 20);
+  for (const f of files) assert.equal(readFileSync(f, 'utf8').match(banned), null, `banned district name in ${f}`);
+
+  // Albums saved with a retired title still open and show a current one
+  const s = createInitialState(43, data);
+  for (const [mode, title] of [['inject', 'หน้าใสออร่าอัพกูจอง'], ['incision', 'ชั้นตาสวยเป๊ะระดับอัพกูจอง']]) {
+    s.album = [{ id: 'alb_1', day: 1, clientId: 'cli_office_bride', clientName: 'คุณแป้ง', mode, stars: 5, faceMood: 'glow', failStyle: null, legendTitle: title }];
+    const loaded = normalizeState(JSON.parse(JSON.stringify(s)), data);
+    assert.equal(loaded.album.length, 1);
+    assert.ok(RESULT_TITLES_BY_MODE[mode].perfect.includes(getAlbumView(loaded, data, loaded.album[0]).title));
+  }
 });

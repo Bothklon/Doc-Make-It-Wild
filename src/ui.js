@@ -359,7 +359,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
     };
 
     // 1. District switcher bar (3 equal columns fitting 390px cleanly, no horizontal scroll)
-    const districtBar = h('div', { class: 'district-bar', role: 'tablist', 'aria-label': 'ย่านความงามอัพกูจอง' }, (state.buildings || []).map((b) => h('button', {
+    const districtBar = h('div', { class: 'district-bar', role: 'tablist', 'aria-label': 'ย่านคลินิกความงาม' }, (state.buildings || []).map((b) => h('button', {
       type: 'button',
       class: `district-pill paper-press ${b.id === state.activeBuildingId ? 'active' : ''} ${b.unlocked ? '' : 'locked'}`,
       'data-district-id': b.id,
@@ -568,7 +568,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
 
     const buildingShell = h('section', {
       class: `clinic-building-shell ${xmasLit ? 'lights-unlocked' : ''}`,
-      'aria-label': `ตึกคลินิกอัพกูจอง ชั้น ${activeFloorNum}`,
+      'aria-label': `ตึกคลินิก ชั้น ${activeFloorNum}`,
     }, [
       h('div', { class: 'clinic-roof-wrap' }, [
         createClinicRoofSvg({ floorNum: activeFloorNum, lightsUnlocked: xmasLit, xmasCount }),
@@ -2883,7 +2883,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
             clientId: 'cli_qr_hunter',
             mode: 'inject',
             courseId: 'inj_gold',
-            courseName: 'คอร์สกล่องทองพรีเมียม · ออร่าอัพกูจอง',
+            courseName: 'คอร์สกล่องทองพรีเมียม · ออร่าตัวท็อป',
             courseShortName: 'กล่องทอง (ฉีด)',
             pitchStyleId: 'direct',
             agreedPrice: 5800,

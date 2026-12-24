@@ -202,7 +202,7 @@ export function createClinicRoofSvg({ floorNum = 1, lightsUnlocked = false, xmas
     viewBox: '0 0 390 116',
     preserveAspectRatio: 'xMidYMid slice',
     role: 'img',
-    'aria-label': `หลังคาคลินิกอัพกูจอง ชั้น ${floorNum}`,
+    'aria-label': `หลังคาคลินิก ชั้น ${floorNum}`,
   });
 
   const defs = el('defs');
@@ -228,7 +228,7 @@ export function createClinicRoofSvg({ floorNum = 1, lightsUnlocked = false, xmas
   drawCloud(312, 12, 0.8);
   drawCloud(146, 6, 0.56);
 
-  // 3. Two-depth Apgujeong rival skyline (far misty layer + closer sage-slate layer, stroke="none")
+  // 3. Two-depth rival clinic skyline (far misty layer + closer sage-slate layer, stroke="none")
   const farG = el('g', { class: 'clinic-far-skyline' });
   const farTowers = [
     { x: -4, w: 42, h: 52 },
@@ -327,7 +327,7 @@ export function createClinicRoofSvg({ floorNum = 1, lightsUnlocked = false, xmas
       fill: PAL.frame,
       'font-size': 13.5,
       'font-weight': 800,
-    }, `คลินิกอัพกูจอง · ชั้น ${floorNum}`),
+    }, `คลินิกความงาม · ชั้น ${floorNum}`),
   );
 
   // Festive pine wreath & red satin bow on top of signboard when 3/3

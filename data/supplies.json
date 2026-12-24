@@ -212,7 +212,7 @@
     {
       "id": "deal_mystery_crate",
       "title": "กล่องลังปริศนา (ไม่บอกเกรด!)",
-      "repName": "พี่เคน · โกดังลับอัพกูจอง",
+      "repName": "พี่เคน · โกดังลับหลังตลาด",
       "mode": "inject",
       "gradeId": "mystery",
       "qty": 3,

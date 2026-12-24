@@ -92,7 +92,7 @@ function cloneBuildings(buildingsData) {
       {
         id: 'main_clinic',
         name: 'ตึกหลัก',
-        subtitle: 'คลินิกห้องแถวอัพกูจอง',
+        subtitle: 'คลินิกห้องแถวสายเนียน',
         unlocked: true,
         comingSoon: false,
         floors: [
@@ -1147,7 +1147,7 @@ export const MODE_LABELS_TH = Object.freeze({
 export const RESULT_TITLES_BY_MODE = Object.freeze({
   inject: Object.freeze({
     perfect: Object.freeze([
-      'หน้าใสออร่าอัพกูจอง',
+      'หน้าใสออร่าตัวท็อป',
       'แก้มฟูละมุนไร้รอยเข็ม',
       'ผิวตึงเนียนเป๊ะทุกมุมกล้อง',
     ]),
@@ -1165,7 +1165,7 @@ export const RESULT_TITLES_BY_MODE = Object.freeze({
     perfect: Object.freeze([
       'ทรงตาละมุนคมกริบ',
       'ตาหวานไร้รอยปะ',
-      'ชั้นตาสวยเป๊ะระดับอัพกูจอง',
+      'ชั้นตาสวยเป๊ะระดับซุปตาร์',
     ]),
     ok: Object.freeze([
       'ชั้นตาพอไหวสไตล์ห้องแถว',
@@ -1296,7 +1296,7 @@ export function getClientFirstReaction(mode, stars, { isFestive = false, isVip =
 function pickFirstReactionTemplate(safeMode, s, isFestive, isVip) {
   if (s >= 4) {
     if (isFestive) {
-      return 'ทันงานคริสต์มาสคืนนี้พอดีเลย{ka}หมอ! ถ่ายรูปใต้ไฟย่านอัพกูจองต้องปังสุดในซอยแน่!';
+      return 'ทันงานคริสต์มาสคืนนี้พอดีเลย{ka}หมอ! ถ่ายรูปใต้ไฟคริสต์มาสต้องปังสุดในย่านแน่!';
     }
     if (isVip) {
       return 'งานเนียนมาก{ka}หมอ สมราคาจริง ๆ เดี๋ยวลงสตอรี่แท็กคลินิกพร้อมให้ทิปพิเศษเลย!';
@@ -1492,7 +1492,7 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
         id: nextId(state, 'rev'),
         day: state.day,
         profile: 'christmas',
-        clientName: 'เทศกาลอัพกูจอง 25 ธ.ค.',
+        clientName: 'เทศกาลคริสต์มาส 25 ธ.ค.',
         stars: 5,
         text: formatDialogue(data?.reviews?.templates?.christmas?.[1] || 'ปลดล็อกไฟคริสต์มาสเต็มตึกแล้ว!'),
         resolved: false,
@@ -2030,7 +2030,7 @@ export function advanceDay(state, data) {
       id: nextId(state, 'rev'),
       day: state.day,
       profile: 'inspection',
-      clientName: 'ชุดตรวจย่านอัพกูจอง',
+      clientName: 'ชุดตรวจคลินิกประจำย่าน',
       stars: 0,
       text: formatDialogue(tpls[nextInt(state, 0, tpls.length - 1)]),
       resolved: false,
@@ -2118,7 +2118,7 @@ export function getReviewActionSpecs(state, item) {
     case 'delayed_backlash':
       return [
         { id: 'settle_refund', label: 'เคลียร์เงียบคืนเงิน (-1,400 บ.)', cost: 1400, disabled: Boolean(item?.resolved) },
-        { id: 'pr_spin', label: 'แถลงแก้ต่างสไตล์อัพกูจอง', cost: 300, disabled: Boolean(item?.resolved) },
+        { id: 'pr_spin', label: 'แถลงแก้ต่างสายเนียน', cost: 300, disabled: Boolean(item?.resolved) },
       ];
     case 'inspection':
       return [

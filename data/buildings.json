@@ -1,10 +1,10 @@
 {
-  "districtName": "ย่านความงามอัพกูจอง",
+  "districtName": "ย่านคลินิกความงาม",
   "buildings": [
     {
       "id": "main_clinic",
       "name": "ตึกหลัก",
-      "subtitle": "คลินิกห้องแถวอัพกูจอง",
+      "subtitle": "คลินิกห้องแถวสายเนียน",
       "unlocked": true,
       "comingSoon": false,
       "floors": [

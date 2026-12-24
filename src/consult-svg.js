@@ -1,6 +1,6 @@
 /**
  * Borderless Layered Papercut Consultation Room & Prop Renderer (Doc, Make It Wild! v0.1.7)
- * - Full-bleed 390x256 Apgujeong consultation room backdrop + front wooden counter + tabletop clues props
+ * - Full-bleed 390x256 consultation room backdrop + front wooden counter + tabletop clues props
  * - Strictly separated from src/face-svg.js so consult props never leak into Before/After
  * - Zero heavy dark strokes (>= 1.5), zero SVG filters, zero CSS blurs, zero innerHTML, zero emojis, zero rAF
  */
@@ -145,7 +145,7 @@ export function inferPropType(clue = {}) {
 }
 
 /**
- * Layer 1: Full-bleed Apgujeong Consultation Room Backdrop (390x256)
+ * Layer 1: Full-bleed Consultation Room Backdrop (390x256)
  */
 export function createConsultBackdropSvg({ festive = false } = {}) {
   const svg = el('svg', {
@@ -197,7 +197,7 @@ export function createConsultBackdropSvg({ festive = false } = {}) {
     }));
   }
 
-  // Soft diagonal Apgujeong clinic sunlight beam
+  // Soft diagonal clinic sunlight beam
   svg.appendChild(el('polygon', {
     points: '150,0 264,0 166,226 42,226',
     fill: sunFill,
