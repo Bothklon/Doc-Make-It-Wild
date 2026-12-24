@@ -49,6 +49,8 @@ import {
   completeProcedure,
   applyExcuse,
   generateStaffPendingWork,
+  getRoomOccupancy,
+  peekNextClient,
   hireStaff,
   fireStaff,
   approvePendingReview,
@@ -125,7 +127,7 @@ test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () 
   const a = createInitialState(20261225, data);
   const b = createInitialState(20261225, data);
   assert.deepEqual(a, b);
-  assert.equal(a.gameVersion, '0.3.0');
+  assert.equal(a.gameVersion, '0.3.1');
   assert.equal(GAME_TITLE, 'หมอ....ทำหน้าให้มันส์หน่อย');
   assert.equal(GAME_TITLE_EN, 'Doc, Make It Wild!');
   assert.ok(Number.isFinite(a.cash) && a.cash > 0);
@@ -442,15 +444,15 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   const sw = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
-  assert.equal(pkg.version, '0.3.0');
-  assert.equal(ver.version, '0.3.0');
-  assert.equal(wn.version, '0.3.0');
-  assert.equal(GAME_VERSION, '0.3.0');
-  assert.ok(html.includes('content="0.3.0"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.3.0'"));
-  assert.equal(ver.cache, 'dmiw-v0.3.0');
-  assert.equal(wn.cache, 'dmiw-v0.3.0');
-  assert.ok(html.includes('?v=0.3.0'));
+  assert.equal(pkg.version, '0.3.1');
+  assert.equal(ver.version, '0.3.1');
+  assert.equal(wn.version, '0.3.1');
+  assert.equal(GAME_VERSION, '0.3.1');
+  assert.ok(html.includes('content="0.3.1"'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.3.1'"));
+  assert.equal(ver.cache, 'dmiw-v0.3.1');
+  assert.equal(wn.cache, 'dmiw-v0.3.1');
+  assert.ok(html.includes('?v=0.3.1'));
   assert.ok(sw.includes('./src/clinic-svg.js'));
   assert.ok(sw.includes('./src/dialogue.js'));
   assert.ok(sw.includes('./src/character-gen.js'));
@@ -2294,4 +2296,50 @@ test('49. saves from before the laser room load with zero laser heads and keep e
   const back = importSaveCode(exportSaveCode(s), data).state;
   assert.equal(getMaxRoomLevelForMode(back, 'laser'), 2);
   assert.equal(back.stock.laser.clinic_std, 3);
+});
+
+/* v0.3.1 WALKING CLIENTS */
+test('50. each room shows its own doctor and own case, and orphan cases keep a room', () => {
+  const s = createInitialState(50, data);
+  s.cash = 99999;
+  const slots = s.buildings[0].floors[0].slots;
+  Object.assign(slots[1], { roomType: 'inject_room', level: 1 });
+  Object.assign(slots[2], { roomType: 'inject_room', level: 1 });
+  assert.ok(Object.values(getRoomOccupancy(s)).every((r) => !r.staff && !r.item));
+  assert.equal(hireStaff(s, data, 'junior_doc', slots[2].slotId).ok, true);
+  const doctor = s.staff[0];
+  generateStaffPendingWork(s, data);
+  generateStaffPendingWork(s, data);
+  const before = JSON.stringify(s);
+  let rooms = getRoomOccupancy(s);
+  assert.equal(JSON.stringify(s), before);
+  assert.equal(rooms[slots[1].slotId].item, null);
+  assert.equal(rooms[slots[2].slotId].item.id, s.pendingReviews[0].id);
+  assert.equal(rooms[slots[2].slotId].staff.id, doctor.id);
+  s.staff = [];
+  rooms = getRoomOccupancy(s);
+  assert.equal(rooms[slots[1].slotId].item.id, s.pendingReviews[0].id);
+  assert.equal(rooms[slots[1].slotId].staff.name, doctor.name);
+  assert.equal(rooms[slots[2].slotId].item, null);
+});
+
+test('51. the client drawn at the counter is the one who comes in, and looking changes nothing', () => {
+  for (let seed = 1; seed <= 25; seed += 1) {
+    const s = createInitialState(seed, data);
+    const before = JSON.stringify(s);
+    const seen = peekNextClient(s, data);
+    assert.equal(JSON.stringify(s), before);
+    const { consult } = startConsult(s, data);
+    assert.deepEqual([seen.clientId, seen.archetypeId, seen.lookSeed], [consult.clientId, consult.archetypeId, consult.lookSeed]);
+    assert.equal(peekNextClient(s, data), s.activeConsult);
+  }
+});
+
+test('52. walking clients use finite animations only and are available offline', () => {
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  for (const f of ['src/visitors.js', 'src/person-svg.js']) {
+    assert.doesNotMatch(read(f), /innerHTML|<filter|feGaussianBlur|blur\(|requestAnimationFrame|Math\.random|Infinity|setInterval|\p{Extended_Pictographic}/u);
+    assert.ok(read('sw.js').includes(`./${f}`), f);
+  }
+  assert.match(read('src/visitors.js'), /prefers-reduced-motion/);
 });

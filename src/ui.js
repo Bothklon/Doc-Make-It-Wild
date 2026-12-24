@@ -62,6 +62,8 @@ import {
   startFixPendingReview,
   excusePendingReview,
   advanceDay,
+  getRoomOccupancy,
+  peekNextClient,
   getReviewActionProfile,
   getReviewActionSpecs,
   applyReviewAction,
@@ -87,6 +89,7 @@ import {
 } from './consult-svg.js';
 import { resolveClientLook, resolveStaffLook } from './character-gen.js';
 import { createClinicRoofSvg, createClinicStreetSvg, createRoomInteriorSvg, createConstructionSlotSvg } from './clinic-svg.js';
+import { mountVisitors } from './visitors.js';
 import { createTreatmentBackdropSvg, createTreatmentBibSvg } from './treatment-svg.js';
 import { LASER_SPOTS, createLaserSpot, createLaserResultFaceSvg, createLaserHeadIconSvg } from './laser-svg.js';
 import { mountMinigame, getActiveRafCount } from './minigames.js';
@@ -159,6 +162,9 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
   let useMysteryCrate = false;
   let selectedStockMode = 'inject';
   let activeMinigameHandle = null;
+  let stopVisitors = null; // running walk-in animation, if any
+  let shownCases = null; // slotId -> case drawn last time, to see who came and who left
+  let nextClientWalksIn = false;
   let toastTimer = null;
   let headerMenuOpen = false;
   let reviewsView = 'feed'; // 'feed' | 'album'
@@ -201,6 +207,12 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
       try { activeMinigameHandle.destroy(); } catch {}
       activeMinigameHandle = null;
     }
+  }
+
+  function cleanupVisitors() {
+    const stop = stopVisitors;
+    stopVisitors = null;
+    if (stop) stop();
   }
 
   function openModal(title, bodyNodes) {
@@ -543,6 +555,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
         onClick: () => {
           audio.play('click');
           const res = advanceDay(state, data);
+          nextClientWalksIn = true;
           persist();
           let msg = `เช้าวันที่ ${res.day}`;
           if (res.newPendingCount > 0) msg += ` · ลูกน้องส่งงานรอตรวจ ${res.newPendingCount} เคส`;
@@ -567,6 +580,10 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
     // (counter + entrance + starter inject room) sits at the bottom right above the sidewalk.
     const grid = h('div', { class: 'room-grid', 'data-render-order': 'bottom-up' });
     const floorSlots = activeFloorObj?.slots || [];
+    const occupancy = getRoomOccupancy(state);
+    const lookOfClient = (record) => (record ? resolveClientLook(record, data?.clients, data?.archetypes) : null);
+    const lookOfStaff = (member) => (member ? resolveStaffLook(member, data?.archetypes, data?.staff?.nameGender) : null);
+    const nextLook = lookOfClient(peekNextClient(state, data));
     const slotRows = [];
     for (let i = 0; i < floorSlots.length; i += 2) slotRows.push(floorSlots.slice(i, i + 2));
     const rowTargets = slotRows.map((_, rowIdx) => {
@@ -611,9 +628,17 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
         ]));
       } else {
         const isCounter = slot.roomType === 'counter';
+        const room = occupancy[slot.slotId];
+        // Treatment rooms show their doctor on duty and the case waiting for a check; other rooms show who works there
+        const people = isCounter
+          ? { staff: lookOfStaff(assignedStaff) || true, patient: nextLook }
+          : (slot.roomType.endsWith('_room')
+            ? { staff: lookOfStaff(room?.staff), patient: lookOfClient(room?.item) }
+            : { staff: lookOfStaff(assignedStaff), patient: null });
         const interiorSvg = createRoomInteriorSvg(slot.roomType, slot.level, {
           hasQueue: isCounter,
           entrance: isCounter,
+          people,
         });
         gridTarget.appendChild(h('button', {
           type: 'button',
@@ -626,7 +651,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
             if (isCounter) {
               enterConsultScene();
             } else if (roomPending.length > 0) {
-              openPendingReviewModal(roomPending[0]);
+              openPendingReviewModal(room?.item || roomPending[0]);
             } else {
               openRoomDetailModal(activeFloorNum, slot, spec);
             }
@@ -731,6 +756,30 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
       ctaRow,
     ]);
     sceneRoot.append(hubStack);
+    playVisitors(buildingShell, occupancy, lookOfClient, nextLook);
+  }
+
+  /** Compares the rooms with the last time they were drawn: finished cases walk out, new cases walk in. */
+  function playVisitors(shell, occupancy, lookOfClient, nextLook) {
+    const before = shownCases;
+    shownCases = {};
+    for (const [slotId, room] of Object.entries(occupancy)) if (room.item) shownCases[slotId] = room.item;
+    const newDay = nextClientWalksIn;
+    const waiting = newDay && !state.activeConsult;
+    nextClientWalksIn = false;
+    const still = new Set((state.pendingReviews || []).map((p) => p.id));
+    const wasShown = new Set(Object.values(before || {}).map((p) => p.id));
+    const colors = { inject: '#69C7AE', incision: '#8FB1F0', surgery: '#5CC3E0', laser: '#B9A6E6' };
+    const visit = (kind, slotId, item) => ({ kind, slotId, look: lookOfClient(item), color: colors[item.mode], label: MODE_LABELS_TH[item.mode] });
+    const visits = [];
+    if (before) {
+      for (const [slotId, item] of Object.entries(before)) if (!still.has(item.id)) visits.push(visit('leave', slotId, item));
+      for (const [slotId, item] of Object.entries(shownCases)) if (!wasShown.has(item.id) && item.day === state.day && newDay) visits.push(visit('arrive', slotId, item));
+    }
+    const room = waiting ? 3 : 4;
+    const list = visits.slice(0, room);
+    if (waiting) list.push({ kind: 'wait', look: nextLook, color: '#DF745C', label: 'รอคุณหมอ' });
+    stopVisitors = mountVisitors(shell, list, { onDone: () => { stopVisitors = null; } });
   }
 
   function renderCabinetTab() {
@@ -2876,6 +2925,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
           const r = importSaveCode(inArea.value, data);
           if (!r.ok) { showToast('รหัสไม่ถูกต้อง ต้องขึ้นต้นด้วย DMIWV1.'); return; }
           state = r.state;
+          shownCases = null;
           persist();
           modalEl.close();
           showToast('นำเข้าเซฟสำเร็จ!');
@@ -2901,6 +2951,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
           onClick: () => {
             clearSave();
             state = createInitialState(20261225, data);
+            shownCases = null;
             hasSave = false;
             scene = 'start';
             activeTab = 'clinic';
@@ -2986,6 +3037,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
   /* ==================== MAIN RENDER ==================== */
 
   function render() {
+    cleanupVisitors();
     renderHud();
     renderDock();
     clearNode(sceneRoot);

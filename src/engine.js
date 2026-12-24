@@ -20,7 +20,7 @@ import {
 
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
-export const GAME_VERSION = '0.3.0';
+export const GAME_VERSION = '0.3.1';
 export const SAVE_VERSION = 1;
 export const DEFAULT_CLINIC_NAME = 'คลินิกความงาม';
 export const MAX_CLINIC_NAME_LENGTH = 30;
@@ -1936,6 +1936,36 @@ export function generateStaffPendingWork(state, data) {
     created.push(item);
   }
   return created;
+}
+
+/**
+ * Who is in each room, read from the save as it is (no new fields).
+ * A case lies in the room of the doctor who did it. If that doctor has left, the first room of that type keeps it.
+ * Oldest case first, the same one a tap on the room opens.
+ */
+export function getRoomOccupancy(state) {
+  const slots = getAllSlots(state).map((x) => x.slot).filter((s) => s.roomType);
+  const staff = state.staff || [];
+  const out = {};
+  for (const slot of slots) {
+    out[slot.slotId] = { staff: staff.find((s) => s.slotId === slot.slotId && s.roleId === 'junior_doc') || null, item: null };
+  }
+  for (const item of state.pendingReviews || []) {
+    const doctor = staff.find((s) => s.id === item.staffId);
+    const slot = slots.find((s) => s.slotId === doctor?.slotId && s.roomType === `${item.mode}_room`)
+      || slots.find((s) => s.roomType === `${item.mode}_room`);
+    const room = slot && out[slot.slotId];
+    if (!room || room.item) continue;
+    room.item = item;
+    if (!room.staff) room.staff = { id: item.staffId, name: item.staffName, roleId: 'junior_doc' };
+  }
+  return out;
+}
+
+/** The client the player will meet next, without touching the save or its dice */
+export function peekNextClient(state, data) {
+  if (state.activeConsult) return state.activeConsult;
+  return startConsult(JSON.parse(JSON.stringify(state)), data).consult || null;
 }
 
 /** Staff may save a fail look from another mode, so the album keeps only one that fits this mode. */

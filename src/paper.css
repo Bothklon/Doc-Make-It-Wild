@@ -511,6 +511,7 @@ body {
 
 /* Full-Bleed 390px Edge-to-Edge Architectural Cutaway Shell (v0.1.4) */
 .clinic-building-shell {
+  position: relative;
   margin-left: -10px;
   margin-right: -10px;
   width: calc(100% + 20px);
@@ -522,6 +523,17 @@ body {
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
+}
+
+/* Walking clients: above the rooms, below every tag and chip, never in the way of a tap */
+.visitor-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 .clinic-roof-wrap,

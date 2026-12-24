@@ -300,12 +300,12 @@ function drawFrontHair(look) {
  * Long back hair is left out: place createRoomBackHair() behind the body first.
  * mood: 'calm' | 'nervous' | 'closed' | 'happy'
  */
-export function createRoomHead(look = {}, mood = 'calm') {
+export function createRoomHead(look = {}, mood = 'calm', { back = true } = {}) {
   const [skin, dark] = resolveSkin(look);
   const g = el('g');
   append(
     g,
-    look.hairStyle === 'long' ? null : drawBackHair(look),
+    !back || look.hairStyle === 'long' ? null : drawBackHair(look),
     drawSkull(look, skin, dark),
     el('ellipse', { cx: 34.5, cy: 58, rx: 5, ry: 3, fill: look.cheek || '#F08A8A', opacity: 0.6, stroke: 'none' }),
     el('ellipse', { cx: 65.5, cy: 58, rx: 5, ry: 3, fill: look.cheek || '#F08A8A', opacity: 0.6, stroke: 'none' }),

@@ -6,6 +6,7 @@
  */
 
 import { createRoomHead, createRoomBody, createRoomBackHair } from './face-svg.js';
+import { createPersonHead, shadeColor, skinOf } from './person-svg.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 let uidSeq = 0;
@@ -789,6 +790,8 @@ export function createRoomInteriorSvg(roomType, level = 1, opts = {}) {
     drawStairsInterior(svg);
   }
 
+  if (opts.people) dressPeople(svg, roomType, opts.people);
+
   // 4. Recessed cavity shading on top & side edges
   append(
     svg,
@@ -885,14 +888,61 @@ function who(svg, role) {
   return g;
 }
 
+/**
+ * Locked scene, swapped people: the room is drawn once and only the people change.
+ * people = { staff, patient }, each a look, true (stock art) or null (nobody there).
+ * The 'work' layer (reaching arms, laser beam) needs a patient on the couch.
+ */
+function dressPeople(svg, roomType, { staff = null, patient = null }) {
+  const layers = (role) => [...svg.querySelectorAll(`.who-${role}`)];
+  if (!staff) layers('staff').forEach((g) => g.remove());
+  if (!patient) layers('patient').forEach((g) => g.remove());
+  if (!staff || !patient) layers('work').forEach((g) => g.remove());
+  const recolor = (g, map) => g.querySelectorAll('[fill]').forEach((n) => {
+    if (map[n.getAttribute('fill')]) n.setAttribute('fill', map[n.getAttribute('fill')]);
+  });
+  const dress = (g, look, isStaff) => {
+    // In surgery the lead doctor is drawn last; the assistant keeps the stock face
+    const last = (cls) => [...g.querySelectorAll(cls)].pop();
+    const head = last('.room-head');
+    const torso = last('.room-torso');
+    if (!head) return;
+    const covered = roomType === 'laser_room' || (isStaff ? roomType === 'incision_room' : /^(incision|surgery)_room$/.test(roomType));
+    const next = createPersonHead(look, head.getAttribute('data-mood'), { back: !torso, eyewear: !covered });
+    for (const a of ['class', 'data-mood', 'transform']) next.setAttribute(a, head.getAttribute(a));
+    const frame = head.parentNode;
+    head.replaceWith(next);
+    g.querySelectorAll('.room-back').forEach((n) => n.remove());
+    if (torso) {
+      const back = el('g', { class: 'room-back', transform: frame.getAttribute('transform') });
+      const hair = createRoomBackHair(look);
+      hair.setAttribute('transform', next.getAttribute('transform'));
+      back.appendChild(hair);
+      torso.before(back);
+      const wear = isStaff
+        ? { outfit: torso.getAttribute('data-outfit'), outfitColor: torso.getAttribute('data-color'), skin: skinOf(look) }
+        : look;
+      const body = createRoomBody(wear, torso.getAttribute('data-arms'));
+      for (const a of ['class', 'data-arms', 'transform']) body.setAttribute(a, torso.getAttribute(a));
+      torso.replaceWith(body);
+    }
+    recolor(g, { '#F1C9A8': skinOf(look), ...(isStaff ? {} : { '#D9A233': shadeColor(look.outfitColor, 0.9), '#C68B24': shadeColor(look.outfitColor, 0.8) }) });
+  };
+  if (staff && staff !== true) {
+    layers('staff').forEach((g) => dress(g, staff, true));
+    layers('work').forEach((g) => recolor(g, { '#F1C9A8': skinOf(staff) }));
+  }
+  if (patient && patient !== true) layers('patient').forEach((g) => dress(g, patient, false));
+}
+
 /** Full House head, same family as the close-up client bust. (0,0) is the middle of the face. */
 function paperHead(cx, cy, s, o = {}) {
   const g = el('g', { transform: `translate(${cx} ${cy}) rotate(${o.rot || 0}) scale(${s})` });
   const hairStyle = o.bun ? 'bun' : ({ short: 'short_male', long: 'long' }[o.style] || 'bob');
-  const head = createRoomHead(
-    { hairStyle, hairColor: o.hair || '#3B2923', cheek: '#F09B9B' },
-    o.eyes === 'closed' ? 'closed' : o.mouth === 'nervous' ? 'nervous' : 'calm',
-  );
+  const mood = o.eyes === 'closed' ? 'closed' : o.mouth === 'nervous' ? 'nervous' : 'calm';
+  const head = createRoomHead({ hairStyle, hairColor: o.hair || '#3B2923', cheek: '#F09B9B' }, mood);
+  head.setAttribute('class', 'room-head');
+  head.setAttribute('data-mood', mood);
   head.setAttribute('transform', 'translate(-21.5 -17.5) scale(0.43 0.41)');
   g.appendChild(head);
   if (o.mask) {
@@ -914,7 +964,7 @@ function paperHead(cx, cy, s, o = {}) {
 
 /** Long hair that hangs behind the body; same numbers as the paperHead it belongs to */
 function paperLongHair(cx, cy, s, hair) {
-  const g = el('g', { transform: `translate(${cx} ${cy}) scale(${s})` });
+  const g = el('g', { class: 'room-back', transform: `translate(${cx} ${cy}) scale(${s})` });
   const back = createRoomBackHair({ hairStyle: 'long', hairColor: hair });
   back.setAttribute('transform', 'translate(-21.5 -17.5) scale(0.43 0.41)');
   g.appendChild(back);
@@ -924,7 +974,10 @@ function paperLongHair(cx, cy, s, hair) {
 /** Full House body. A cream coat is the doctor's coat with the `inner` colour under it. */
 function paperTorso(cx, topY, coat, inner, arms = 'both') {
   const doctor = coat === PAL.cream;
-  const body = createRoomBody({ outfit: doctor ? 'coat' : 'shirt', outfitColor: doctor ? inner : coat }, arms);
+  const outfit = doctor ? 'coat' : 'shirt';
+  const outfitColor = doctor ? inner : coat;
+  const body = createRoomBody({ outfit, outfitColor }, arms);
+  for (const [k, v] of Object.entries({ class: 'room-torso', 'data-outfit': outfit, 'data-color': outfitColor, 'data-arms': arms })) body.setAttribute(k, v);
   body.setAttribute('transform', `translate(${cx - 20.5} ${topY - 31.5}) scale(0.41)`);
   return body;
 }
@@ -1104,6 +1157,9 @@ function drawInjectRoomInterior(svg, lv) {
     el('path', { d: 'M59 66Q74 58 88 65Q99 63 107 66L108 68Q98 66 88 69Q74 62 60 70Z', fill: '#FFD985', stroke: 'none' }),
     el('ellipse', { cx: 69, cy: 66, rx: 4.4, ry: 2.6, fill: '#F1C9A8', stroke: 'none' }),
     paperHead(43, 54, 0.96, { rot: -20, style: 'bob', hair: '#7A3F2E', fringe: '#97543D', look: 1.4, mouth: 'nervous' }),
+  );
+  append(
+    who(svg, 'work'),
     // Doctor's arm and a friendly round ampoule pen
     paperLimb(79, 66, 69, 57, 5, '#E4F1EC'),
     el('circle', { cx: 68, cy: 56, r: 2.8, fill: '#F1C9A8', stroke: 'none' }),
@@ -1185,7 +1241,7 @@ function drawIncisionRoomInterior(svg, lv) {
     el('path', { d: 'M-7 -0.5Q-4 -3 -1 -0.5M1 -0.5Q4 -3 7 -0.5', fill: 'none', stroke: '#5B4BC2', 'stroke-width': 0.9, 'stroke-dasharray': '1.3 1' }),
   ]);
   append(
-    who(svg, 'staff'),
+    who(svg, 'work'),
     paperLimb(77, 65, 64, 58, 5, '#79A7F0'),
     el('circle', { cx: 63, cy: 57.4, r: 2.8, fill: '#CFE6F5', stroke: 'none' }),
     // Marker pen, not a blade
@@ -1275,7 +1331,7 @@ function drawSurgeryRoomInterior(svg, lv) {
     el('circle', { cx: 0, cy: 8.5, r: 1.6, fill: '#3CA7CF', stroke: 'none' }),
   ]);
   append(
-    who(svg, 'staff'),
+    who(svg, 'work'),
     paperLimb(73, 65, 62, 63, 5, '#3CA7CF'),
     el('circle', { cx: 61, cy: 62.8, r: 2.8, fill: '#D3F1FB', stroke: 'none' }),
     paperLimb(104, 67, 98, 64, 4.6, '#46B7A8'),
@@ -1334,6 +1390,18 @@ function drawLaserRoomInterior(svg, lv) {
       el('rect', { x: 111, y: 54, width: 9, height: 1.6, rx: 0.8, fill: '#8E78C8', stroke: 'none' }),
     );
   }
+
+  // Doctor behind the couch, same goggles as the client (placement from the artist's walking study)
+  const doctorHead = paperHead(88, 46, 0.86, { style: 'short', hair: '#4B3126' });
+  append(
+    doctorHead,
+    el('rect', { x: -12, y: -0.5, width: 24, height: 3.2, rx: 1.4, fill: '#2A2048', stroke: 'none' }),
+    [-9.4, 0.4].map((gx) => [
+      el('rect', { x: gx - 0.8, y: -3.6, width: 10.6, height: 9.4, rx: 4.4, fill: PAL.cream, stroke: 'none' }),
+      el('rect', { x: gx + 0.6, y: -2.2, width: 7.8, height: 6.6, rx: 3.2, fill: '#2FA889', stroke: 'none' }),
+    ]),
+  );
+  append(who(svg, 'staff'), paperTorso(88, 58, PAL.cream, '#8E78C8'), doctorHead);
 
   // Reclining couch
   append(
@@ -1398,7 +1466,7 @@ function drawLaserRoomInterior(svg, lv) {
   );
   // Beam (flat paper wedge) and landing dot on the cheek: only fires when a client is there
   append(
-    who(svg, 'patient'),
+    who(svg, 'work'),
     el('polygon', { points: '61.500,44 65,46 56.500,60.500 53.500,59', fill: beam, opacity: 0.9, stroke: 'none' }),
     el('circle', { cx: 55, cy: 60, r: 3.8, fill: beam, opacity: 0.4, stroke: 'none' }),
     sparkleStar(55, 60, 3.6, '#F2FFFA'),
