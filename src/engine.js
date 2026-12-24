@@ -23,7 +23,7 @@ import { BRAG_PATIENCE, createStory, isBragDay, takeReturningRequest } from './g
 
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
-export const GAME_VERSION = '0.5.2';
+export const GAME_VERSION = '0.5.3';
 export const SAVE_VERSION = 1;
 export const DEFAULT_CLINIC_NAME = 'คลินิกความงาม';
 export const MAX_CLINIC_NAME_LENGTH = 30;
@@ -1763,6 +1763,20 @@ export function resolveResultTitle(mode, stars, failStyle = null, pickIdx = 0) {
   return list[Math.abs(Math.floor(safeNum(pickIdx, 0))) % list.length];
 }
 
+/** A client may bring their own review and title. They fit one kind of case only (caseMode), else null. */
+export function getOwnCaseText(data, clientId, mode, group, key) {
+  const client = getClientById(data, clientId);
+  return (client?.caseMode && client.caseMode === mode && client[group]?.[key]) || null;
+}
+
+const outcomeKey = (stars) => (stars >= 4 ? 'great' : stars <= 2 ? 'bad' : 'ok');
+
+/** Result title of one client: their own when they have it, else the shared one for this mode. */
+export function resolveClientResultTitle(data, clientId, mode, stars, failStyle = null, pickIdx = 0) {
+  return getOwnCaseText(data, clientId, mode, 'resultTitles', outcomeKey(safeNum(stars, 3)))
+    || resolveResultTitle(mode, stars, failStyle, pickIdx);
+}
+
 /** Pure helper: first mirror reaction line for the client reaction card (3-5 stars). */
 export function getClientFirstReaction(mode, stars, { isFestive = false, isVip = false, speaker = null } = {}) {
   const safeMode = MODES.includes(mode) ? mode : 'inject';
@@ -1899,7 +1913,7 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
   const faceMood = stars >= 4 ? 'glow' : stars === 3 ? 'ok' : 'wild_fail';
   const failStyle = stars <= 2 ? resolveModeFailStyle(safeMode, state) : null;
   const titlePickIdx = nextInt(state, 0, 2);
-  const legendTitle = resolveResultTitle(safeMode, stars, failStyle, titlePickIdx);
+  const legendTitle = resolveClientResultTitle(data, activeCase.clientId, safeMode, stars, failStyle, titlePickIdx);
   const resolvedCourseLabel = resolveCourseDisplayLabel(data, {
     courseId: activeCase.courseId,
     courseName: activeCase.courseShortName || activeCase.courseName,
@@ -1946,10 +1960,12 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
     ? 'christmas'
     : (stars >= 4 ? 'praise' : (stars <= 2 ? 'complaint' : 'praise'));
   const tplList = data?.reviews?.templates?.[profile] || ['ขอบคุณ{doc} ไว้จะแวะมาใหม่{naKa}'];
+  // The shared line is always drawn, so an own review never shifts the dice of the next steps
+  const sharedReview = tplList[nextInt(state, 0, tplList.length - 1)];
   const reviewText = formatClientLine(
     data,
     { ...activeCase, mode: safeMode, courseName: resolvedCourseLabel },
-    tplList[nextInt(state, 0, tplList.length - 1)]
+    getOwnCaseText(data, activeCase.clientId, safeMode, 'caseReviews', outcomeKey(stars)) || sharedReview
   );
 
   state.reviews.unshift({
@@ -2397,7 +2413,7 @@ export function peekNextClient(state, data) {
 }
 
 /** Staff may save a fail look from another mode, so the album keeps only one that fits this mode. */
-function recordStaffCaseInAlbum(state, item) {
+function recordStaffCaseInAlbum(state, data, item) {
   const mode = MODES.includes(item.mode) ? item.mode : 'inject';
   const stars = clamp(Math.round(safeNum(item.stars, 3)), 1, 5);
   let failStyle = null;
@@ -2418,7 +2434,7 @@ function recordStaffCaseInAlbum(state, item) {
     stars,
     faceMood: stars >= 4 ? 'glow' : stars === 3 ? 'ok' : 'wild_fail',
     failStyle,
-    legendTitle: resolveResultTitle(mode, stars, failStyle, 0),
+    legendTitle: resolveClientResultTitle(data, item.clientId, mode, stars, failStyle),
     courseId: item.courseId || null,
     gradeId: GRADE_IDS.includes(item.usedGradeId) ? item.usedGradeId : null,
     trickIds: [],
@@ -2462,7 +2478,7 @@ export function approvePendingReview(state, data, pendingId) {
       ...genderField(item),
     });
   }
-  recordStaffCaseInAlbum(state, item);
+  recordStaffCaseInAlbum(state, data, item);
   return { ok: true, item, profit };
 }
 
@@ -2532,7 +2548,7 @@ export function excusePendingReview(state, data, pendingId, excuseId = 'free_fix
   const net = Math.max(0, item.agreedPrice - item.effectiveCost - refund);
   state.cash = Math.round(state.cash + net);
   state.pageRisk = clamp(state.pageRisk - 2, 0, 100);
-  recordStaffCaseInAlbum(state, item);
+  recordStaffCaseInAlbum(state, data, item);
   return { ok: true, item, excuseId, net };
 }
 
@@ -2594,7 +2610,8 @@ export function advanceDay(state, data) {
     state.cash = Math.round(state.cash - claim);
     claimPaid += claim;
     const tpls = data?.reviews?.templates?.delayed_backlash || ['ผลสลายไวมาก ขอแฉลงกลุ่ม!'];
-    const line = formatClientLine(data, d, tpls[nextInt(state, 0, tpls.length - 1)]);
+    const sharedLine = tpls[nextInt(state, 0, tpls.length - 1)];
+    const line = formatClientLine(data, d, getOwnCaseText(data, d.clientId, d.mode, 'caseReviews', 'delayed') || sharedLine);
     const claimNote = claim > 0 ? ` · เคลมเงินคืน ${claim.toLocaleString('th-TH')} บ.` : '';
     const txt = `${line} (${d.courseName}${claimNote})`;
     state.reviews.unshift({
@@ -2880,7 +2897,7 @@ export function getAlbumView(state, data, record) {
   const gradeId = record?.gradeId || stored?.gradeId || null;
   const score = record?.score ?? stored?.score ?? null;
   const swapped = record?.swapped ?? stored?.isSwappedDown ?? null;
-  const knownTitles = mode ? Object.values(RESULT_TITLES_BY_MODE[mode]).flat() : [];
+  const knownTitles = mode ? [...Object.values(RESULT_TITLES_BY_MODE[mode]).flat(), ...(client?.caseMode === mode ? Object.values(client.resultTitles || {}) : [])] : [];
   const fullName = String(record?.displayName || record?.clientName || client?.name || 'ลูกค้าคลินิก');
   const grade = GRADE_IDS.includes(gradeId) ? getGradeSpec(data, gradeId) : null;
   return {
@@ -2889,7 +2906,7 @@ export function getAlbumView(state, data, record) {
     stars,
     title: knownTitles.includes(record?.legendTitle) || !mode
       ? String(record?.legendTitle || 'ผลงานของคลินิก')
-      : resolveResultTitle(mode, stars, record?.failStyle),
+      : resolveClientResultTitle(data, record?.clientId, mode, stars, record?.failStyle),
     faceMood: record?.faceMood || (stars >= 4 ? 'glow' : stars === 3 ? 'ok' : 'wild_fail'),
     failStyle: record?.failStyle || null,
     name: fullName.split('·')[0].trim(),

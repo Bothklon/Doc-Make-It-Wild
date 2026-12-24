@@ -55,6 +55,7 @@ import {
   resolveCourseDisplayLabel,
   getCostSourceNote,
   resolveResultTitle,
+  resolveClientResultTitle,
   getClientFirstReaction,
   resolveRecordSpeaker,
   formatClientLine,
@@ -2050,6 +2051,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
       foregroundSvg,
       speechBubble,
       ...hotspots,
+      client?.note ? h('div', { class: 'client-note is-desk', 'data-client-note': '', text: client.note }) : null,
     ]);
 
     // 3. Patience Bar & Revealed Clue Chips Strip (~64px, flex-shrink: 0)
@@ -2928,6 +2930,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
         h('div', { class: 'ba-studio-title-wrap' }, [
           h('h2', { class: 'ba-studio-title', text: resultTitle }),
           h('div', { class: 'ba-studio-client', text: resultClientLabel }),
+          client?.note ? h('div', { class: 'client-note', 'data-client-note': '', text: client.note }) : null,
         ]),
         h('span', { class: `ba-stamp ba-stamp-${stampTone}`, text: stampText }),
       ]),
@@ -3524,7 +3527,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
       h('div', { class: 'triage-sheet-client' }, [
         h('div', { class: 'triage-card-info' }, [
           h('div', { class: 'triage-name', text: item.displayName || item.clientName || 'ลูกค้าคลินิก' }),
-          h('div', { class: 'triage-line', text: resolveResultTitle(mode, stars, resolveDefectType(mode, item.failStyle), 0) }),
+          h('div', { class: 'triage-line', text: resolveClientResultTitle(data, item.clientId, mode, stars, resolveDefectType(mode, item.failStyle)) }),
         ]),
         h('div', { class: 'triage-star-sticker' }, [
           createPaperStarsSvg(stars),
@@ -4011,7 +4014,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
           inspectRiskDelta: isSwappedDown ? 8 : 0,
           faceMood,
           failStyle,
-          legendTitle: resolveResultTitle(mode, stars, failStyle, 0),
+          legendTitle: resolveClientResultTitle(data, clientId, mode, stars, failStyle),
           firstReaction: getClientFirstReaction(mode, stars, {
             isFestive: Boolean(client?.festive),
             isVip: client?.tier === 'vip',

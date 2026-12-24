@@ -138,7 +138,7 @@ test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () 
   const a = createInitialState(20261225, data);
   const b = createInitialState(20261225, data);
   assert.deepEqual(a, b);
-  assert.equal(a.gameVersion, '0.5.2');
+  assert.equal(a.gameVersion, '0.5.3');
   assert.equal(GAME_TITLE, 'หมอ....ทำหน้าให้มันส์หน่อย');
   assert.equal(GAME_TITLE_EN, 'Doc, Make It Wild!');
   assert.ok(Number.isFinite(a.cash) && a.cash > 0);
@@ -454,15 +454,15 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   const sw = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
-  assert.equal(pkg.version, '0.5.2');
-  assert.equal(ver.version, '0.5.2');
-  assert.equal(wn.version, '0.5.2');
-  assert.equal(GAME_VERSION, '0.5.2');
-  assert.ok(html.includes('content="0.5.2"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.5.2'"));
-  assert.equal(ver.cache, 'dmiw-v0.5.2');
-  assert.equal(wn.cache, 'dmiw-v0.5.2');
-  assert.ok(html.includes('?v=0.5.2'));
+  assert.equal(pkg.version, '0.5.3');
+  assert.equal(ver.version, '0.5.3');
+  assert.equal(wn.version, '0.5.3');
+  assert.equal(GAME_VERSION, '0.5.3');
+  assert.ok(html.includes('content="0.5.3"'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.5.3'"));
+  assert.equal(ver.cache, 'dmiw-v0.5.3');
+  assert.equal(wn.cache, 'dmiw-v0.5.3');
+  assert.ok(html.includes('?v=0.5.3'));
   assert.ok(sw.includes('./src/clinic-svg.js'));
   assert.ok(sw.includes('./src/dialogue.js'));
   assert.ok(sw.includes('./src/character-gen.js'));
@@ -603,7 +603,7 @@ test('13. v0.1.4-r3 bottom-up F1 row labels above each row, OPEN door clearance,
   assert.ok(bpRule.includes('justify-content: flex-start'));
 });
 
-test('14. v0.1.5 papercut character busts: 31 unique client looks, mode-matched 1-2* defects, and face-svg guardrails', async () => {
+test('14. v0.1.5 papercut character busts: 32 unique client looks, mode-matched 1-2* defects, and face-svg guardrails', async () => {
   const faceSvgSrc = readFileSync(resolve(ROOT, 'src/face-svg.js'), 'utf8');
   assert.equal(faceSvgSrc.includes('.innerHTML'), false);
   assert.equal(faceSvgSrc.includes('<filter'), false);
@@ -626,10 +626,10 @@ test('14. v0.1.5 papercut character busts: 31 unique client looks, mode-matched 
   assert.equal(faceMod.resolveDefectType('incision', 'one_cheek'), 'uneven_brow');
   assert.equal(faceMod.resolveDefectType('surgery', 'one_cheek'), 'crooked_nose');
 
-  // All 31 clients have complete look fields and 31 unique (faceShape+hairStyle+hairColor+outfit) fingerprints
+  // All 32 clients have complete look fields and 32 unique (faceShape+hairStyle+hairColor+outfit) fingerprints
   const clientsData = JSON.parse(readFileSync(resolve(ROOT, 'data/clients.json'), 'utf8'));
   const clients = clientsData.clients || [];
-  assert.equal(clients.length, 31);
+  assert.equal(clients.length, 32);
   const fps = new Set();
   for (const c of clients) {
     assert.ok(c.look && c.look.faceShape && c.look.hairStyle && c.look.hairColor && c.look.outfit, `incomplete look on ${c.id}`);
@@ -637,7 +637,7 @@ test('14. v0.1.5 papercut character busts: 31 unique client looks, mode-matched 
     assert.equal(fps.has(fp), false, `duplicate look fingerprint "${fp}" on ${c.id}`);
     fps.add(fp);
   }
-  assert.equal(fps.size, 31);
+  assert.equal(fps.size, 32);
 });
 
 test('15. v0.1.6 archetypes, deterministic character-gen, 70-sample diversity & constraints, recentSpawnKeys <= 8, legacy save fallback & <60KB', () => {
@@ -705,11 +705,11 @@ test('15. v0.1.6 archetypes, deterministic character-gen, 70-sample diversity & 
     }
   }
 
-  // 26 normal clients bound to archetypeId (16 of them always look the same), 5 VIP/festive clients have fixedLook: true
+  // 27 normal clients bound to archetypeId (17 of them always look the same), 5 VIP/festive clients have fixedLook: true
   const clients = data.clients.clients;
   const normalClients = clients.filter((c) => c.tier === 'normal' && !c.festive);
   const heroClients = clients.filter((c) => c.tier === 'vip' || c.festive);
-  assert.equal(normalClients.length, 26);
+  assert.equal(normalClients.length, 27);
   assert.equal(heroClients.length, 5);
   for (const nc of normalClients) {
     assert.ok(nc.archetypeId && archById[nc.archetypeId], `normal client ${nc.id} missing valid archetypeId`);
@@ -853,7 +853,7 @@ test('15. v0.1.6 archetypes, deterministic character-gen, 70-sample diversity & 
   assert.equal(serialized.includes('"look":'), false);
 });
 
-test('16. v0.1.7 consult room SVG guardrails, 31 clients tabletop props, spoiler hiding, live dialogue & expression', async () => {
+test('16. v0.1.7 consult room SVG guardrails, 32 clients tabletop props, spoiler hiding, live dialogue & expression', async () => {
   const consultSvgSrc = readFileSync(resolve(ROOT, 'src/consult-svg.js'), 'utf8');
   assert.equal(consultSvgSrc.includes('.innerHTML'), false);
   assert.equal(consultSvgSrc.includes('<filter'), false);
@@ -870,9 +870,9 @@ test('16. v0.1.7 consult room SVG guardrails, 31 clients tabletop props, spoiler
   assert.equal(typeof consultMod.createConsultForegroundSvg, 'function');
   assert.equal(typeof consultMod.resolveConsultPropPositions, 'function');
 
-  // Every client (all 31) has propType & spotReply on all clues, and tabletop positions stay inside 390x256
+  // Every client (all 32) has propType & spotReply on all clues, and tabletop positions stay inside 390x256
   const clients = data.clients.clients || [];
-  assert.equal(clients.length, 31);
+  assert.equal(clients.length, 32);
   for (const c of clients) {
     assert.ok(Array.isArray(c.clues) && c.clues.length >= 2, `client ${c.id} missing clues`);
     const placed = consultMod.resolveConsultPropPositions(c.clues);
@@ -2886,10 +2886,10 @@ test('75. lift case end to end: frozen smile in result, album and staff tray, ow
   assert.deepEqual([loaded.cash, loaded.buildings], [s.cash, s.buildings]);
 });
 
-test('50. the 16 new guests: every line is safe in all 7 rooms, and nobody walks in twice in a row', (t) => {
+test('50. the 17 fixed-look guests: every line is safe in all 7 rooms, and nobody walks in twice in a row', (t) => {
   const guests = data.clients.clients.filter((c) => c.fixedLook && c.tier === 'normal' && !c.festive);
-  assert.equal(guests.length, 16);
-  assert.equal(new Set(data.clients.clients.map((c) => c.id)).size, 31);
+  assert.equal(guests.length, 17);
+  assert.equal(new Set(data.clients.clients.map((c) => c.id)).size, 32);
   assert.equal(new Set(data.clients.clients.flatMap((c) => c.clues.map((x) => x.id))).size, data.clients.clients.flatMap((c) => c.clues).length);
   let lines = 0;
   guests.forEach((g, i) => DIALOGUE_MODES.forEach((mode, m) => {
@@ -2923,7 +2923,7 @@ test('50. the 16 new guests: every line is safe in all 7 rooms, and nobody walks
       met.add(id);
       assert.ok(s.recentSpawnKeys.length <= MAX_RECENT_SPAWN_KEYS);
     }
-    if (allRooms) assert.equal(met.size, 31, 'everyone shows up sooner or later');
+    if (allRooms) assert.equal(met.size, 32, 'everyone shows up sooner or later');
   }
 
   // Same rule for the guests the junior doctors take
@@ -3011,5 +3011,80 @@ test('53. both support rooms: booths, staff, art and words are all there', () =>
     for (const b of data.buildings.buildings) assert.equal(engine.isRoomAllowedIn(data, b.id, id), true, b.id);
     assert.ok(data.staff.roles.find((r) => r.id === spec.staffRole).assignedRoomTypes.includes(id));
     assert.ok(data.goals.requests.some((r) => r.id === id));
+  }
+});
+
+const DUEAD = 'cli_flex_nose_streamer';
+
+/** One case through completeProcedure(), then the follow-up post on its due day. */
+function playOwnCase({ clientId = DUEAD, mode = 'surgery', score = 98, seed = 54, clients = data.clients } = {}) {
+  const local = { ...data, clients };
+  const s = createAllModesState(seed);
+  const client = clients.clients.find((c) => c.id === clientId);
+  s.activeCase = {
+    caseId: 'own', clientId, displayName: client.name, roleLabel: client.role, mode,
+    courseId: data.treatments.courses.find((c) => c.mode === mode).id,
+    agreedPrice: 5000, expectedGrade: 4, expectedStars: 1, revealedSecrets: [],
+    loadout: { gradeId: 'counterfeit', gradeNum: 4, gradeName: 'x', trickIds: [], effectiveCost: 100, scoreBonus: 0, pageRisk: 0, inspectRisk: 0, delayedChance: 1 },
+  };
+  const { result } = completeProcedure(s, local, { score });
+  const review = s.reviews[0];
+  assert.equal(s.delayedReviews.length, 1);
+  s.delayedReviews[0].dueDay = s.day + 1;
+  advanceDay(s, local);
+  return { s, result, review, late: s.reviews.find((r) => r.profile === 'delayed_backlash') };
+}
+const OWN_SCORES = { great: 98, ok: 60, bad: 5 };
+
+test('54. a client with own reviews: right words for all 4 outcomes, title, album and no leaked tokens', () => {
+  const c = data.clients.clients.find((x) => x.id === DUEAD);
+  const spoken = (t) => t.replaceAll('{ka}', 'ครับ');
+  assert.equal(c.note, 'มุกในเกม ไม่ใช่โฆษณา ไม่ได้รับเงินสนับสนุน');
+  for (const [key, score] of Object.entries(OWN_SCORES)) {
+    const { s, result, review, late } = playOwnCase({ score });
+    assert.equal(result.stars >= 4 ? 'great' : result.stars <= 2 ? 'bad' : 'ok', key);
+    assert.equal(review.text, spoken(c.caseReviews[key]));
+    assert.ok(late.text.startsWith(`${spoken(c.caseReviews.delayed)} (`), late.text);
+    if (c.resultTitles[key]) assert.equal(result.legendTitle, c.resultTitles[key]);
+    else assert.equal(Object.values(c.resultTitles).includes(result.legendTitle), false);
+    assert.equal(engine.getAlbumView(s, data, s.album[0]).title, result.legendTitle);
+    for (const t of [review.text, late.text, result.legendTitle, result.firstReaction]) {
+      assertSafeText(t, key);
+      assertGenderClean(t, 'm', key);
+    }
+    const loaded = normalizeState(JSON.parse(JSON.stringify(s)), data);
+    assert.deepEqual(loaded.reviews.map((r) => r.text), s.reviews.map((r) => r.text));
+    assert.equal(loaded.album[0].legendTitle, result.legendTitle);
+  }
+
+  // A case the junior doctor did gets the same title
+  const s = createAllModesState(55);
+  s.pendingReviews = [makePending({ id: 'p1', clientId: DUEAD, mode: 'surgery', stars: 5, swappedByStaff: false })];
+  approvePendingReview(s, data, 'p1');
+  assert.equal(s.album[0].legendTitle, c.resultTitles.great);
+});
+
+test('55. own reviews stay out of other rooms and other clients, and never move the dice', () => {
+  const c = data.clients.clients.find((x) => x.id === DUEAD);
+  const own = [...Object.values(c.caseReviews).map((t) => t.replaceAll('{ka}', 'ครับ')), ...Object.values(c.resultTitles)];
+  const bare = { ...data.clients, clients: data.clients.clients.map(({ caseMode, caseReviews, resultTitles, ...x }) => x) };
+  const clean = (run, label) => {
+    for (const t of [run.review.text, run.late.text, run.result.legendTitle]) assert.ok(!own.some((o) => t.includes(o)), label);
+  };
+  for (const score of Object.values(OWN_SCORES)) {
+    for (const mode of DIALOGUE_MODES) {
+      const a = playOwnCase({ mode, score });
+      const b = playOwnCase({ mode, score, clients: bare });
+      assert.equal(a.s.rngState ?? a.s.rng, b.s.rngState ?? b.s.rng);
+      assert.equal(a.s.cash, b.s.cash);
+      if (mode === 'surgery') continue;
+      clean(a, mode);
+      assert.deepEqual(a.s, b.s);
+    }
+    for (const other of data.clients.clients.filter((x) => x.id !== DUEAD)) {
+      const run = playOwnCase({ clientId: other.id, score });
+      clean(run, other.id);
+      assert.deepEqual(run.s, playOwnCase({ clientId: other.id, score, clients: bare }).s);
+    }
   }
 });

@@ -609,6 +609,83 @@
         { "id": "cl_parcel_rider_1", "label": "เครื่องยิงบาร์โค้ด", "propType": "barcode_scanner", "x": 204, "y": 206, "hint": "ยังมีของต้องส่งอีกเพียบ รีบใช้หน้า", "spotReply": "ยังเหลืออีกหกสิบกล่อง{ka}หมอ เผลอยิงหน้าหมอไปแล้ว ระบบขึ้นว่า 'กำลังนำส่ง'", "unlockTopicId": "secret_deadline", "revealsSecret": "urgent_tonight" },
         { "id": "cl_parcel_rider_2", "label": "เจลเย็นมัดหนังยาง", "propType": "cold_gel", "x": 92, "y": 218, "hint": "ผิวบวมง่าย เลือกเกรดดีไว้ก่อน", "spotReply": "หน้า{self}บวมง่าย{ka}หมอ คราวก่อนสแกนหน้าเข้าคลังไม่ผ่านไปสามวัน", "unlockTopicId": "secret_allergy", "revealsSecret": "sensitive_swelling" }
       ]
+    },
+    {
+      "id": "cli_flex_nose_streamer",
+      "fixedLook": true,
+      "name": "พี่เดือด · สตรีมเมอร์หัวร้อน",
+      "role": "สตรีมเมอร์สายทุบโต๊ะ เมียดุกว่าบอส",
+      "archetypeId": "sporty_casual",
+      "tier": "normal",
+      "festive": false,
+      "preferredMode": "surgery",
+      "budget": 9500,
+      "patience": 68,
+      "openingLine": {
+        "byMode": {
+          "surgery": [
+            "{self}ไม่เอาซิลิโคนเกาหลี{ka}หมอ ขอดั้งเกรดขาแว่น Ophtus พับแล้วดีดกลับ มีไหม{kha}",
+            "ขอดั้งแบบโดนเมียตบหน้าหัน พับไปแปะแก้ม แล้วดีดเป๊าะกลับทรงเดิม{ka}หมอ"
+          ]
+        },
+        "default": "{self}อยากได้แบบขาแว่น Ophtus พับได้ บิดได้ แล้วดีดกลับทรงเดิม{ka}หมอ"
+      },
+      "secrets": [
+        "influencer_leak",
+        "repeat_fixer"
+      ],
+      "look": {
+        "gender": "m",
+        "faceShape": "soft_square",
+        "skinTone": "warm_fair",
+        "skin": "#F7D9C4",
+        "hairStyle": "messy",
+        "hairColor": "#6E3F31",
+        "hair": "#6E3F31",
+        "outfit": "crew",
+        "outfitColor": "#B85A56",
+        "cheek": "#E3A08E",
+        "brows": "sharp",
+        "facialMark": "none",
+        "accessory": "glasses",
+        "festiveProp": null
+      },
+      "clues": [
+        {
+          "id": "cl_flex_nose_1",
+          "label": "ไฟไลฟ์ที่ยังเปิดอยู่",
+          "propType": "ring_light",
+          "x": 204,
+          "y": 206,
+          "hint": "ไลฟ์ทุกคืน พลาดเมื่อไหร่คนดูเห็นหมด",
+          "spotReply": "ไลฟ์อยู่{ka}หมอ คนดูพันสอง เมียก็ดูอยู่ พูดเบา ๆ หน่อย",
+          "unlockTopicId": "secret_social",
+          "revealsSecret": "influencer_leak"
+        },
+        {
+          "id": "cl_flex_nose_2",
+          "label": "ซองแว่นที่บี้แบน",
+          "propType": "sunglasses_case",
+          "x": 92,
+          "y": 218,
+          "hint": "เคยทำมาแล้วหลายรอบ และไม่รอดสักรอบ",
+          "spotReply": "ซองแบน แต่แว่นรอด{ka}หมอ ของเก่าบนหน้า{self}ไม่รอดสักอัน เลยอยากได้แบบแว่น",
+          "unlockTopicId": "secret_history",
+          "revealsSecret": "repeat_fixer"
+        }
+      ],
+      "caseMode": "surgery",
+      "caseReviews": {
+        "great": "ดั้งเด้งสู้มือมาก{ka}หมอ เมื่อวานโดนเมียตบไป 3 ที จมูกบิด 180 องศาแล้วเด้งคืนทรงเป๊ะ เมียงงจนลืมด่าเลย{ka}",
+        "ok": "ดีดกลับจริง{ka}หมอ แต่ช้าไปสามวิ เมียด่าทันพอดี",
+        "bad": "จมูกไม่หักจริง{ka}หมอ แต่แรงดีดเยอะไปหน่อย เผลอขยี้ตา ดั้งดีดไปฟาดหน้าเพื่อนข้าง ๆ ดั้งเพื่อนหักแทน",
+        "delayed": "จามทีเดียว ดั้งเด้งไม่หยุดมาสามวันแล้ว{ka}หมอ คนดูในไลฟ์นับจังหวะแทนเมโทรนอมไปแล้ว!"
+      },
+      "resultTitles": {
+        "great": "ดั้งดีดเป๊าะ เมียงงทั้งบ้าน",
+        "bad": "ดั้งดีดใส่เพื่อน"
+      },
+      "note": "มุกในเกม ไม่ใช่โฆษณา ไม่ได้รับเงินสนับสนุน"
     }
   ]
 }

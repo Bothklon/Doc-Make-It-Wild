@@ -2951,6 +2951,25 @@ body {
   line-height: 1.4;
 }
 
+.client-note {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.55;
+  color: #6B4F22;
+}
+
+/* Label on the desk edge: takes no room from the questions on short phones */
+.client-note.is-desk {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  text-align: center;
+  z-index: 6;
+  background: #FFE3A0;
+  pointer-events: none;
+}
+
 .ba-studio-client {
   font-size: 12px;
   font-weight: 700;
