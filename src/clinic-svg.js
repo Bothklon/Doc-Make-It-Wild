@@ -662,6 +662,11 @@ const ROOM_THEMES = Object.freeze({
     walls: [['#5A4790', '#41336E'], ['#523F88', '#382B62'], ['#4A377F', '#30244F']],
     stripe: '#8E78C8', panel: '#7A64B4', rail: '#A08CD6', floor: '#8475AE', base: '#66569A', line: '#5C4D8C', rug: '#C9B6EC',
   },
+  mask_room: {
+    walls: [['#7E9A35', '#5B7322'], ['#738E2E', '#50661C'], ['#678026', '#435714']],
+    stripe: '#A9C25C', panel: '#96B046', rail: '#C2D67E', floor: '#A9B07C', base: '#5F7526', line: '#7F8950', rug: '#E3EDB8',
+    trim: '#DDE9AC', tint: '#D8E4A8', mid: '#AFC26C', deep: '#33420F',
+  },
   pr_office: {
     walls: [['#A8477F', '#7E2F60'], ['#9B3D74', '#6D2652'], ['#8B3266', '#5A1D44']],
     stripe: '#DB82B4', panel: '#C566A0', rail: '#EBA3CB', floor: '#BD86A6', base: '#83406A', line: '#925A7C', rug: '#F6C6DE',
@@ -676,6 +681,11 @@ const ROOM_THEMES = Object.freeze({
     walls: [['#5B7488', '#3F5568'], ['#5B7488', '#3F5568'], ['#5B7488', '#3F5568']],
     floor: '#8FA3B0', base: '#3A4F60', line: '#647A89',
     trim: '#E8D3A6', deep: '#22333F',
+  },
+  stairs_f3: {
+    walls: [['#8A6170', '#61414E'], ['#8A6170', '#61414E'], ['#8A6170', '#61414E']],
+    floor: '#B79AA5', base: '#573A46', line: '#8E707B',
+    trim: '#E8D3A6', deep: '#3A2430',
   },
 });
 
@@ -723,14 +733,14 @@ export function createRoomInteriorSvg(roomType, level = 1, opts = {}) {
   svg.appendChild(el('rect', { x: 0, y: 0, width: 180, height: 108, fill: wallGrad, stroke: 'none' }));
 
   // Lv.3 VIP vertical pastel-gold wallpaper stripes
-  if (lv >= 3 && roomType !== 'stairs_f2') {
+  if (lv >= 3 && !/^stairs_/.test(roomType)) {
     for (let sx = 0; sx < 180; sx += 16) {
       svg.appendChild(el('rect', { x: sx, y: 0, width: 7.5, height: 88, fill: theme.stripe, opacity: 0.16, stroke: 'none' }));
     }
   }
 
   // Lv.2+ Wainscoting wall paneling + thin gold picture rail
-  if (lv >= 2 && roomType !== 'stairs_f2') {
+  if (lv >= 2 && !/^stairs_/.test(roomType)) {
     append(
       svg,
       el('rect', { x: 0, y: 60, width: 180, height: 28, fill: theme.panel, opacity: 0.38, stroke: 'none' }),
@@ -739,7 +749,7 @@ export function createRoomInteriorSvg(roomType, level = 1, opts = {}) {
   }
 
   // Lv.3 Ornate gold crown molding along ceiling
-  if (lv >= 3 && roomType !== 'stairs_f2') {
+  if (lv >= 3 && !/^stairs_/.test(roomType)) {
     append(
       svg,
       el('rect', { x: 0, y: 0, width: 180, height: 4.5, fill: PAL.gold, stroke: 'none' }),
@@ -763,7 +773,7 @@ export function createRoomInteriorSvg(roomType, level = 1, opts = {}) {
   }));
 
   // Lv.3 Plush VIP accent rug on the floor (borderless!)
-  if (lv >= 3 && roomType !== 'stairs_f2') {
+  if (lv >= 3 && !/^stairs_/.test(roomType)) {
     append(
       svg,
       el('rect', { x: 26, y: 94.5, width: 128, height: 8.5, rx: 4, fill: theme.rug, stroke: 'none' }),
@@ -786,8 +796,10 @@ export function createRoomInteriorSvg(roomType, level = 1, opts = {}) {
     drawPrOfficeInterior(svg, lv);
   } else if (roomType === 'photo_studio') {
     drawPhotoStudioInterior(svg, lv);
-  } else if (roomType === 'stairs_f2') {
-    drawStairsInterior(svg);
+  } else if (roomType === 'mask_room') {
+    drawMaskRoomInterior(svg, lv);
+  } else if (/^stairs_f\d$/.test(roomType)) {
+    drawStairsInterior(svg, roomType);
   }
 
   if (opts.people) dressPeople(svg, roomType, opts.people);
@@ -1642,8 +1654,226 @@ function drawPhotoStudioInterior(svg, lv) {
   );
 }
 
-function drawStairsInterior(svg) {
-  const t = ROOM_THEMES.stairs_f2;
+/** Cucumber slice: rind, flesh, seeds */
+function cucumberSlice(cx, cy, r) {
+  const at = (deg) => [cx + Math.cos((deg * Math.PI) / 180) * r * 0.42, cy + Math.sin((deg * Math.PI) / 180) * r * 0.42];
+  return [
+    el('circle', { cx, cy, r, fill: '#3F7D46', stroke: 'none' }),
+    el('circle', { cx, cy, r: r * 0.8, fill: '#E4F4BE', stroke: 'none' }),
+    [30, 150, 270].map((deg) => el('circle', { cx: at(deg)[0].toFixed(2), cy: at(deg)[1].toFixed(2), r: (r * 0.17).toFixed(2), fill: '#86B45A', stroke: 'none' })),
+  ];
+}
+
+/** Mixing bowl with a heap of mask in it. (cx, y) = middle of the rim */
+function maskBowl(cx, y, w, cream, shell, band) {
+  const h = w / 2;
+  return [
+    el('path', { d: `M${cx - h * 0.8} ${y}Q${cx - h * 0.7} ${y - h * 0.62} ${cx - h * 0.2} ${y - h * 0.5}Q${cx + h * 0.1} ${y - h * 1.05} ${cx + h * 0.4} ${y - h * 0.5}Q${cx + h * 0.8} ${y - h * 0.45} ${cx + h * 0.8} ${y}Z`, fill: cream, stroke: 'none' }),
+    softPath(`M${cx - h} ${y - 0.6}H${cx + h}Q${cx + h * 0.9} ${y + h * 0.95} ${cx} ${y + h * 0.95}T${cx - h} ${y - 0.6}Z`, shell, { shadowOpacity: 0.16 }),
+    el('path', { d: `M${cx - h * 0.95} ${y + h * 0.2}H${cx + h * 0.95}L${cx + h * 0.84} ${y + h * 0.48}H${cx - h * 0.84}Z`, fill: band, stroke: 'none' }),
+  ];
+}
+
+/** Arched wall alcove with jars, bowls and rolled towels. Grows from one plank to a lit gold arch. */
+function drawMaskAlcove(svg, lv, t, trim, cream) {
+  const vip = lv >= 3;
+  const jar = (x, y, w, h, body, lid) => [
+    el('rect', { x, y: y - h, width: w, height: h, rx: 1.4, fill: body, stroke: 'none' }),
+    el('rect', { x: x - 0.6, y: y - h - 1.8, width: w + 1.2, height: 2.6, rx: 1, fill: lid, stroke: 'none' }),
+    el('rect', { x: x + 1.2, y: y - h * 0.62, width: w - 2.4, height: 2, rx: 0.8, fill: PAL.cream, opacity: 0.85, stroke: 'none' }),
+  ];
+  const roll = (x, y, col) => [
+    el('rect', { x, y: y - 5, width: 11, height: 5, rx: 2.5, fill: col, stroke: 'none' }),
+    el('circle', { cx: x + 2.6, cy: y - 2.5, r: 2.5, fill: PAL.cream, stroke: 'none' }),
+    el('circle', { cx: x + 2.6, cy: y - 2.5, r: 1.1, fill: col, stroke: 'none' }),
+  ];
+  if (lv === 1) {
+    append(
+      svg,
+      jar(121, 53, 7, 8, '#F2B7A2', PAL.cream),
+      roll(132, 53, PAL.coral),
+      roll(144, 53, '#F3C98B'),
+      roll(138, 48.4, '#F2B7A2'),
+      softRect(117, 53, 42, 2.8, PAL.woodLight, { rx: 1, shadowOpacity: 0.24 }),
+      el('path', { d: 'M122 55.8h3v4zM151 55.8h3l-3 4z', fill: PAL.wood, stroke: 'none' }),
+    );
+    return;
+  }
+  const arch = (x, y, w, h) => `M${x} ${y + h}V${y + w * 0.42}Q${x} ${y} ${x + w / 2} ${y}T${x + w} ${y + w * 0.42}V${y + h}Z`;
+  append(
+    svg,
+    softPath(arch(114, 23, 48, 62.5), trim, { shadowOpacity: 0.24 }),
+    el('path', { d: arch(117, 26, 42, 59.5), fill: vip ? '#5B7030' : '#566F1E', stroke: 'none' }),
+    vip ? el('path', { d: 'M138 27L156 57H120Z', fill: '#FFF0B8', opacity: 0.3, stroke: 'none' }) : null,
+    vip ? el('circle', { cx: 138, cy: 29.5, r: 2.4, fill: '#FFF3B8', stroke: 'none' }) : null,
+    // Upper plank
+    jar(123.5, 43, 6, 7, '#F2B7A2', PAL.cream),
+    jar(133, 43, 7.5, 9, vip ? '#C9A8F0' : '#BFD9EE', vip ? PAL.goldBright : PAL.cream),
+    jar(144, 43, 6, 6.5, cream, PAL.cream),
+    softRect(117, 43, 42, 2.4, vip ? PAL.goldBright : PAL.woodLight, { rx: 0.8, dx: 0, shadowOpacity: 0.26 }),
+    // Lower plank
+    roll(119.5, 59, PAL.coral),
+    roll(131.5, 59, '#F3C98B'),
+    roll(125.5, 54.4, '#F2B7A2'),
+    jar(147, 59, 8, 9, PAL.cream, vip ? PAL.goldBright : PAL.coral),
+    softRect(117, 59, 42, 2.4, vip ? PAL.goldBright : PAL.woodLight, { rx: 0.8, dx: 0, shadowOpacity: 0.26 }),
+  );
+}
+
+/** Face steamer on a stand: the arm bends over the head end of the couch */
+function drawMaskSteamer(svg, t, vip) {
+  const metal = vip ? PAL.gold : '#EFE4C8';
+  const shade = vip ? PAL.goldDark : '#CDBE97';
+  append(
+    svg,
+    el('ellipse', { cx: 12, cy: 97, rx: 11, ry: 2.2, fill: PAL.shadow, opacity: 0.26, stroke: 'none' }),
+    el('rect', { x: 3, y: 94, width: 18, height: 3, rx: 1.5, fill: t.deep, stroke: 'none' }),
+    paperLimb(12, 94, 12, 62, 2.8, shade),
+    // Water tank
+    softPath('M5 64Q4 62 6 62H18Q20 62 19 64L18 77Q17.5 80 15 80H9Q6.500 80 6 77Z', PAL.cream, { shadowOpacity: 0.24 }),
+    el('path', { d: 'M6.200 69Q9 67.500 12 69T17.800 69L17.200 76.500Q17 78.500 15 78.500H9Q7 78.500 6.800 76.500Z', fill: '#8FD3E8', stroke: 'none' }),
+    el('circle', { cx: 9.5, cy: 74, r: 1.1, fill: '#D8F2FA', stroke: 'none' }),
+    el('circle', { cx: 14, cy: 72.5, r: 0.9, fill: '#D8F2FA', stroke: 'none' }),
+    // Arm and hood
+    paperLimb(12, 61, 12, 47, 3.4, metal),
+    paperLimb(12, 47, 23, 40, 3.4, metal),
+    el('circle', { cx: 12, cy: 47, r: 2.8, fill: PAL.cream, stroke: 'none' }),
+    softPath('M21 37L29 38.500L31 45Q26 47.500 20.500 43Z', PAL.cream, { shadowOpacity: 0.2 }),
+    el('path', { d: 'M20.500 43Q26 47.500 31 45L30.300 42.800Q26 44.500 21 41Z', fill: vip ? PAL.gold : PAL.coral, stroke: 'none' }),
+  );
+}
+
+/**
+ * Mask room: olive spa corner. A client with cucumber eyes, a mixing trolley and warm towels.
+ * Lv.1 shelf and towel hook, Lv.2 arched alcove, steamer and face chart, Lv.3 gold arch, lamp and plant.
+ */
+function drawMaskRoomInterior(svg, lv) {
+  const t = ROOM_THEMES.mask_room;
+  const vip = lv >= 3;
+  const trim = vip ? PAL.gold : t.trim;
+  const cream = vip ? '#F6D266' : '#CBE58F';
+  const creamDark = vip ? '#DDB13F' : '#9FC25E';
+
+  drawMaskAlcove(svg, lv, t, trim, cream);
+
+  if (lv === 1) {
+    // Towel on a hook rail under the name tag
+    append(
+      svg,
+      softRect(5, 46, 25, 2.4, PAL.woodLight, { rx: 1.2, shadowOpacity: 0.2 }),
+      softPath('M8 47.500H19V66Q13.500 68 8 66Z', PAL.cream, { shadowOpacity: 0.18 }),
+      el('path', { d: 'M8 59.500Q13.500 61.500 19 59.500V62.500Q13.500 64.500 8 62.500Z', fill: PAL.coral, stroke: 'none' }),
+      el('path', { d: 'M15.500 47.500H19V66L15.500 66.800Z', fill: PAL.shadow, opacity: 0.08, stroke: 'none' }),
+      // Round mirror
+      el('circle', { cx: 69.200, cy: 42.100, r: 9.5, fill: PAL.shadow, opacity: 0.22, stroke: 'none' }),
+      el('circle', { cx: 68, cy: 40.500, r: 9.5, fill: PAL.woodLight, stroke: 'none' }),
+      el('circle', { cx: 68, cy: 40.500, r: 7.6, fill: '#D5EBEE', stroke: 'none' }),
+      el('path', { transform: 'translate(2 5.500)', d: 'M60.500 38L69 29.200Q71 30 72 31.500L63.500 40.500Q61.500 40 60.500 38Z', fill: PAL.cream, opacity: 0.6, stroke: 'none' }),
+    );
+  } else {
+    // Face chart: which way to spread the mask, hung between the client and the artist
+    append(
+      svg,
+      append(
+        el('g', { transform: 'translate(24.500 6.500) scale(0.800)' }),
+        softRect(43, 27, 24, 28, PAL.cream, { rx: 2, shadowOpacity: 0.24 }),
+        el('rect', { x: 43, y: 27, width: 24, height: 3, rx: 1.5, fill: vip ? PAL.gold : PAL.coral, stroke: 'none' }),
+        el('path', { d: 'M47.500 38Q47.500 32 55 32T62.500 38Q62.500 51.500 55 51.500T47.500 38Z', fill: '#F3C9A6', stroke: 'none' }),
+        el('path', { d: 'M48 41.500Q51.500 43.500 53.800 41V37H56.200V41Q58.500 43.500 62 41.500Q60.500 50.200 55 50.200T48 41.500ZM52.600 46.300Q55 48 57.400 46.300Q55 45.200 52.600 46.300Z', fill: creamDark, 'fill-rule': 'evenodd', stroke: 'none' }),
+        el('path', { d: 'M49.800 39.500Q51.400 38 53 39.500M57 39.500Q58.600 38 60.200 39.500', fill: 'none', stroke: '#5A4636', 'stroke-width': 0.9, 'stroke-linecap': 'round' }),
+      ),
+    );
+    drawMaskSteamer(svg, t, vip);
+  }
+  if (vip) drawPendantLamp(svg, 101, PAL.goldBright, 27, 84);
+
+  // Mask artist behind the couch
+  append(who(svg, 'staff'), paperTorso(88, 58, PAL.cream, '#D9795C'), paperHead(88, 46, 0.86, { bun: true, hair: '#4B3126' }));
+
+  drawPaperCouch(svg, t, trim);
+  // Folded towel on the foot end, so the empty couch still looks ready
+  append(
+    svg,
+    softRect(88, 68.5, 19, 5, PAL.coral, { rx: 2, shadowOpacity: 0.18 }),
+    softRect(89.5, 64.8, 16, 4.4, PAL.cream, { rx: 2, shadowOpacity: 0.14 }),
+    el('path', { d: 'M27 57.500Q31 53.500 35 58.500L41 66Q38.500 69.500 35.500 68Z', fill: PAL.cream, opacity: 0.92, stroke: 'none' }),
+  );
+
+  // Client under a warm towel, spa headband on
+  const client = who(svg, 'patient');
+  append(
+    client,
+    softPath('M48 63Q55 57 63 63L68 74H50Q43 70 48 63Z', '#FFF8E6', { shadowOpacity: 0.12 }),
+    softPath('M59 66Q74 58 88 65Q99 63 107 66Q111 69 110 76H60Q56 71 59 66Z', '#EF9D86', { shadowOpacity: 0.14 }),
+    el('path', { d: 'M59 66Q74 58 88 65Q99 63 107 66L108 68Q98 66 88 69Q74 62 60 70Z', fill: '#F8C3AF', stroke: 'none' }),
+    el('path', { d: 'M97 64.700Q100.500 64.400 104 65.100L105 76H98Z', fill: '#FFF3DC', opacity: 0.7, stroke: 'none' }),
+    el('ellipse', { cx: 69, cy: 66, rx: 4.4, ry: 2.6, fill: '#F1C9A8', stroke: 'none' }),
+  );
+  const head = paperHead(44, 53, 0.96, { rot: -22, hair: '#3B2923', eyes: 'closed' });
+  append(
+    head,
+    el('path', { d: 'M-11.800 -3Q0 -9.500 11.800 -3L11.400 -7.600Q0 -14 -11.400 -7.600Z', fill: PAL.cream, stroke: 'none' }),
+    el('path', { d: 'M-11.800 -3Q0 -9.500 11.800 -3L11.700 -4.500Q0 -11 -11.700 -4.500Z', fill: '#F2B7A2', stroke: 'none' }),
+  );
+  client.appendChild(head);
+
+  // Mask, cucumber eyes, bowl and brush: only while someone is being treated
+  append(
+    who(svg, 'work'),
+    append(
+      el('g', { transform: 'translate(44 53) rotate(-22) scale(0.96)' }),
+      el('path', { d: 'M-9.600 2Q-7 -4.500 0 -4.600T9.600 2Q9.800 12.900 0 13.100T-9.600 2ZM-3.200 8.700Q0 11.600 3.200 8.700Q0 7.600 -3.200 8.700Z', fill: creamDark, 'fill-rule': 'evenodd', stroke: 'none' }),
+      el('path', { d: 'M-9 1.600Q-6.500 -4 0 -4.100T9 1.600Q9 11.900 0 12.200T-9 1.600ZM-3.200 8.700Q0 11.600 3.200 8.700Q0 7.600 -3.200 8.700Z', fill: cream, 'fill-rule': 'evenodd', stroke: 'none' }),
+      cucumberSlice(-4.4, 2, 3.5),
+      cucumberSlice(4.4, 2, 3.5),
+    ),
+    // Brush hand and bowl hand
+    paperLimb(76, 66, 66, 59.5, 4.8, '#F4F1E6'),
+    paperLimb(64.5, 58.6, 56.5, 56.6, 1.8, PAL.wood),
+    el('path', { d: 'M58.200 54.600L53 53.800Q51 56 52.600 58.300L57.400 58.500Z', fill: cream, stroke: 'none' }),
+    el('circle', { cx: 65, cy: 58.8, r: 2.6, fill: '#F1C9A8', stroke: 'none' }),
+    maskBowl(82, 65.5, 14, cream, PAL.cream, PAL.coral),
+    el('circle', { cx: 89, cy: 68, r: 2.5, fill: '#F1C9A8', stroke: 'none' }),
+  );
+  if (lv >= 2) {
+    // Paper steam drifting from the hood to the face
+    append(
+      svg.lastChild,
+      el('path', { d: 'M27 47Q31 48 30 51T34 55Q30 56 28.500 53T27 47Z', fill: '#F4FBFF', opacity: 0.75, stroke: 'none' }),
+      el('path', { d: 'M22.500 46Q25.500 48.500 24 52T27 58Q22.500 57 22 53T22.500 46Z', fill: '#F4FBFF', opacity: 0.6, stroke: 'none' }),
+    );
+  }
+
+  // Mixing trolley: drawers, bowl of mask, plate of cucumber
+  const body = vip ? PAL.cream : t.deep;
+  const drawer = vip ? '#EADFC0' : '#5F7A25';
+  append(
+    svg,
+    el('ellipse', { cx: 140, cy: 96.5, rx: 22, ry: 2.8, fill: PAL.shadow, opacity: 0.26, stroke: 'none' }),
+    el('circle', { cx: 127, cy: 95.5, r: 2.4, fill: '#2A3410', stroke: 'none' }),
+    el('circle', { cx: 153, cy: 95.5, r: 2.4, fill: '#2A3410', stroke: 'none' }),
+    softRect(122, 75, 36, 19, body, { rx: 2.5, shadowOpacity: 0.24 }),
+    [78, 86].map((y) => [
+      el('rect', { x: 125, y, width: 30, height: 6, rx: 1.4, fill: drawer, stroke: 'none' }),
+      el('rect', { x: 136, y: y + 2.2, width: 8, height: 1.6, rx: 0.8, fill: trim, stroke: 'none' }),
+    ]),
+    softRect(119.5, 73, 41, 3.2, vip ? PAL.gold : PAL.woodLight, { rx: 1.4, shadowOpacity: 0.2 }),
+    maskBowl(131, 66, 15, cream, vip ? PAL.goldBright : PAL.cream, vip ? PAL.goldDark : PAL.coral),
+    paperLimb(134, 63, 139, 55.5, 1.8, PAL.wood),
+    // Cucumber plate
+    el('path', { d: 'M142 71H158Q157 73.200 154 73.200H146Q143 73.200 142 71Z', fill: PAL.cream, stroke: 'none' }),
+    cucumberSlice(146.5, 68.4, 3),
+    cucumberSlice(153.6, 68.4, 3),
+    cucumberSlice(150, 66.6, 3.2),
+  );
+  if (vip) {
+    drawTallLuxuryPlant(svg, 169, 96);
+    append(svg, sparkleStar(128, 64, 2.2, '#FFF3B8'), sparkleStar(74, 33, 2.4));
+  }
+}
+
+function drawStairsInterior(svg, roomType) {
+  const t = ROOM_THEMES[roomType] || ROOM_THEMES.stairs_f2;
   for (let i = 0; i < 6; i += 1) {
     const sx = 24 + i * 22;
     const sy = 80 - i * 10;
@@ -1668,6 +1898,6 @@ function drawStairsInterior(svg) {
     paperLimb(28, 66, 128, 20.5, 3.6, PAL.gold),
     softRect(8, 42, 28, 17, t.deep, { rx: 3, shadowOpacity: 0.24 }),
     el('rect', { x: 10, y: 44, width: 24, height: 13, rx: 2, fill: PAL.gold, stroke: 'none' }),
-    el('text', { x: 22, y: 54.3, 'text-anchor': 'middle', fill: t.deep, 'font-size': 10.5, 'font-weight': 800 }, 'F2'),
+    el('text', { x: 22, y: 54.3, 'text-anchor': 'middle', fill: t.deep, 'font-size': 10.5, 'font-weight': 800 }, roomType === 'stairs_f3' ? 'F3' : 'F2'),
   );
 }

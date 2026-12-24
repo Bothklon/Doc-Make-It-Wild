@@ -27,6 +27,7 @@ export const MODE_LABELS_TH = Object.freeze({
   incision: 'ลงมีด',
   surgery: 'ผ่าตัด',
   laser: 'เลเซอร์',
+  mask: 'มาสก์',
 });
 
 const VOICE_KEYS = Object.freeze(['self', 'ka', 'kha', 'naKa', 'doc', 'exclaimKa']);
@@ -231,6 +232,7 @@ export function createDialogueContext(speaker = {}, extra = {}) {
 export function inferModeFromCourseName(courseName) {
   const s = str(courseName);
   if (s.includes('เลเซอร์')) return 'laser';
+  if (s.includes('มาสก์')) return 'mask';
   if (s.includes('(ผ่าตัด)') || s.includes('ผ่าตัด')) return 'surgery';
   if (s.includes('(ลงมีด)') || s.includes('ลงมีด')) return 'incision';
   if (s.includes('(ฉีด)') || s.includes('ฉีด')) return 'inject';

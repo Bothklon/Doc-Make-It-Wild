@@ -20,7 +20,7 @@ import {
 
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
-export const GAME_VERSION = '0.3.2';
+export const GAME_VERSION = '0.4.0';
 export const SAVE_VERSION = 1;
 export const DEFAULT_CLINIC_NAME = 'คลินิกความงาม';
 export const MAX_CLINIC_NAME_LENGTH = 30;
@@ -34,7 +34,7 @@ export const GRADE_IDS = Object.freeze([
   'secret_lab',
 ]);
 
-export const MODES = Object.freeze(['inject', 'incision', 'surgery', 'laser']);
+export const MODES = Object.freeze(['inject', 'incision', 'surgery', 'laser', 'mask']);
 
 export const MATCH_TIP_RATIO = 0.1;
 /** Share of the price a client claims back when the late complaint comes in. */
@@ -44,7 +44,7 @@ export const IGNORED_POST_RISK = 2;
 export const IGNORED_POST_CAP = 6;
 export const IGNORED_POST_DAYS = 3;
 
-/** Share of guests who ask for the laser instead of their usual treatment, once a laser room exists. */
+/** Share of guests who ask for the laser or the mask instead of their usual treatment, once such a room exists. */
 export const ALT_MODE_CHANCE = 0.4;
 
 /** Same cap as the save file, so nobody who was paid for can disappear on reload. */
@@ -134,6 +134,12 @@ function cloneBuildings(buildingsData) {
               { slotId: 'f2_s4', roomType: null, level: 0 },
               { slotId: 'f2_s5', roomType: null, level: 0 },
             ],
+          },
+          {
+            floor: 3,
+            label: 'ชั้น 3',
+            unlocked: false,
+            slots: [0, 1, 2, 3, 4, 5].map((i) => ({ slotId: `f3_s${i}`, roomType: null, level: 0 })),
           },
         ],
       },
@@ -279,7 +285,7 @@ export function getAllSlots(state, buildingId = 'main_clinic') {
 }
 
 export function getMaxRoomLevelForMode(state, mode) {
-  const map = { inject: 'inject_room', incision: 'incision_room', surgery: 'surgery_room', laser: 'laser_room' };
+  const map = { inject: 'inject_room', incision: 'incision_room', surgery: 'surgery_room', laser: 'laser_room', mask: 'mask_room' };
   const targetType = map[mode];
   if (!targetType) return 0;
   let maxLv = 0;
@@ -358,6 +364,80 @@ export function upgradeRoom(state, data, floorNum, slotId) {
   return { ok: true, slot: { ...slot }, cost, unlockedSecretLab: slot.level >= 3 && Boolean(spec.mode) };
 }
 
+/** Share of the money put into a room that comes back when it is torn down. */
+export const DEMOLISH_REFUND_RATIO = 0.5;
+
+/** Refund for one room: half of the build price plus every upgrade already paid. */
+export function getRoomDemolishRefund(slot, spec) {
+  if (!slot?.roomType || !spec) return 0;
+  let paid = Math.max(0, safeNum(spec.buildCost, 0));
+  for (let lv = 1; lv < safeNum(slot.level, 1); lv += 1) paid += Math.max(0, safeNum(spec.upgradeCosts?.[lv], 0));
+  return Math.round(paid * DEMOLISH_REFUND_RATIO);
+}
+
+/** Can this room be torn down? Read-only. `message` is ready to show, `staff` lists who still works there. */
+export function canDemolishRoom(state, data, floorNum, slotId) {
+  const no = (error, message = '', extra = {}) => ({ ok: false, error, message, refund: 0, staff: [], ...extra });
+  const building = getActiveBuilding(state);
+  const floor = (building?.floors || []).find((f) => f.floor === floorNum);
+  const slot = (floor?.slots || []).find((s) => s.slotId === slotId);
+  if (!slot?.roomType) return no('EMPTY_SLOT');
+  const spec = data?.buildings?.roomTypes?.[slot.roomType];
+  if (!spec) return no('UNKNOWN_ROOM_TYPE');
+  if (slot.roomType === 'counter') return no('COUNTER', 'เคาน์เตอร์รื้อไม่ได้ ลูกค้าต้องมีที่ต่อคิว');
+  if (spec.unlocksFloor) return no('STAIRS', 'บันไดรื้อไม่ได้ ชั้นบนต้องมีทางขึ้น');
+  if (spec.mode) {
+    const roomTypes = data.buildings.roomTypes;
+    const treatmentRooms = getAllSlots(state).filter((x) => roomTypes[x.slot.roomType]?.mode).length;
+    if (treatmentRooms <= 1) return no('LAST_TREATMENT_ROOM', 'ห้องรักษาห้องสุดท้ายรื้อไม่ได้ สร้างห้องอื่นก่อน');
+    if (getRoomOccupancy(state)[slotId]?.item) return no('PENDING_CASE', 'ห้องนี้มีเคสรอตรวจ เคลียร์เคสก่อน');
+    const lastOfMode = countRoomsOfType(state, slot.roomType) <= 1;
+    const open = [state.activeCase, state.activeConsult].some((c) => c?.mode === spec.mode);
+    if (lastOfMode && open) return no('CASE_IN_PROGRESS', 'มีลูกค้ารอใช้ห้องนี้อยู่ ทำเคสให้จบก่อน');
+  }
+  const refund = getRoomDemolishRefund(slot, spec);
+  const staff = (state.staff || []).filter((s) => s.slotId === slotId);
+  if (staff.length) return no('STAFF_IN_ROOM', 'ย้ายหรือเลิกจ้างพนักงานในห้องนี้ก่อน', { refund, staff });
+  return { ok: true, message: '', refund, staff: [] };
+}
+
+/** Tears a room down and pays the refund. Changes nothing when it is refused. */
+export function demolishRoom(state, data, floorNum, slotId) {
+  const check = canDemolishRoom(state, data, floorNum, slotId);
+  if (!check.ok) return check;
+  const slot = getActiveBuilding(state).floors.find((f) => f.floor === floorNum).slots.find((s) => s.slotId === slotId);
+  const { roomType } = slot;
+  slot.roomType = null;
+  slot.level = 0;
+  state.cash = Math.round(state.cash + check.refund);
+  return { ok: true, refund: check.refund, roomType };
+}
+
+/** Other rooms where this staff member can work. */
+export function getStaffMoveTargets(state, data, staffId) {
+  const member = (state.staff || []).find((s) => s.id === staffId);
+  const role = (data?.staff?.roles || []).find((r) => r.id === member?.roleId);
+  if (!role) return [];
+  return getAllSlots(state)
+    .filter((x) => x.slot.slotId !== member.slotId && role.assignedRoomTypes.includes(x.slot.roomType))
+    .map((x) => ({
+      floor: x.floor,
+      slotId: x.slot.slotId,
+      roomType: x.slot.roomType,
+      level: x.slot.level,
+      staffCount: state.staff.filter((s) => s.slotId === x.slot.slotId).length,
+    }));
+}
+
+export function moveStaff(state, data, staffId, slotId) {
+  const target = getStaffMoveTargets(state, data, staffId).find((t) => t.slotId === slotId);
+  if (!target) return { ok: false, error: 'NO_ELIGIBLE_ROOM' };
+  const member = state.staff.find((s) => s.id === staffId);
+  member.slotId = target.slotId;
+  member.roomType = target.roomType;
+  return { ok: true, member, target };
+}
+
 /* ===========================
  * CONSULTATION & INTERVIEW
  * =========================== */
@@ -430,9 +510,9 @@ function localizeClue(data, record, clue) {
   return out;
 }
 
-/** Second treatment a guest may ask for, only when its room is built. */
-function getUnlockedAltMode(client, unlockedModes) {
-  return (Array.isArray(client?.altModes) ? client.altModes : []).find((m) => unlockedModes.includes(m)) || null;
+/** Other treatments a guest may ask for, only those whose room is built. */
+function getUnlockedAltModes(client, unlockedModes) {
+  return (Array.isArray(client?.altModes) ? client.altModes : []).filter((m) => unlockedModes.includes(m));
 }
 
 /** How many walk-in clients come today: a good name brings more people, an angry page sends some away. */
@@ -474,7 +554,7 @@ export function startConsult(state, data, preferredClientId = null, { gender = n
 
   if (!chosen) {
     // Prioritize eligible clients whose mode is unlocked; fallback to all clients
-    const eligible = clients.filter((c) => unlockedModes.includes(c.preferredMode) || getUnlockedAltMode(c, unlockedModes));
+    const eligible = clients.filter((c) => unlockedModes.includes(c.preferredMode) || getUnlockedAltModes(c, unlockedModes).length > 0);
     const pool = eligible.length ? eligible : clients;
     // Slight boost for uncompleted Christmas clients
     const pendingXmas = pool.filter((c) => c.festive && !state.christmasCompletedIds.includes(c.id));
@@ -485,10 +565,12 @@ export function startConsult(state, data, preferredClientId = null, { gender = n
     }
   }
 
-  const altMode = getUnlockedAltMode(chosen, unlockedModes);
+  const altModes = getUnlockedAltModes(chosen, unlockedModes);
   const preferredOpen = unlockedModes.includes(chosen.preferredMode);
-  // The dice only roll when both rooms exist, so clinics without a laser room play out exactly as before
-  const takesAlt = Boolean(altMode) && (!preferredOpen || (!preferredClientId && nextRng(state) < ALT_MODE_CHANCE));
+  // The dice only roll when both rooms exist, so clinics without a laser or mask room play out exactly as before
+  const takesAlt = altModes.length > 0 && (!preferredOpen || (!preferredClientId && nextRng(state) < ALT_MODE_CHANCE));
+  // One more roll only when the guest can pick between several
+  const altMode = takesAlt && altModes.length > 1 && !preferredClientId ? altModes[nextInt(state, 0, altModes.length - 1)] : altModes[0];
   const effectiveMode = takesAlt
     ? altMode
     : (preferredOpen ? chosen.preferredMode : (unlockedModes[0] || 'inject'));
@@ -1068,7 +1150,7 @@ export function selectCabinetLoadout(state, data, { gradeId = 'clinic_std', tric
       state.inspectRisk = clamp(state.inspectRisk + addInsp, 0, 100);
       boxCheckMessage = isInspector
         ? 'โป๊ะแตก! ลูกค้าคือสายตรวจนอกเครื่องแบบ จับได้ว่าแอบสับของกลางห้อง!'
-        : `โป๊ะแตก! ลูกค้าสแกน QR กล่อง${activeCase.mode === 'laser' ? 'หัวยิง' : 'ยา'}แล้วไม่ตรงกับคอร์สที่ขาย!`;
+        : `โป๊ะแตก! ลูกค้าสแกน QR กล่อง${{ laser: 'หัวยิง', mask: 'มาสก์' }[activeCase.mode] || 'ยา'}แล้วไม่ตรงกับคอร์สที่ขาย!`;
     } else {
       boxCheckMessage = 'รอดหวุดหวิด! สับกล่องแท้หลบสายตาได้ในรอบแรก แต่ระวังกรรมตามสนองทีหลัง';
     }
@@ -1265,6 +1347,29 @@ export function scoreLaserRub(input = {}, cfg = {}) {
   };
 }
 
+/**
+ * Pure scorer for the Mask minigame:
+ * - covered: 0..1 share of the face under the mask
+ * - peelDelta: 0 = peeled inside the green zone, 1 = as far off as it gets
+ * - browOff: left on until it set hard, a brow comes off with it, always 1-2 stars
+ */
+export function scoreMaskSpread(input = {}, cfg = {}) {
+  const covered = clamp(safeNum(input?.covered, 0), 0, 1);
+  const browOff = Boolean(input?.browOff);
+  const peelDelta = browOff ? 1 : clamp(safeNum(input?.peelDelta, 1), 0, 1);
+  const scoreBonus = safeNum(cfg.scoreBonus, 0);
+  const coverScore = covered * (browOff ? 30 : 60);
+  const peelScore = browOff ? 0 : covered * (1 - peelDelta) * 40;
+  const raw = browOff ? 14 + coverScore + scoreBonus * 0.3 : coverScore + peelScore + scoreBonus;
+  const score = clamp(Math.round(raw), 0, browOff ? 48 : 100);
+  return {
+    score,
+    stars: scoreToStars(score),
+    browOff,
+    breakdown: { cover: Math.round(coverScore), peel: Math.round(peelScore) },
+  };
+}
+
 /* ===========================
  * COMPLETE PROCEDURE, EXCUSES & DELAYED BACKLASH
  * =========================== */
@@ -1274,6 +1379,7 @@ export const MODE_LABELS_TH = Object.freeze({
   incision: 'ลงมีด',
   surgery: 'ผ่าตัด',
   laser: 'เลเซอร์',
+  mask: 'มาสก์',
 });
 
 export const RESULT_TITLES_BY_MODE = Object.freeze({
@@ -1341,6 +1447,22 @@ export const RESULT_TITLES_BY_MODE = Object.freeze({
       'กุ้งเผาใส่แว่น',
     ]),
   }),
+  mask: Object.freeze({
+    perfect: Object.freeze([
+      'หน้านุ่มเด้งเหมือนพุดดิ้ง',
+      'ผิวฉ่ำจนแมลงวันลื่น',
+      'ลอกมาสก์เนียนกริบทั้งแผ่น',
+    ]),
+    ok: Object.freeze([
+      'หน้านุ่มขึ้นนิดสไตล์ห้องแถว',
+      'ฉ่ำพอไหวก่อนลมหนาวมา',
+    ]),
+    funnyFail: Object.freeze([
+      'คิ้วหลุดไปข้างหนึ่ง',
+      'คิ้วติดไปกับแผ่นมาสก์',
+      'มาสองคิ้วกลับคิ้วเดียว',
+    ]),
+  }),
 });
 
 const FAIL_STYLE_TITLE_MAP = Object.freeze({
@@ -1357,6 +1479,9 @@ const FAIL_STYLE_TITLE_MAP = Object.freeze({
   laser: Object.freeze({
     shrimp_goggles: 'หน้าแดงเป็นกุ้ง',
   }),
+  mask: Object.freeze({
+    brow_off: 'คิ้วหลุดไปข้างหนึ่ง',
+  }),
 });
 
 /** Pure helper: guarantees Thai course label with Thai mode suffix (never leaks raw inject/incision/surgery). */
@@ -1367,13 +1492,13 @@ export function resolveCourseDisplayLabel(data, { courseId = null, courseName = 
 
   if (courseId) {
     const matched = courses.find((c) => c.id === courseId);
-    if (matched?.shortName && !/\b(inject|incision|surgery|laser)\b/i.test(matched.shortName)) {
+    if (matched?.shortName && !/\b(inject|incision|surgery|laser|mask)\b/i.test(matched.shortName)) {
       return matched.shortName;
     }
   }
 
   const raw = String(courseName || '').trim();
-  const hasRawModeToken = /\b(inject|incision|surgery|laser)\b/i.test(raw);
+  const hasRawModeToken = /\b(inject|incision|surgery|laser|mask)\b/i.test(raw);
   if (raw && !hasRawModeToken) {
     return raw.includes(`(${modeTh})`) ? raw : `${raw} (${modeTh})`;
   }
@@ -1412,6 +1537,7 @@ export function resolveModeFailStyle(mode, state = null) {
   if (safeMode === 'incision') return 'uneven_brow';
   if (safeMode === 'surgery') return 'crooked_nose';
   if (safeMode === 'laser') return 'shrimp_goggles';
+  if (safeMode === 'mask') return 'brow_off';
   const pool = ['one_cheek', 'stiff_smile'];
   const idx = state ? nextInt(state, 0, pool.length - 1) : 0;
   return pool[idx];
@@ -1462,6 +1588,9 @@ function pickFirstReactionTemplate(safeMode, s, isFestive, isVip) {
     if (safeMode === 'laser') {
       return 'หน้าใสกริ๊บเลย{ka}หมอ จุดด่างหายเกลี้ยง ส่องกระจกแล้วต้องหยีตาตัวเอง!';
     }
+    if (safeMode === 'mask') {
+      return 'หน้านุ่มเด้งมาก{ka}หมอ จิ้มแล้วเด้งกลับ คิ้วก็ยังอยู่ครบสองข้าง!';
+    }
     return 'หน้าตึงใสออร่าพุ่งทันทีเลย{ka}หมอ เพื่อนต้องทักแน่ว่าแอบไปนอนเต็มอิ่มมาจากไหน!';
   }
   if (safeMode === 'surgery') {
@@ -1472,6 +1601,9 @@ function pickFirstReactionTemplate(safeMode, s, isFestive, isVip) {
   }
   if (safeMode === 'laser') {
     return 'ก็ใสขึ้นอยู่{naKa}หมอ แต่ยังเห็นจุดจาง ๆ ตรงแก้ม เดี๋ยวให้รองพื้นช่วยอีกแรง';
+  }
+  if (safeMode === 'mask') {
+    return 'ก็นุ่มขึ้นอยู่{naKa}หมอ แต่ยังมีเศษมาสก์ติดข้างแก้มนิดหน่อย เดี๋ยวกลับไปล้างเอง';
   }
   return 'ก็ดูใสขึ้นนิดนึง{naKa}หมอ ยังไม่ว้าวมากแต่พอออกไปเจอเพื่อนได้อยู่{ka}';
 }
@@ -1943,7 +2075,7 @@ export function generateStaffPendingWork(state, data) {
 
   for (const doc of juniorDocs) {
     if (state.pendingReviews.length >= 8) break;
-    const mode = doc.roomType === 'incision_room' ? 'incision' : (doc.roomType === 'surgery_room' ? 'surgery' : (doc.roomType === 'laser_room' ? 'laser' : 'inject'));
+    const mode = MODES.find((m) => doc.roomType === `${m}_room`) || 'inject';
     const course = courses.find((c) => c.mode === mode && c.tier === 'standard') || courses[0];
     const client = normalClients[nextInt(state, 0, Math.max(0, normalClients.length - 1))];
     const trait = traits.find((t) => t.id === doc.traitId) || traits[0];
@@ -1999,6 +2131,7 @@ export function generateStaffPendingWork(state, data) {
       failStyle: stars <= 2 ? ['stiff_smile', 'one_cheek', 'crooked_nose', 'uneven_brow'][nextInt(state, 0, 3)] : null,
     };
     if (mode === 'laser' && item.failStyle) item.failStyle = 'shrimp_goggles';
+    if (mode === 'mask' && item.failStyle) item.failStyle = 'brow_off';
 
     state.pendingReviews.push(item);
     created.push(item);
@@ -2591,7 +2724,7 @@ export function findReviewClientRecord(state, data, item) {
 }
 
 function thaiModeText(text) {
-  return String(text ?? '').replace(/\b(inject|incision|surgery|laser)\b/gi, (m) => MODE_LABELS_TH[m.toLowerCase()]);
+  return String(text ?? '').replace(/\b(inject|incision|surgery|laser|mask)\b/gi, (m) => MODE_LABELS_TH[m.toLowerCase()]);
 }
 
 const REVIEW_KIND_LABELS = Object.freeze({
@@ -2608,7 +2741,7 @@ export function getReviewView(state, data, item) {
   const record = findReviewClientRecord(state, data, item);
   let text = thaiModeText(item?.text);
   let courseName = '';
-  const tail = /\s*\(([^()]+ \((?:ฉีด|ลงมีด|ผ่าตัด|เลเซอร์)\))\)$/u.exec(text);
+  const tail = /\s*\(([^()]+ \((?:ฉีด|ลงมีด|ผ่าตัด|เลเซอร์|มาสก์)\))\)$/u.exec(text);
   if (tail) {
     text = text.slice(0, tail.index);
     courseName = tail[1];

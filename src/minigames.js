@@ -12,6 +12,7 @@ import {
   scoreIncisionPath,
   scoreSurgerySteps,
   scoreLaserRub,
+  scoreMaskSpread,
   clamp,
 } from './engine.js';
 import {
@@ -23,6 +24,14 @@ import {
   createLaserHeatFlush,
   setLaserHeat,
 } from './laser-svg.js';
+import {
+  MASK_PATCHES,
+  createMaskPatch,
+  createMaskSpatula,
+  createMaskDryGauge,
+  setMaskDry,
+  createMaskBrowScrap,
+} from './mask-svg.js';
 import { MODE_LABELS_TH } from './dialogue.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -293,7 +302,7 @@ function createPapercutSyringeGroup(palette, plungerRatio = 0.2) {
 }
 
 /**
- * Mounts one of the 4 SVG minigames onto a layered stage host.
+ * Mounts one of the 5 SVG minigames onto a layered stage host.
  * Backward compatible with mountMinigame(container, opts) and supports split hosts:
  * { mode, loadout, onComplete, onSound, onExpressionChange, onStatusChange, onProgressChange, stageHost, autoBtn, hasBeard }
  */
@@ -1029,6 +1038,205 @@ export function mountMinigame(container, {
       activePointers.clear();
       release();
       stopLoop();
+    };
+
+    svg.addEventListener('pointerdown', onDown);
+    cleanups.push(() => svg.removeEventListener('pointerdown', onDown));
+    addWindowListener('pointermove', onMove);
+    addWindowListener('pointerup', onUpOrCancel);
+    addWindowListener('pointercancel', onUpOrCancel);
+    addWindowListener('blur', onInterrupt);
+    addWindowListener('pagehide', onInterrupt);
+    const onVis = () => { if (document.hidden) onInterrupt(); };
+    document.addEventListener('visibilitychange', onVis);
+    cleanups.push(() => document.removeEventListener('visibilitychange', onVis));
+  }
+
+  /* ---------------- MODE 5: MASK (Spread it before it dries, then peel upwards while the gauge is green) ---------------- */
+  else if (mode === 'mask') {
+    const SPREAD_DISTANCE = 26; // finger travel (viewBox units) that covers one patch
+    const LOCK = 0.5; // the mask is too dry to spread from here on
+    const PEEL_PULL = 24;
+    // Better masks dry slower and forgive more. A nurse widens corridorScale, so she helps here too.
+    const ease = clamp(Number(loadout.corridorScale) || 1, 0.6, 1.35);
+    const green = [0.74 - 0.08 * ease, 0.74 + 0.08 * ease];
+    const gradeId = loadout.gradeId || 'clinic_std';
+
+    const sheet = sEl('g', { 'data-layer': 'mask-sheet' });
+    const gauge = createMaskDryGauge(green);
+    const spatula = createMaskSpatula(gradeId);
+    const hint = sEl('g', { 'data-layer': 'mask-peel-hint', visibility: 'hidden' }, [
+      sEl('path', { d: 'M196 150V120M188 129L196 119L204 129', fill: 'none', stroke: '#FFFDF8', 'stroke-width': 9, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
+      sEl('path', { d: 'M196 150V120M188 129L196 119L204 129', fill: 'none', stroke: '#3F8A57', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
+    ]);
+    // A full beard covers the chin, so that patch is not part of the job
+    const patches = MASK_PATCHES.filter((p) => !(hasBeard && p.id === 'chin')).map((p, i) => {
+      const node = createMaskPatch(p, i, gradeId);
+      node.setAttribute('opacity', '0.14');
+      sheet.appendChild(node);
+      return { ...p, node, done: 0 };
+    });
+    const total = patches.length;
+
+    let phase = 'spread';
+    let pointerId = null;
+    let pt = { x: 186, y: 178 };
+    let grabY = null;
+    let dry = 0;
+    let lastNow = 0;
+    let ending = false;
+    let shownStatus = '';
+
+    const say = (text) => {
+      if (text === shownStatus) return;
+      shownStatus = text;
+      setStatus(text);
+    };
+    const coveredCount = () => patches.filter((p) => p.done >= 1).length;
+    const averageCovered = () => patches.reduce((sum, p) => sum + p.done, 0) / total;
+    const isGreen = () => dry >= green[0] && dry <= green[1];
+    const liftSheet = (dy) => sheet.setAttribute('transform', `translate(0 ${dy.toFixed(1)}) rotate(${(dy * 0.12).toFixed(2)} 144 140)`);
+    const placeSpatula = () => spatula.setAttribute('transform', `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`);
+
+    const endWith = (browOff, wait) => {
+      if (ending) return;
+      ending = true;
+      pointerId = null;
+      grabY = null;
+      activePointers.clear();
+      hint.setAttribute('visibility', 'hidden');
+      const outside = dry < green[0] ? green[0] - dry : Math.max(0, dry - green[1]);
+      const result = scoreMaskSpread({ covered: averageCovered(), peelDelta: outside / 0.16, browOff }, { scoreBonus });
+      liftSheet(-46);
+      sheet.setAttribute('opacity', '0.9');
+      if (browOff) {
+        svg.appendChild(createMaskBrowScrap(166, 74, gradeId, -10));
+        say('แห้งเกิน! คิ้วติดมากับมาสก์แล้ว');
+        setExpr('brow_off');
+      } else {
+        say(outside > 0 ? 'ลอกออกแล้ว ยังมีเศษติดนิดหน่อย' : 'ลอกเนียนพอดี กำลังเช็กผล...');
+        setExpr('happy');
+      }
+      transitionTimer = setTimeout(() => {
+        transitionTimer = null;
+        complete(result);
+      }, wait);
+    };
+
+    const startPeel = () => {
+      phase = 'peel';
+      pointerId = null; // a new touch is needed, so the last stroke never tears the mask
+      spatula.setAttribute('visibility', 'hidden');
+      hint.setAttribute('visibility', 'visible');
+      for (const p of patches) p.node.setAttribute('opacity', (p.done >= 1 ? 1 : p.done * 0.8).toFixed(2));
+      if (onSound) onSound('tap');
+    };
+
+    svg.append(sheet, spatula, hint, gauge);
+    placeSpatula();
+    setMaskDry(gauge, 0);
+    say('ถูนิ้วทามาสก์ให้ทั่วหน้า ก่อนแห้ง');
+    setProgress(0, `ทาแล้ว 0/${total} จุด`);
+
+    const loop = (now) => {
+      const dt = Math.min(0.05, Math.max(0, (now - (lastNow || now)) / 1000));
+      lastNow = now;
+      if (ending) return false;
+      if (phase === 'spread') {
+        const allDone = coveredCount() === total;
+        dry += (dt / (9 * ease)) * LOCK * (allDone ? 6 : 1);
+        setProgress(averageCovered() * 100, `ทาแล้ว ${coveredCount()}/${total} จุด`);
+        if (allDone) say('ทาครบแล้ว ยกนิ้วรอให้แห้ง');
+        else if (dry > LOCK * 0.7) say('ใกล้แห้งแล้ว รีบทาให้ครบ');
+        if (dry >= LOCK) {
+          dry = LOCK;
+          startPeel();
+        }
+      } else {
+        dry = Math.min(1, dry + (dt / 3.6) * (1 - LOCK));
+        if (isGreen()) {
+          say('เขียวแล้ว! แตะแล้วลากขึ้นเพื่อลอก');
+          setExpr('happy');
+        } else if (dry < green[0]) {
+          say('รอเกจเขียว แล้วลากขึ้นเพื่อลอก');
+        } else {
+          say('แห้งไปแล้ว ลอกเดี๋ยวนี้!');
+          setExpr('awkward');
+        }
+        setProgress(dry * 100, isGreen() ? 'ลอกได้เลย' : dry < green[0] ? 'รอแห้ง' : 'แห้งเกิน');
+        if (dry >= 1) {
+          setMaskDry(gauge, 1);
+          endWith(true, 900);
+          return false;
+        }
+      }
+      setMaskDry(gauge, dry);
+      return true;
+    };
+
+    const spreadTo = (next) => {
+      const moved = Math.min(26, Math.hypot(next.x - pt.x, next.y - pt.y));
+      // Sample the stroke, so a fast finger does not jump over a patch
+      const near = (p) => [0.25, 0.5, 0.75, 1].some((k) => Math.hypot(pt.x + (next.x - pt.x) * k - p.x, pt.y + (next.y - pt.y) * k - p.y) <= p.r + 3);
+      for (const p of patches) {
+        if (p.done >= 1 || !near(p)) continue;
+        p.done = Math.min(1, p.done + moved / SPREAD_DISTANCE);
+        p.node.setAttribute('opacity', (0.14 + p.done * 0.86).toFixed(2));
+        if (p.done >= 1 && onSound) onSound('tap');
+      }
+      pt = next;
+      placeSpatula();
+    };
+
+    const onDown = (e) => {
+      if (finished || destroyed || ending || pointerId !== null) return;
+      activePointers.add(e.pointerId);
+      pointerId = e.pointerId;
+      const at = getSvgPoint(svg, e.clientX, e.clientY);
+      if (phase === 'spread') {
+        pt = at;
+        placeSpatula();
+      } else {
+        grabY = at.y;
+      }
+      if (!rafId) {
+        lastNow = 0;
+        startRaf(loop);
+      }
+    };
+
+    const onMove = (e) => {
+      if (pointerId !== e.pointerId || finished || destroyed || ending) return;
+      const next = getSvgPoint(svg, e.clientX, e.clientY);
+      if (phase === 'spread') {
+        spreadTo(next);
+        return;
+      }
+      if (grabY === null) return;
+      const pull = grabY - next.y;
+      if (pull >= PEEL_PULL) endWith(dry >= green[1] + 0.12, dry >= green[1] + 0.12 ? 900 : 520);
+      else liftSheet(-Math.max(0, pull) * 0.5);
+    };
+
+    const release = () => {
+      pointerId = null;
+      grabY = null;
+      if (phase === 'peel' && !ending) liftSheet(0);
+    };
+
+    const onUpOrCancel = (e) => {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.delete(e.pointerId);
+      if (pointerId === e.pointerId) release();
+    };
+
+    // Drying waits while the player is away; the ending timer stays alive so a finished case still pays out
+    const onInterrupt = () => {
+      const paused = Boolean(rafId) && !ending;
+      activePointers.clear();
+      release();
+      stopLoop();
+      if (paused) say('พักไว้ให้แล้ว แตะหน้าลูกค้าเพื่อทำต่อ');
     };
 
     svg.addEventListener('pointerdown', onDown);

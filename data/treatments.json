@@ -3,7 +3,8 @@
     "inject": { "id": "inject", "label": "ฉีด", "roomType": "inject_room", "shortHint": "แตะวงเป้าตามจังหวะ" },
     "incision": { "id": "incision", "label": "ลงมีด", "roomType": "incision_room", "shortHint": "ลากนิ้วตามเส้นรอยปะโค้ง" },
     "surgery": { "id": "surgery", "label": "ผ่าตัด", "roomType": "surgery_room", "shortHint": "วางทรง + คุมเกจ + แปะเทปดาว" },
-    "laser": { "id": "laser", "label": "เลเซอร์", "roomType": "laser_room", "shortHint": "ถูนิ้วลบจุดด่าง อย่าค้างจนร้อน" }
+    "laser": { "id": "laser", "label": "เลเซอร์", "roomType": "laser_room", "shortHint": "ถูนิ้วลบจุดด่าง อย่าค้างจนร้อน" },
+    "mask": { "id": "mask", "label": "มาสก์", "roomType": "mask_room", "shortHint": "ทามาสก์ให้ทั่ว แล้วลอกตอนแห้งพอดี" }
   },
   "courses": [
     {
@@ -137,6 +138,39 @@
       "expectedGrade": 5,
       "expectedStars": 4.4,
       "desc": "ลูกค้าจับตาหัวยิงเป็นพิเศษ หน้าแดงทีมีเรื่อง"
+    },
+    {
+      "id": "msk_promo",
+      "mode": "mask",
+      "tier": "flash_promo",
+      "name": "โปรไฟไหม้ · มาสก์ด่วนก่อนนัด",
+      "shortName": "โปรไฟไหม้ (มาสก์)",
+      "price": 2000,
+      "expectedGrade": 3,
+      "expectedStars": 3,
+      "desc": "ราคาเบา ๆ แต่อย่าเผลอปล่อยแห้งจนลอกคิ้ว"
+    },
+    {
+      "id": "msk_std",
+      "mode": "mask",
+      "tier": "standard",
+      "name": "คอร์สมาตรฐาน · มาสก์หน้านุ่มเด้ง",
+      "shortName": "มาตรฐาน (มาสก์)",
+      "price": 4200,
+      "expectedGrade": 4,
+      "expectedStars": 3.8,
+      "desc": "งานขายดีของห้องมาสก์ คาดหวังมาสก์แท้"
+    },
+    {
+      "id": "msk_gold",
+      "mode": "mask",
+      "tier": "gold_vip",
+      "name": "คอร์สกล่องทองพรีเมียม · มาสก์ทองหน้าเงา",
+      "shortName": "กล่องทอง (มาสก์)",
+      "price": 7400,
+      "expectedGrade": 5,
+      "expectedStars": 4.4,
+      "desc": "ลูกค้าจับตาเนื้อมาสก์เป็นพิเศษ คิ้วหายทีมีเรื่อง"
     }
   ],
   "pitchStyles": [

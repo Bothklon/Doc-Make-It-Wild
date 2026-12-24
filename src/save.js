@@ -163,6 +163,17 @@ export function normalizeState(raw, data = null) {
     })
     : base.buildings;
 
+  // Floors added after the save was made join at the end. Existing slots stay as they are.
+  for (const b of buildings) {
+    const known = base.buildings.find((x) => x.id === b.id)?.floors || [];
+    b.floors.push(...known.filter((f) => !b.floors.some((have) => have.floor === f.floor)));
+    for (const f of b.floors) {
+      if (b.floors.some((x) => x.slots.some((s) => s.roomType === `stairs_f${f.floor}`))) f.unlocked = true;
+    }
+  }
+  const openFloors = (buildings.find((b) => b.id === 'main_clinic') || buildings[0]).floors.filter((f) => f.unlocked).map((f) => f.floor);
+  const wantedFloor = clamp(Math.floor(safeNum(raw.activeFloor, 1)), 1, 3);
+
   const out = {
     ...base,
     v: SAVE_VERSION,
@@ -179,7 +190,7 @@ export function normalizeState(raw, data = null) {
     pageRisk: clamp(Math.round(safeNum(raw.pageRisk, base.pageRisk)), 0, 100),
     inspectRisk: clamp(Math.round(safeNum(raw.inspectRisk, base.inspectRisk)), 0, 100),
     activeBuildingId: typeof raw.activeBuildingId === 'string' ? raw.activeBuildingId : 'main_clinic',
-    activeFloor: clamp(Math.floor(safeNum(raw.activeFloor, 1)), 1, 2),
+    activeFloor: openFloors.includes(wantedFloor) ? wantedFloor : 1,
     buildings,
     stock,
     mysteryCrates: Array.isArray(raw.mysteryCrates) ? raw.mysteryCrates.slice(0, 12) : [],

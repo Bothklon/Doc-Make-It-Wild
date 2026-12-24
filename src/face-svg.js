@@ -136,6 +136,9 @@ export function resolveDefectType(procedureMode, defectHint = null) {
   if (procedureMode === 'laser') {
     return 'shrimp_goggles';
   }
+  if (procedureMode === 'mask') {
+    return 'brow_off';
+  }
   if (defectHint === 'stiff_smile' || defectHint === 'one_cheek' || defectHint === 'uneven_brow' || defectHint === 'crooked_nose') {
     return defectHint;
   }
@@ -483,15 +486,15 @@ function drawHeadAccessory(parent, look) {
 }
 
 /** Round paper eye; lid 0..1 closes it from the top */
-function drawEye(cx, cy, { lid = 0, shift = 0, size = 1, lidFill, lash = false } = {}) {
+function drawEye(cx, cy, { lid = 0, shift = 0, lift = 0, size = 1, lidFill, lash = false } = {}) {
   const rx = 9.2 * size;
   const ry = 8.2 * size;
   const g = el('g');
   append(
     g,
     el('ellipse', { cx, cy, rx, ry, fill: CREAM, stroke: 'none' }),
-    dot(cx + shift, cy + 0.6, 6.1 * size, PAPER_INK),
-    dot(cx + shift + 2.1, cy - 1.9, 2.1 * size, CREAM),
+    dot(cx + shift, cy + 0.6 - lift, 6.1 * size, PAPER_INK),
+    dot(cx + shift + 2.1, cy - 1.9 - lift, 2.1 * size, CREAM),
   );
   if (lid > 0) {
     const y = cy - ry + ry * 2 * lid;
@@ -512,7 +515,17 @@ function drawEye(cx, cy, { lid = 0, shift = 0, size = 1, lidFill, lash = false }
 function drawBrows(svg, look, expr, defect) {
   const w = look.brows === 'thick' || look.brow === 'thick' ? 6 : look.brows === 'soft' ? 3.8 : 4.4;
   let d;
-  if (defect === 'uneven_brow') d = 'M112 91Q124 80 135 89M153 109Q164 106 176 113';
+  if (defect === 'brow_off') {
+    // Mask fail: the left brow jumps in surprise, the right one left a clean, shiny patch
+    const [skin] = resolveSkin(look);
+    d = 'M112 95.500Q122 84.500 135 92';
+    append(
+      svg,
+      paper('M151.500 98.500Q162 88.500 175.500 95.500Q179 99 175.500 102.500Q164 96.500 155 103Q149.500 102.500 151.500 98.500Z', shadeHex(skin, 0.9)),
+      paper('M153 98.500Q163 90.500 174.500 96.500Q177 99 174.500 101Q163.500 95.500 154.500 101.500Q151 101 153 98.500Z', '#FFF1E4'),
+      paper('M166 84.500L167.600 89.400L172.500 91L167.600 92.600L166 97.500L164.400 92.600L159.500 91L164.400 89.400Z', GOLD_LIGHT),
+    );
+  } else if (defect === 'uneven_brow') d = 'M112 91Q124 80 135 89M153 109Q164 106 176 113';
   else if (defect === 'stiff_smile') d = 'M114 103H135M153 94Q165 85 176 94';
   else if (expr === 'annoyed') d = 'M113 97L135 104.5M175 97L153 104.5';
   else if (expr === 'suspicious') d = 'M114 104.5L135 104M153 97Q165 89 176 97';
@@ -531,6 +544,9 @@ function drawEyes(svg, look, { expr, mood, defect, skin }) {
   if (mood === 'glow') {
     append(svg, line('M116 120Q125 108.5 134 120M154 120Q163 108.5 172 120', PAPER_INK, 4.4));
     if (lash) svg.appendChild(line('M116 119L111.5 116M172 119L176.5 116', PAPER_INK, 2.6));
+  } else if (defect === 'brow_off') {
+    // Both eyes look up at the spot where the brow used to be
+    append(svg, drawEye(125, 117, { size: 1.04, shift: 2.6, lift: 1.2, lash }), drawEye(163, 117, { size: 1.16, shift: 1, lift: 2.4, lash }));
   } else if (defect === 'uneven_brow') {
     append(svg, drawEye(125, 116, { size: 1.14, lash }), drawEye(163, 119, { lid: 0.55, lidFill: '#EDA39A' }));
   } else if (defect === 'stiff_smile') {
@@ -598,13 +614,14 @@ export function createFaceSvg(look = {}, {
   inspectedClueIds = [],
   onClueTap = null,
   compact = false,
+  browOff = false, // mask minigame: the brow is gone, without the result overlays
 } = {}) {
   const vb = compact ? '64 37 160 168.89' : '44 36 200 218';
   const [skin, skinShade] = resolveSkin(look);
   const hairColor = hairColorOf(look);
   const activeDefect = mood === 'wild_fail'
     ? resolveDefectType(procedureMode, defectType || failStyle)
-    : null;
+    : browOff ? 'brow_off' : null;
 
   const activeExpr = expression || (
     mood === 'glow' ? 'happy'

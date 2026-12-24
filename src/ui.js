@@ -28,6 +28,10 @@ import {
   isGradeUnlockedForMode,
   buildRoom,
   upgradeRoom,
+  canDemolishRoom,
+  demolishRoom,
+  getStaffMoveTargets,
+  moveStaff,
   startConsult,
   getClientFlow,
   getResumableCase,
@@ -99,18 +103,24 @@ import { createClinicRoofSvg, createClinicStreetSvg, createRoomInteriorSvg, crea
 import { mountVisitors } from './visitors.js';
 import { createTreatmentBackdropSvg, createTreatmentBibSvg } from './treatment-svg.js';
 import { LASER_SPOTS, createLaserSpot, createLaserResultFaceSvg, createLaserHeadIconSvg } from './laser-svg.js';
+import { createMaskResultFaceSvg, createMaskIconSvg } from './mask-svg.js';
 import { mountMinigame, getActiveRafCount } from './minigames.js';
 import { GUIDE_SECTIONS } from './guide.js';
 
-/** Stock icon of one grade. The laser room uses laser heads instead of boxes. */
+/** Stock icon of one grade. The laser room uses laser heads and the mask room jars instead of boxes. */
 function createSupplyIcon(gradeId, opts, mode) {
+  if (mode === 'mask') return createMaskIconSvg(gradeId, opts);
   return mode === 'laser' ? createLaserHeadIconSvg(gradeId, opts) : createSupplyBoxSvg(gradeId, opts);
 }
 
 const hasFullBeard = (look) => /beard/.test(String(look?.facialMark || ''));
 
-/** Before/after portrait of a case. Laser cases show their spots before and the laser result after. */
+/** Before/after portrait of a case. Laser and mask cases have their own result art. */
 function createCaseFace(look, opts) {
+  const result = opts.mood === 'wild_fail' ? 'fail' : (opts.mood === 'ok' ? 'ok' : 'glow');
+  if (opts.procedureMode === 'mask' && opts.mode !== 'before') {
+    return createMaskResultFaceSvg(look, { result, compact: Boolean(opts.compact) });
+  }
   if (opts.procedureMode !== 'laser') return createFaceSvg(look, opts);
   if (opts.mode === 'before') {
     const svg = createFaceSvg(look, opts);
@@ -119,8 +129,17 @@ function createCaseFace(look, opts) {
     });
     return svg;
   }
-  const result = opts.mood === 'wild_fail' ? 'fail' : (opts.mood === 'ok' ? 'ok' : 'glow');
   return createLaserResultFaceSvg(look, { result, compact: Boolean(opts.compact) });
+}
+
+function createLockIcon() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  for (const [k, v] of Object.entries({ viewBox: '0 0 12 14', width: 11, height: 13, class: 'floor-lock', 'aria-hidden': 'true' })) svg.setAttribute(k, String(v));
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', 'M2 6V4.500A4 4 0 0 1 10 4.500V6H10.500Q12 6 12 7.500V12.500Q12 14 10.500 14H1.500Q0 14 0 12.500V7.500Q0 6 1.500 6ZM4 6H8V4.500A2 2 0 0 0 4 4.500Z');
+  path.setAttribute('fill', '#A08A6C');
+  svg.appendChild(path);
+  return svg;
 }
 
 function h(tag, attrs = {}, children = []) {
@@ -550,17 +569,18 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
     const floorBar = h('div', { class: 'floor-bar' }, [
       h('div', { class: 'floor-tabs' }, floors.map((f) => h('button', {
         type: 'button',
-        class: `floor-btn paper-press ${state.activeFloor === f.floor ? 'active' : ''}`,
+        class: `floor-btn paper-press ${state.activeFloor === f.floor ? 'active' : ''} ${f.unlocked ? '' : 'is-locked'}`,
+        'aria-label': f.unlocked ? f.label : `${f.label} (ล็อก)`,
         onClick: () => {
           audio.play('click');
           if (!f.unlocked) {
-            showToast('สร้าง "บันไดชั้น 2" บนชั้น 1 ก่อนเพื่อเปิดชั้น 2');
+            showToast(`สร้าง "บันไดชั้น ${f.floor}" บนชั้น ${f.floor - 1} ก่อนเพื่อเปิดชั้น ${f.floor}`);
             return;
           }
           state.activeFloor = f.floor;
           render();
         },
-      }, [h('span', { text: f.unlocked ? f.label : `${f.label} (ล็อก)` })]))),
+      }, [h('span', { text: f.label }), f.unlocked ? null : createLockIcon()]))),
       h('button', {
         type: 'button',
         class: 'btn btn-secondary paper-press',
@@ -608,13 +628,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
       currentRowEl = rowTargets[Math.floor(slotIdx / 2)];
       const spec = slot.roomType ? data?.buildings?.roomTypes?.[slot.roomType] : null;
       const assignedStaff = (state.staff || []).find((s) => s.slotId === slot.slotId);
-      const roomPending = (state.pendingReviews || []).filter((p) => {
-        if (slot.roomType === 'inject_room') return p.mode === 'inject';
-        if (slot.roomType === 'incision_room') return p.mode === 'incision';
-        if (slot.roomType === 'surgery_room') return p.mode === 'surgery';
-        if (slot.roomType === 'laser_room') return p.mode === 'laser';
-        return false;
-      });
+      const roomPending = (state.pendingReviews || []).filter((p) => slot.roomType === `${p.mode}_room`);
 
       if (!spec) {
         gridTarget.appendChild(h('button', {
@@ -817,7 +831,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
     nextClientWalksIn = false;
     const still = new Set((state.pendingReviews || []).map((p) => p.id));
     const wasShown = new Set(Object.values(before || {}).map((p) => p.id));
-    const colors = { inject: '#69C7AE', incision: '#8FB1F0', surgery: '#5CC3E0', laser: '#B9A6E6' };
+    const colors = { inject: '#69C7AE', incision: '#8FB1F0', surgery: '#5CC3E0', laser: '#B9A6E6', mask: '#C2D67E' };
     const visit = (kind, slotId, item) => ({ kind, slotId, look: lookOfClient(item), color: colors[item.mode], label: MODE_LABELS_TH[item.mode] });
     const visits = [];
     if (before) {
@@ -923,7 +937,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
           rerenderInPlace();
         },
       }, [
-        h('span', { class: 'stock-mode-name', text: `โหมด${modeName(m)}` }),
+        h('span', { class: 'stock-mode-name', text: modeName(m) }),
         h('span', { class: 'stock-mode-room', text: info.roomLevel > 0 ? `ห้อง Lv.${info.roomLevel}` : 'ยังไม่สร้าง' }),
         info.isLow && (info.roomLevel > 0 || info.total > 0) ? h('span', {
           class: 'stock-low-chip',
@@ -1109,14 +1123,24 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
           ]),
           h('div', { class: 'staff-card-foot' }, [
             h('span', { class: 'staff-wage', text: `ค่าจ้าง ${fmtMoney(s.weeklyWage)}/สัปดาห์` }),
-            h('button', {
-              type: 'button',
-              class: 'staff-btn is-quiet paper-press',
-              'data-act': 'fire-staff',
-              'aria-label': `เลิกจ้าง ${s.name}`,
-              text: 'เลิกจ้าง',
-              onClick: () => { audio.play('click'); openFireStaffModal(s, () => rerenderInPlace()); },
-            }),
+            h('div', { class: 'staff-foot-btns' }, [
+              getStaffMoveTargets(state, data, s.id).length ? h('button', {
+                type: 'button',
+                class: 'staff-btn is-soft paper-press',
+                'data-act': 'move-staff',
+                'aria-label': `ย้ายห้อง ${s.name}`,
+                text: 'ย้ายห้อง',
+                onClick: () => { audio.play('click'); openMoveStaffModal(s, () => rerenderInPlace()); },
+              }) : null,
+              h('button', {
+                type: 'button',
+                class: 'staff-btn is-quiet paper-press',
+                'data-act': 'fire-staff',
+                'aria-label': `เลิกจ้าง ${s.name}`,
+                text: 'เลิกจ้าง',
+                onClick: () => { audio.play('click'); openFireStaffModal(s, () => rerenderInPlace()); },
+              }),
+            ]),
           ]),
         ]);
       }),
@@ -2297,7 +2321,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
       faceSlot.appendChild(createFaceSvg(look, {
         mode: 'consult',
         mood: 'neutral',
-        expression: expr,
+        expression: expr === 'brow_off' ? 'annoyed' : expr,
+        browOff: expr === 'brow_off',
         procedureMode: mode,
         clues: [],
         compact: false,
@@ -2713,7 +2738,9 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
     incision_room: 'โหมดลงมีด · Lv.3 ปลดล็อกสูตรลับ',
     surgery_room: 'โหมดผ่าตัด · Lv.3 ปลดล็อกสูตรลับ',
     laser_room: 'โหมดเลเซอร์ · Lv.3 ปลดล็อกสูตรลับ',
+    mask_room: 'โหมดมาสก์ · Lv.3 ปลดล็อกสูตรลับ',
     stairs_f2: 'เปิดชั้น 2 เพิ่มอีก 6 ช่องห้อง',
+    stairs_f3: 'เปิดชั้น 3 เพิ่มอีก 6 ช่องห้อง',
     pr_office: 'ลดเพจแฉรายวัน · จ้างแอดมิน PR',
     photo_studio: 'เพิ่มดาวและชื่อเสียงหลังจบเคส',
   });
@@ -2774,9 +2801,116 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
             render();
           },
         })
-        : h('div', { class: 'tag-pill', text: 'อัปเกรดถึงระดับสูงสุดแล้ว (Lv.3)' }),
-    ];
+        : (maxLv > 1 ? h('div', { class: 'tag-pill', text: `อัปเกรดถึงระดับสูงสุดแล้ว (Lv.${maxLv})` }) : null),
+      createRoomManageBlock(floorNum, slot, spec),
+    ].filter(Boolean);
     openModal(spec.name, body);
+  }
+
+  /** Change / tear down part of the room sheet, or the reason why it is not possible right now. */
+  function createRoomManageBlock(floorNum, slot, spec) {
+    const check = canDemolishRoom(state, data, floorNum, slot.slotId);
+    if (!check.ok && check.error !== 'STAFF_IN_ROOM') {
+      return h('div', { class: 'room-manage' }, [h('div', { class: 'room-manage-note', text: check.message })]);
+    }
+    const reopen = () => {
+      render();
+      openRoomDetailModal(floorNum, slot, spec);
+    };
+    const manageButton = (act, text, danger) => h('button', {
+      type: 'button',
+      class: `staff-btn ${danger ? 'is-danger' : 'is-soft'} paper-press`,
+      'data-act': act,
+      disabled: !check.ok,
+      text,
+      onClick: () => { audio.play('click'); openDemolishModal(floorNum, slot, spec, act === 'change-room'); },
+    });
+    return h('div', { class: 'room-manage' }, [
+      h('div', { class: 'room-manage-note', text: `รื้อหรือเปลี่ยนห้องนี้ ได้เงินคืน ${fmtMoney(check.refund)}` }),
+      check.staff.length ? h('div', { class: 'room-manage-note', text: check.message }) : null,
+      ...check.staff.map((member) => h('div', { class: 'room-manage-staff', 'data-room-staff': member.id }, [
+        h('div', { class: 'room-manage-name', text: `${member.name} · ${member.roleName}` }),
+        h('div', { class: 'staff-fire-actions' }, [
+          getStaffMoveTargets(state, data, member.id).length ? h('button', {
+            type: 'button',
+            class: 'staff-btn is-soft paper-press',
+            'data-act': 'move-staff',
+            text: 'ย้ายห้อง',
+            onClick: () => { audio.play('click'); openMoveStaffModal(member, reopen); },
+          }) : h('div', { class: 'room-manage-note', text: 'ยังไม่มีห้องอื่นให้ย้ายไป' }),
+          h('button', {
+            type: 'button',
+            class: 'staff-btn is-quiet paper-press',
+            'data-act': 'fire-staff',
+            text: 'เลิกจ้าง',
+            onClick: () => { audio.play('click'); openFireStaffModal(member, reopen); },
+          }),
+        ]),
+      ])),
+      h('div', { class: 'staff-fire-actions' }, [
+        manageButton('change-room', 'เปลี่ยนห้อง', false),
+        manageButton('demolish-room', 'รื้อห้อง', true),
+      ]),
+    ]);
+  }
+
+  function openDemolishModal(floorNum, slot, spec, thenBuild) {
+    const { refund } = canDemolishRoom(state, data, floorNum, slot.slotId);
+    openStaffSheet(thenBuild ? 'ยืนยันเปลี่ยนห้อง' : 'ยืนยันรื้อห้อง', [
+      h('div', { class: 'staff-fire-sheet', 'data-demolish-sheet': slot.slotId }, [
+        h('div', { class: 'staff-name', text: `${spec.name} Lv.${slot.level} · ชั้น ${floorNum}` }),
+        h('div', { class: 'staff-desc', text: `ได้เงินคืน ${fmtMoney(refund)} (ครึ่งหนึ่งของค่าสร้างและค่าอัปเกรด)` }),
+        h('div', { class: 'staff-desc', text: 'ระดับห้องหายไป แต่ของในตู้ยายังอยู่ครบ' }),
+        thenBuild ? h('div', { class: 'staff-desc', text: 'ห้องเดิมถูกรื้อก่อน แล้วค่อยเลือกห้องใหม่' }) : null,
+        h('div', { class: 'staff-fire-actions' }, [
+          h('button', {
+            type: 'button',
+            class: 'staff-btn is-quiet paper-press',
+            'data-act': 'demolish-cancel',
+            text: 'เก็บห้องไว้',
+            onClick: () => { audio.play('click'); modalEl.close(); },
+          }),
+          h('button', {
+            type: 'button',
+            class: 'staff-btn is-danger paper-press',
+            'data-act': 'demolish-confirm',
+            text: thenBuild ? 'รื้อแล้วเลือกใหม่' : 'รื้อห้อง',
+            onClick: () => {
+              const res = demolishRoom(state, data, floorNum, slot.slotId);
+              modalEl.close();
+              if (!res.ok) { showToast(res.message || 'รื้อห้องนี้ไม่ได้'); return; }
+              audio.play('coin');
+              persist();
+              showToast(`รื้อ${spec.name}แล้ว ได้เงินคืน ${fmtMoney(res.refund)}`);
+              render();
+              if (thenBuild) openBuildModal(floorNum, slot);
+            },
+          }),
+        ]),
+      ]),
+    ]);
+  }
+
+  function openMoveStaffModal(member, onDone) {
+    const roomTypes = data?.buildings?.roomTypes || {};
+    const label = (t) => `${roomTypes[t.roomType]?.shortName || 'ห้อง'} Lv.${t.level} · ชั้น ${t.floor}`;
+    openStaffSheet(`ย้าย${member.name}ไปห้องไหน`, [
+      h('div', { class: 'staff-move-list', 'data-move-sheet': member.id }, getStaffMoveTargets(state, data, member.id).map((t) => h('button', {
+        type: 'button',
+        class: 'staff-btn is-soft paper-press',
+        'data-move-to': t.slotId,
+        text: t.staffCount ? `${label(t)} · มีคนอยู่ ${t.staffCount}` : label(t),
+        onClick: () => {
+          const r = moveStaff(state, data, member.id, t.slotId);
+          modalEl.close();
+          if (!r.ok) return;
+          audio.play('click');
+          persist();
+          showToast(`ย้าย ${member.name} ไป${label(t)} แล้ว`);
+          if (typeof onDone === 'function') onDone();
+        },
+      }))),
+    ]);
   }
 
   /** Browsers may split these Thai words across two lines, so each one stays in an unbreakable span. */
@@ -2941,7 +3075,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
           finish(`ปล่อยผ่านแล้ว รับเงิน ${fmtMoney(Math.max(0, r.profit))}`);
         }),
         decision('fix', 'is-fix', 'ลงมือแก้เอง', [
-          { inject: 'ฉีดใหม่เอง', incision: 'ลงมีดแก้เอง', surgery: 'ผ่าตัดแก้เอง', laser: 'ยิงเลเซอร์แก้เอง' }[mode],
+          { inject: 'ฉีดใหม่เอง', incision: 'ลงมีดแก้เอง', surgery: 'ผ่าตัดแก้เอง', laser: 'ยิงเลเซอร์แก้เอง', mask: 'มาสก์แก้เอง' }[mode],
           `รับ ${fmtMoney(preview.fix.cash)}`,
           `4 ดาวขึ้นไป +${fmtMoney(preview.fix.bonus)}`,
         ], () => {
@@ -3206,7 +3340,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
         const gradeId = opts.gradeId || 'clinic_std';
         const gradeSpec = getGradeSpec(data, gradeId) || getGradeSpec(data, 'clinic_std');
         const client = getClientById(data, clientId);
-        const courseMap = { inject: 'inj_std', incision: 'inc_std', surgery: 'sur_std', laser: 'las_std' };
+        const courseMap = { inject: 'inj_std', incision: 'inc_std', surgery: 'sur_std', laser: 'las_std', mask: 'msk_std' };
         const courseId = opts.courseId || courseMap[mode] || 'inj_std';
         const course = (data?.treatments?.courses || []).find((c) => c.id === courseId)
           || (data?.treatments?.courses || []).find((c) => c.mode === mode)
@@ -3257,7 +3391,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
         const client = getClientById(data, clientId);
         const stars = Number.isFinite(Number(opts.stars)) ? Number(opts.stars) : 2;
         const score = Number.isFinite(Number(opts.score)) ? Number(opts.score) : (stars >= 5 ? 94 : stars === 4 ? 82 : stars === 3 ? 62 : 38);
-        const courseMap = { inject: 'inj_gold', incision: 'inc_std', surgery: 'sur_std', laser: 'las_std' };
+        const courseMap = { inject: 'inj_gold', incision: 'inc_std', surgery: 'sur_std', laser: 'las_std', mask: 'msk_std' };
         const courseId = opts.courseId || courseMap[mode] || 'inj_gold';
         const course = (data?.treatments?.courses || []).find((c) => c.id === courseId)
           || (data?.treatments?.courses || []).find((c) => c.mode === mode)
@@ -3272,7 +3406,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
         const vipTip = client?.tier === 'vip' && stars >= 4 ? 1200 : (stars === 5 ? 450 : 0);
         const revenue = agreedPrice + vipTip;
         const failStyle = stars <= 2
-          ? (opts.failStyle || (mode === 'surgery' ? 'crooked_nose' : mode === 'incision' ? 'uneven_brow' : mode === 'laser' ? 'shrimp_goggles' : 'one_cheek'))
+          ? (opts.failStyle || (mode === 'surgery' ? 'crooked_nose' : mode === 'incision' ? 'uneven_brow' : mode === 'laser' ? 'shrimp_goggles' : mode === 'mask' ? 'brow_off' : 'one_cheek'))
           : null;
         const faceMood = stars >= 4 ? 'glow' : (stars === 3 ? 'ok' : 'wild_fail');
         const expectedGrade = course?.expectedGrade || 4;

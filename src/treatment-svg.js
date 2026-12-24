@@ -2,7 +2,7 @@
  * Borderless Layered Papercut SVG+ Treatment Room & Bed Backdrop — Doc, Make It Wild! (v0.1.9)
  * - Separated cleanly from src/face-svg.js
  * - Pure DOM createElementNS (no raw HTML injection, no SVG filters or CSS blur, zero emojis, stroke="none" default)
- * - Deep mode palettes matching each hub room: inject (emerald), incision (royal blue), surgery (teal), laser (plum)
+ * - Deep mode palettes matching each hub room: inject (emerald), incision (royal blue), surgery (teal), laser (plum), mask (olive)
  */
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -98,6 +98,20 @@ const MODE_THEMES = Object.freeze({
     bibA: '#EFE8FA',
     bibB: '#CDBDEB',
     bibTrim: '#6A549F',
+  },
+  mask: {
+    floorA: '#7E9A35',
+    floorB: '#546A20',
+    tileLine: 'rgba(230,240,196,0.16)',
+    bedFrame: '#33420F',
+    bedTopA: '#D3DCA0',
+    bedTopB: '#A9BC6A',
+    pillowA: '#FFFDF4',
+    pillowB: '#F3E6CB',
+    lampGlow: '#FFF6D0',
+    bibA: '#FFF8E8',
+    bibB: '#F0D9BB',
+    bibTrim: '#C8623F',
   },
 });
 

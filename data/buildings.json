@@ -34,6 +34,19 @@
             { "slotId": "f2_s4", "roomType": null, "level": 0 },
             { "slotId": "f2_s5", "roomType": null, "level": 0 }
           ]
+        },
+        {
+          "floor": 3,
+          "label": "ชั้น 3",
+          "unlocked": false,
+          "slots": [
+            { "slotId": "f3_s0", "roomType": null, "level": 0 },
+            { "slotId": "f3_s1", "roomType": null, "level": 0 },
+            { "slotId": "f3_s2", "roomType": null, "level": 0 },
+            { "slotId": "f3_s3", "roomType": null, "level": 0 },
+            { "slotId": "f3_s4", "roomType": null, "level": 0 },
+            { "slotId": "f3_s5", "roomType": null, "level": 0 }
+          ]
         }
       ]
     },
@@ -78,7 +91,7 @@
       "upgradeCosts": [0, 2600, 5600],
       "maxLevel": 3,
       "maxCount": 2,
-      "allowedFloors": [1, 2],
+      "allowedFloors": [1, 2, 3],
       "mode": "inject",
       "staffRole": "junior_doc",
       "effect": "คอร์สฉีด · Lv.3 ปลดล็อกสูตรลับ"
@@ -91,7 +104,7 @@
       "upgradeCosts": [0, 3400, 7200],
       "maxLevel": 3,
       "maxCount": 2,
-      "allowedFloors": [1, 2],
+      "allowedFloors": [1, 2, 3],
       "mode": "incision",
       "staffRole": "junior_doc",
       "effect": "โหมดลงมีด · Lv.3 ปลดล็อกสูตรลับ"
@@ -104,7 +117,7 @@
       "upgradeCosts": [0, 5200, 10800],
       "maxLevel": 3,
       "maxCount": 2,
-      "allowedFloors": [1, 2],
+      "allowedFloors": [1, 2, 3],
       "mode": "surgery",
       "staffRole": "junior_doc",
       "effect": "โหมดผ่าตัด · Lv.3 ปลดล็อกสูตรลับ"
@@ -117,10 +130,23 @@
       "upgradeCosts": [0, 4200, 8800],
       "maxLevel": 3,
       "maxCount": 2,
-      "allowedFloors": [1, 2],
+      "allowedFloors": [1, 2, 3],
       "mode": "laser",
       "staffRole": "junior_doc",
       "effect": "โหมดเลเซอร์ · Lv.3 ปลดล็อกสูตรลับ"
+    },
+    "mask_room": {
+      "id": "mask_room",
+      "name": "ห้องมาสก์หน้า",
+      "shortName": "ห้องมาสก์",
+      "buildCost": 4000,
+      "upgradeCosts": [0, 3000, 6400],
+      "maxLevel": 3,
+      "maxCount": 2,
+      "allowedFloors": [1, 2, 3],
+      "mode": "mask",
+      "staffRole": "junior_doc",
+      "effect": "โหมดมาสก์ · Lv.3 ปลดล็อกสูตรลับ"
     },
     "stairs_f2": {
       "id": "stairs_f2",
@@ -136,6 +162,20 @@
       "unlocksFloor": 2,
       "effect": "เปิดชั้น 2 เพิ่มอีก 6 ช่องห้อง"
     },
+    "stairs_f3": {
+      "id": "stairs_f3",
+      "name": "บันไดชั้น 3",
+      "shortName": "บันไดชั้น 3",
+      "buildCost": 12000,
+      "upgradeCosts": [0, 0, 0],
+      "maxLevel": 1,
+      "maxCount": 1,
+      "allowedFloors": [2],
+      "mode": null,
+      "staffRole": null,
+      "unlocksFloor": 3,
+      "effect": "เปิดชั้น 3 เพิ่มอีก 6 ช่องห้อง"
+    },
     "pr_office": {
       "id": "pr_office",
       "name": "ออฟฟิศ PR",
@@ -144,7 +184,7 @@
       "upgradeCosts": [0, 3600, 7000],
       "maxLevel": 3,
       "maxCount": 1,
-      "allowedFloors": [1, 2],
+      "allowedFloors": [1, 2, 3],
       "mode": null,
       "staffRole": "pr_admin",
       "effect": "ลดเพจแฉรายวัน · จ้างแอดมิน PR"
@@ -157,7 +197,7 @@
       "upgradeCosts": [0, 4200, 8200],
       "maxLevel": 3,
       "maxCount": 1,
-      "allowedFloors": [1, 2],
+      "allowedFloors": [1, 2, 3],
       "mode": null,
       "staffRole": "nurse_assist",
       "effect": "เพิ่มดาวและชื่อเสียงหลังจบเคส"

@@ -3569,8 +3569,8 @@ body {
 .stock-mode-tabs {
   margin-top: 6px;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
 }
 
 .stock-mode-btn {
@@ -3595,18 +3595,21 @@ body {
 }
 
 .stock-mode-name {
+  white-space: nowrap;
   font-size: 13px;
   font-weight: 800;
   line-height: 1.55;
 }
 
 .stock-mode-room {
+  white-space: nowrap;
   font-size: 11px;
   font-weight: 600;
   line-height: 1.5;
 }
 
 .stock-low-chip {
+  white-space: nowrap;
   position: absolute;
   top: -11px;
   right: 2px;
@@ -3617,6 +3620,12 @@ body {
   font-size: 10.5px;
   font-weight: 800;
   line-height: 1.55;
+}
+
+@media (max-width: 340px) {
+  .stock-mode-btn { padding: 3px 1px; }
+  .stock-mode-room { font-size: 10px; }
+  .stock-low-chip { padding: 0 5px; font-size: 10px; }
 }
 
 .stock-room-notice {
@@ -4266,6 +4275,81 @@ body {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
   margin-top: 4px;
+}
+
+/* v0.4.0 floor 3 tabs, room change, staff move */
+.floor-tabs {
+  min-width: 0;
+}
+
+.floor-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.floor-btn.is-locked {
+  color: var(--ink-muted);
+}
+
+.floor-lock {
+  flex-shrink: 0;
+}
+
+.room-manage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.room-manage-note {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.55;
+  color: var(--ink-muted);
+}
+
+.room-manage-staff {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #F6EDDC;
+}
+
+.room-manage-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1.55;
+}
+
+.staff-move-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.staff-foot-btns {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 374px) {
+  .floor-btn {
+    padding: 6px 9px;
+  }
+
+  .floor-bar .btn-secondary {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .staff-foot-btns .staff-btn {
+    padding: 4px 9px;
+  }
 }
 
 .staff-keep {
