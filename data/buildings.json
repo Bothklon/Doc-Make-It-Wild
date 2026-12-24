@@ -109,6 +109,19 @@
       "staffRole": "junior_doc",
       "effect": "โหมดผ่าตัด · Lv.3 ปลดล็อกสูตรลับ"
     },
+    "laser_room": {
+      "id": "laser_room",
+      "name": "ห้องเลเซอร์หน้าใส",
+      "shortName": "ห้องเลเซอร์",
+      "buildCost": 6000,
+      "upgradeCosts": [0, 4200, 8800],
+      "maxLevel": 3,
+      "maxCount": 2,
+      "allowedFloors": [1, 2],
+      "mode": "laser",
+      "staffRole": "junior_doc",
+      "effect": "โหมดเลเซอร์ · Lv.3 ปลดล็อกสูตรลับ"
+    },
     "stairs_f2": {
       "id": "stairs_f2",
       "name": "บันไดชั้น 2",

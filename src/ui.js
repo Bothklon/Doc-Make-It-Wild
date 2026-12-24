@@ -21,6 +21,7 @@ import {
   getGradeSpec,
   getSupplyUnitCost,
   getSupplyModeEffect,
+  getSupplyNames,
   computeCoursePitchQuote,
   computeCabinetEstimate,
   isGradeUnlockedForMode,
@@ -87,8 +88,30 @@ import {
 import { resolveClientLook, resolveStaffLook } from './character-gen.js';
 import { createClinicRoofSvg, createClinicStreetSvg, createRoomInteriorSvg, createConstructionSlotSvg } from './clinic-svg.js';
 import { createTreatmentBackdropSvg, createTreatmentBibSvg } from './treatment-svg.js';
+import { LASER_SPOTS, createLaserSpot, createLaserResultFaceSvg, createLaserHeadIconSvg } from './laser-svg.js';
 import { mountMinigame, getActiveRafCount } from './minigames.js';
 import { GUIDE_SECTIONS } from './guide.js';
+
+/** Stock icon of one grade. The laser room uses laser heads instead of boxes. */
+function createSupplyIcon(gradeId, opts, mode) {
+  return mode === 'laser' ? createLaserHeadIconSvg(gradeId, opts) : createSupplyBoxSvg(gradeId, opts);
+}
+
+const hasFullBeard = (look) => /beard/.test(String(look?.facialMark || ''));
+
+/** Before/after portrait of a case. Laser cases show their spots before and the laser result after. */
+function createCaseFace(look, opts) {
+  if (opts.procedureMode !== 'laser') return createFaceSvg(look, opts);
+  if (opts.mode === 'before') {
+    const svg = createFaceSvg(look, opts);
+    LASER_SPOTS.forEach((s, i) => {
+      if (!(hasFullBeard(look) && s.id === 'chin')) svg.appendChild(createLaserSpot(s, i));
+    });
+    return svg;
+  }
+  const result = opts.mood === 'wild_fail' ? 'fail' : (opts.mood === 'ok' ? 'ok' : 'glow');
+  return createLaserResultFaceSvg(look, { result, compact: Boolean(opts.compact) });
+}
 
 function h(tag, attrs = {}, children = []) {
   const el = document.createElement(tag);
@@ -565,6 +588,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
         if (slot.roomType === 'inject_room') return p.mode === 'inject';
         if (slot.roomType === 'incision_room') return p.mode === 'incision';
         if (slot.roomType === 'surgery_room') return p.mode === 'surgery';
+        if (slot.roomType === 'laser_room') return p.mode === 'laser';
         return false;
       });
 
@@ -746,7 +770,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
       dealCard = h('div', { class: `stock-deal-card ${offer.risky ? 'is-risky' : ''}`, 'data-rep-deal': 'open' }, [
         h('div', { class: 'stock-deal-top' }, [
           h('div', { class: 'stock-deal-icon' }, [
-            createSupplyBoxSvg(offer.gradeId || 'grey_import', { size: 48 }),
+            createSupplyIcon(offer.gradeId || 'grey_import', { size: 48 }, offer.mode),
             offer.mystery ? h('span', { class: 'stock-deal-mystery', 'aria-hidden': 'true', text: '?' }) : null,
           ]),
           h('div', { class: 'stock-deal-info' }, [
@@ -804,7 +828,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
       }, [
         h('span', { class: 'stock-mode-name', text: `โหมด${modeName(m)}` }),
         h('span', { class: 'stock-mode-room', text: info.roomLevel > 0 ? `ห้อง Lv.${info.roomLevel}` : 'ยังไม่สร้าง' }),
-        info.isLow ? h('span', {
+        info.isLow && (info.roomLevel > 0 || info.total > 0) ? h('span', {
           class: 'stock-low-chip',
           'data-stock-low': m,
           'aria-label': `ของแท้มาตรฐานใกล้หมด เหลือ ${info.stdQty}`,
@@ -831,7 +855,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
           type: 'button',
           class: `stock-buy-btn paper-press ${count > 1 ? 'is-bulk' : ''}`,
           'data-buy-qty': String(count),
-          'aria-label': `ซื้อ${g.shortName} ${count} ชุด ${fmtMoney(cost)}${affordable ? '' : ' เงินไม่พอ'}`,
+          'aria-label': `ซื้อ${getSupplyNames(g, mode).shortName} ${count} ชุด ${fmtMoney(cost)}${affordable ? '' : ' เงินไม่พอ'}`,
           disabled: !affordable,
           onClick: () => {
             const r = buySupply(state, data, mode, g.id, count, false);
@@ -848,9 +872,9 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
 
       return h('div', { class: `stock-card ${unlocked ? '' : 'is-locked'}`, 'data-stock-grade': g.id }, [
         h('div', { class: 'stock-card-head' }, [
-          h('div', { class: 'stock-card-icon' }, [createSupplyBoxSvg(g.id, { size: 42, locked: !unlocked })]),
+          h('div', { class: 'stock-card-icon' }, [createSupplyIcon(g.id, { size: 42, locked: !unlocked }, mode)]),
           h('div', { class: 'stock-card-info' }, [
-            h('div', { class: 'stock-card-name', text: g.shortName }),
+            h('div', { class: 'stock-card-name', text: getSupplyNames(g, mode).shortName }),
             h('div', { class: 'stock-card-meta' }, [
               h('span', { class: `stock-qty-chip ${isLow ? 'is-low' : (qty <= 0 ? 'is-empty' : '')}`, 'data-stock-qty': String(qty), text: `มี ${qty}` }),
               h('span', { class: 'stock-unit-price', text: `${fmtMoney(price)}/ชุด` }),
@@ -921,8 +945,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
             ]),
             h('div', { class: 'triage-line', text: resolveCourseDisplayLabel(data, { courseId: p.courseId, courseName: p.courseName, mode }) }),
             h('div', { class: 'triage-line triage-supply', 'data-supply-grade': p.usedGradeId || 'clinic_std' }, [
-              createSupplyBoxSvg(p.usedGradeId || 'clinic_std', { size: 22 }),
-              h('span', { text: `ใช้${getGradeSpec(data, p.usedGradeId)?.shortName || 'แท้มาตรฐาน'}` }),
+              createSupplyIcon(p.usedGradeId || 'clinic_std', { size: 22 }, mode),
+              h('span', { text: `ใช้${getSupplyNames(getGradeSpec(data, p.usedGradeId), mode).shortName}` }),
             ]),
           ]),
         ]),
@@ -1178,7 +1202,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
     }
     const look = resolveClientLook(view.record, data?.clients, data?.archetypes);
     if (view.profile === 'delayed_backlash') return createFaceSvg(look, { mode: 'consult', expression: 'annoyed', compact: true });
-    return createFaceSvg(look, {
+    return createCaseFace(look, {
       mode: 'after',
       mood: view.stars >= 4 ? 'glow' : view.stars === 3 ? 'ok' : 'wild_fail',
       procedureMode: view.mode,
@@ -1244,7 +1268,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
   }
 
   function createAlbumFace(record, view, side) {
-    return createFaceSvg(resolveClientLook(record, data?.clients, data?.archetypes), {
+    return createCaseFace(resolveClientLook(record, data?.clients, data?.archetypes), {
       mode: side,
       mood: side === 'before' ? 'neutral' : view.faceMood,
       procedureMode: view.mode,
@@ -1354,7 +1378,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
         h('div', { class: 'album-facts' }, [
           fact('course', 'คอร์ส', view.courseName || (view.modeLabel ? `งาน${view.modeLabel} (ไม่ได้จดชื่อคอร์ส)` : missing)),
           fact('supply', 'ของที่ใช้จริง', view.supply
-            ? h('span', { class: 'album-supply' }, [createSupplyBoxSvg(view.supply.gradeId, { size: 34 }), h('span', { text: view.supply.name })])
+            ? h('span', { class: 'album-supply' }, [createSupplyIcon(view.supply.gradeId, { size: 34 }, view.mode), h('span', { text: view.supply.name })])
             : missing),
           fact('score', 'คะแนนฝีมือ', view.score !== null ? `${view.score}/100` : missing),
           fact('day', 'วันที่ทำ', `วันที่ ${view.day} ของคลินิก`),
@@ -1974,10 +1998,10 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
         }) : null,
         h('div', { class: 'supply-card-head' }, [
           h('div', { class: 'supply-icon-slot' }, [
-            createSupplyBoxSvg(g.id, { size: 42, locked: !unlocked }),
+            createSupplyIcon(g.id, { size: 42, locked: !unlocked }, mode),
           ]),
           h('div', { class: 'supply-head-info' }, [
-            h('div', { class: 'supply-short-name', text: g.shortName }),
+            h('div', { class: 'supply-short-name', text: getSupplyNames(g, mode).shortName }),
             h('div', { class: 'supply-meta-row' }, [
               h('span', { class: `supply-stock-chip ${qty <= 0 ? 'empty' : ''}`, text: unlocked ? `มี ${qty}` : 'ล็อก Lv.3' }),
               h('span', { class: 'supply-cost-text', text: fmtMoney(unitCost) }),
@@ -2111,7 +2135,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
     const rawDisplayName = activeCase.displayName || client?.name || 'ลูกค้าใหม่';
     const shortDisplayName = rawDisplayName.includes('·') ? rawDisplayName.split('·')[0].trim() : rawDisplayName;
     const gradeSpec = getGradeSpec(data, activeCase.loadout.gradeId);
-    const gradeShortLabel = gradeSpec?.shortName || activeCase.loadout.gradeName || 'แท้มาตรฐาน';
+    const gradeShortLabel = gradeSpec ? getSupplyNames(gradeSpec, mode).shortName : (activeCase.loadout.gradeName || 'แท้มาตรฐาน');
 
     // 1. Compact Treatment Topbar (flex-shrink: 0)
     const topbar = h('div', { class: 'treatment-topbar', 'data-treatment-topbar': 'true' }, [
@@ -2120,7 +2144,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
         h('div', { class: 'treatment-mode-sub', text: `ห้องหัตถการ · โหมด${modeLabel}` }),
       ]),
       h('div', { class: 'treatment-supply-pill', 'data-supply-badge': activeCase.loadout.gradeId || 'clinic_std' }, [
-        createSupplyBoxSvg(activeCase.loadout.gradeId || 'clinic_std', { size: 24 }),
+        createSupplyIcon(activeCase.loadout.gradeId || 'clinic_std', { size: 24 }, mode),
         h('span', { class: 'treatment-supply-label', text: gradeShortLabel }),
       ]),
     ]);
@@ -2194,6 +2218,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
       loadout: activeCase.loadout,
       stageHost: alignedFrame,
       autoBtn,
+      hasBeard: hasFullBeard(look),
       onSound: (s) => audio.play(s),
       onStatusChange: (msg) => { statusTextEl.textContent = msg; },
       onProgressChange: (pct, label) => {
@@ -2359,14 +2384,14 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
         h('div', { class: 'ba-photo-frame ba-photo-before' }, [
           h('span', { class: 'ba-tab-pill ba-tab-before', text: 'ก่อนทำ' }),
           h('div', { class: 'ba-face-slot' }, [
-            createFaceSvg(look, { mode: 'before', mood: 'neutral', procedureMode: safeMode, compact: true }),
+            createCaseFace(look, { mode: 'before', mood: 'neutral', procedureMode: safeMode, compact: true }),
           ]),
         ]),
         h('div', { class: 'ba-arrow-badge', 'aria-hidden': 'true' }, [createStudioArrowSvg()]),
         h('div', { class: `ba-photo-frame ba-photo-after ba-after-${stampTone}` }, [
           h('span', { class: `ba-tab-pill ba-tab-after-${stampTone}`, text: 'หลังทำ' }),
           h('div', { class: 'ba-face-slot' }, [
-            createFaceSvg(look, { mode: 'after', mood: res.faceMood, procedureMode: safeMode, defectType: res.failStyle, failStyle: res.failStyle, compact: true }),
+            createCaseFace(look, { mode: 'after', mood: res.faceMood, procedureMode: safeMode, defectType: res.failStyle, failStyle: res.failStyle, compact: true }),
           ]),
         ]),
       ]),
@@ -2374,7 +2399,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
 
     // 2) Case Receipt & 3-Column Accounting Block
     const supplyIconWrap = h('span', { class: 'result-supply-icon', 'data-supply-grade': gradeId }, [
-      createSupplyBoxSvg(gradeId, { size: 24 }),
+      createSupplyIcon(gradeId, { size: 24 }, safeMode),
     ]);
 
     const receiptCard = h('section', { class: 'result-receipt' }, [
@@ -2565,6 +2590,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
     inject_room: 'คอร์สฉีด · Lv.3 ปลดล็อกสูตรลับ',
     incision_room: 'โหมดลงมีด · Lv.3 ปลดล็อกสูตรลับ',
     surgery_room: 'โหมดผ่าตัด · Lv.3 ปลดล็อกสูตรลับ',
+    laser_room: 'โหมดเลเซอร์ · Lv.3 ปลดล็อกสูตรลับ',
     stairs_f2: 'เปิดชั้น 2 เพิ่มอีก 6 ช่องห้อง',
     pr_office: 'ลดเพจแฉรายวัน · จ้างแอดมิน PR',
     photo_studio: 'เพิ่มดาวและชื่อเสียงหลังจบเคส',
@@ -2622,7 +2648,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
             audio.play('fanfare');
             persist();
             modalEl.close();
-            showToast(res.unlockedSecretLab ? 'อัปเกรด Lv.3 สำเร็จ! ปลดล็อกยาสูตรลับโหมดนี้แล้ว!' : `อัปเกรดเป็น Lv.${res.slot.level} เรียบร้อย!`);
+            showToast(res.unlockedSecretLab ? 'อัปเกรด Lv.3 สำเร็จ! ปลดล็อกสูตรลับโหมดนี้แล้ว!' : `อัปเกรดเป็น Lv.${res.slot.level} เรียบร้อย!`);
             render();
           },
         })
@@ -2648,7 +2674,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
 
   function createPendingFace(item, view) {
     const look = resolveClientLook(item, data?.clients, data?.archetypes);
-    return createFaceSvg(look, {
+    return createCaseFace(look, {
       mode: view,
       mood: view === 'before' ? 'neutral' : item.faceMood,
       procedureMode: item.mode,
@@ -2775,8 +2801,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
         h('div', { class: 'triage-fact' }, [
           h('span', { class: 'triage-fact-k', text: 'ของที่ใช้จริง' }),
           h('span', { class: 'triage-fact-v triage-supply', 'data-supply-grade': grade?.id || 'clinic_std' }, [
-            createSupplyBoxSvg(grade?.id || 'clinic_std', { size: 24 }),
-            h('span', { text: grade?.name || 'ของแท้คลินิกมาตรฐาน' }),
+            createSupplyIcon(grade?.id || 'clinic_std', { size: 24 }, mode),
+            h('span', { text: getSupplyNames(grade, mode).name }),
           ]),
         ]),
       ]),
@@ -2793,7 +2819,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
           finish(`ปล่อยผ่านแล้ว รับเงิน ${fmtMoney(Math.max(0, r.profit))}`);
         }),
         decision('fix', 'is-fix', 'ลงมือแก้เอง', [
-          { inject: 'ฉีดใหม่เอง', incision: 'ลงมีดแก้เอง', surgery: 'ผ่าตัดแก้เอง' }[mode],
+          { inject: 'ฉีดใหม่เอง', incision: 'ลงมีดแก้เอง', surgery: 'ผ่าตัดแก้เอง', laser: 'ยิงเลเซอร์แก้เอง' }[mode],
           `รับ ${fmtMoney(preview.fix.cash)}`,
           `4 ดาวขึ้นไป +${fmtMoney(preview.fix.bonus)}`,
         ], () => {
@@ -3049,7 +3075,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
         const gradeId = opts.gradeId || 'clinic_std';
         const gradeSpec = getGradeSpec(data, gradeId) || getGradeSpec(data, 'clinic_std');
         const client = getClientById(data, clientId);
-        const courseMap = { inject: 'inj_std', incision: 'inc_std', surgery: 'sur_std' };
+        const courseMap = { inject: 'inj_std', incision: 'inc_std', surgery: 'sur_std', laser: 'las_std' };
         const courseId = opts.courseId || courseMap[mode] || 'inj_std';
         const course = (data?.treatments?.courses || []).find((c) => c.id === courseId)
           || (data?.treatments?.courses || []).find((c) => c.mode === mode)
@@ -3073,7 +3099,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
           loadout: {
             gradeId: gradeSpec?.id || gradeId,
             gradeNum: gradeSpec?.grade || 4,
-            gradeName: gradeSpec?.name || 'ของแท้คลินิกมาตรฐาน',
+            gradeName: getSupplyNames(gradeSpec, mode).name,
             trickIds: [],
             unitCost,
             flatFees: 0,
@@ -3100,7 +3126,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
         const client = getClientById(data, clientId);
         const stars = Number.isFinite(Number(opts.stars)) ? Number(opts.stars) : 2;
         const score = Number.isFinite(Number(opts.score)) ? Number(opts.score) : (stars >= 5 ? 94 : stars === 4 ? 82 : stars === 3 ? 62 : 38);
-        const courseMap = { inject: 'inj_gold', incision: 'inc_std', surgery: 'sur_std' };
+        const courseMap = { inject: 'inj_gold', incision: 'inc_std', surgery: 'sur_std', laser: 'las_std' };
         const courseId = opts.courseId || courseMap[mode] || 'inj_gold';
         const course = (data?.treatments?.courses || []).find((c) => c.id === courseId)
           || (data?.treatments?.courses || []).find((c) => c.mode === mode)
@@ -3115,7 +3141,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
         const vipTip = client?.tier === 'vip' && stars >= 4 ? 1200 : (stars === 5 ? 450 : 0);
         const revenue = agreedPrice + vipTip;
         const failStyle = stars <= 2
-          ? (opts.failStyle || (mode === 'surgery' ? 'crooked_nose' : mode === 'incision' ? 'uneven_brow' : 'one_cheek'))
+          ? (opts.failStyle || (mode === 'surgery' ? 'crooked_nose' : mode === 'incision' ? 'uneven_brow' : mode === 'laser' ? 'shrimp_goggles' : 'one_cheek'))
           : null;
         const faceMood = stars >= 4 ? 'glow' : (stars === 3 ? 'ok' : 'wild_fail');
         const expectedGrade = course?.expectedGrade || 4;
@@ -3139,7 +3165,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
           courseId: course?.id || courseId,
           courseName: resolveCourseDisplayLabel(data, { courseId: course?.id || courseId, courseName: course?.shortName, mode }),
           gradeId: gradeSpec.id,
-          gradeName: gradeSpec.name,
+          gradeName: getSupplyNames(gradeSpec, mode).name,
           gradeNum: gradeSpec.grade,
           expectedGrade,
           isSwappedDown,

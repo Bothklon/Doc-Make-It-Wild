@@ -26,6 +26,7 @@ export const MODE_LABELS_TH = Object.freeze({
   inject: 'ฉีด',
   incision: 'ลงมีด',
   surgery: 'ผ่าตัด',
+  laser: 'เลเซอร์',
 });
 
 const VOICE_KEYS = Object.freeze(['self', 'ka', 'kha', 'naKa', 'doc', 'exclaimKa']);
@@ -229,6 +230,7 @@ export function createDialogueContext(speaker = {}, extra = {}) {
 /** Infers the treatment mode from a Thai course label suffix such as 'กล่องทอง (ฉีด)'. */
 export function inferModeFromCourseName(courseName) {
   const s = str(courseName);
+  if (s.includes('เลเซอร์')) return 'laser';
   if (s.includes('(ผ่าตัด)') || s.includes('ผ่าตัด')) return 'surgery';
   if (s.includes('(ลงมีด)') || s.includes('ลงมีด')) return 'incision';
   if (s.includes('(ฉีด)') || s.includes('ฉีด')) return 'inject';

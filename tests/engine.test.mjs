@@ -33,6 +33,7 @@ import {
   hasUnreadRepDeal,
   markRepDealSeen,
   getSupplyModeEffect,
+  getSupplyNames,
   getSupplyUnitCost,
   computeCoursePitchQuote,
   computeCabinetEstimate,
@@ -44,8 +45,10 @@ import {
   scoreInjectionTaps,
   scoreIncisionPath,
   scoreSurgerySteps,
+  scoreLaserRub,
   completeProcedure,
   applyExcuse,
+  generateStaffPendingWork,
   hireStaff,
   fireStaff,
   approvePendingReview,
@@ -122,7 +125,7 @@ test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () 
   const a = createInitialState(20261225, data);
   const b = createInitialState(20261225, data);
   assert.deepEqual(a, b);
-  assert.equal(a.gameVersion, '0.2.5');
+  assert.equal(a.gameVersion, '0.3.0');
   assert.equal(GAME_TITLE, 'หมอ....ทำหน้าให้มันส์หน่อย');
   assert.equal(GAME_TITLE_EN, 'Doc, Make It Wild!');
   assert.ok(Number.isFinite(a.cash) && a.cash > 0);
@@ -439,21 +442,22 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   const sw = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
-  assert.equal(pkg.version, '0.2.5');
-  assert.equal(ver.version, '0.2.5');
-  assert.equal(wn.version, '0.2.5');
-  assert.equal(GAME_VERSION, '0.2.5');
-  assert.ok(html.includes('content="0.2.5"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.2.5'"));
-  assert.equal(ver.cache, 'dmiw-v0.2.5');
-  assert.equal(wn.cache, 'dmiw-v0.2.5');
-  assert.ok(html.includes('?v=0.2.5'));
+  assert.equal(pkg.version, '0.3.0');
+  assert.equal(ver.version, '0.3.0');
+  assert.equal(wn.version, '0.3.0');
+  assert.equal(GAME_VERSION, '0.3.0');
+  assert.ok(html.includes('content="0.3.0"'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.3.0'"));
+  assert.equal(ver.cache, 'dmiw-v0.3.0');
+  assert.equal(wn.cache, 'dmiw-v0.3.0');
+  assert.ok(html.includes('?v=0.3.0'));
   assert.ok(sw.includes('./src/clinic-svg.js'));
   assert.ok(sw.includes('./src/dialogue.js'));
   assert.ok(sw.includes('./src/character-gen.js'));
   assert.ok(sw.includes('./src/consult-svg.js'));
   assert.ok(sw.includes('./src/supply-svg.js'));
   assert.ok(sw.includes('./src/treatment-svg.js'));
+  assert.ok(sw.includes('./src/laser-svg.js'));
   assert.ok(sw.includes('./data/archetypes.json'));
   assert.ok(sw.includes('version.json') && sw.includes('/auth/') && sw.includes('/rest/') && sw.includes("cache: 'reload'"));
   assert.ok(html.includes(".endsWith('.github.io')") && html.includes('bothklon.goatcounter.com'));
@@ -563,9 +567,9 @@ test('13. v0.1.4-r3 bottom-up F1 row labels above each row, OPEN door clearance,
   assert.equal(f1.slots[0].roomType, 'counter');
   assert.equal(f1.slots[1].roomType, 'inject_room');
 
-  // All 6 build modal descriptions have zero '...' and zero '…'
+  // All 7 build modal descriptions have zero '...' and zero '…'
   const buildRoomTypes = Object.values(buildings.roomTypes).filter((r) => r.buildCost > 0);
-  assert.equal(buildRoomTypes.length, 6);
+  assert.equal(buildRoomTypes.length, 7);
   for (const r of buildRoomTypes) {
     assert.equal(r.effect.includes('...'), false, `ellipsis in buildings.json ${r.id}`);
     assert.equal(r.effect.includes('…'), false, `unicode ellipsis in buildings.json ${r.id}`);
@@ -1159,10 +1163,10 @@ test('19. v0.2.0 Before/After Thai course labels (no raw mode IDs), mode-matched
  * =========================== */
 
 const HERO_IDS = ['vip_drama_actor', 'vip_2am_queen', 'xmas_date_couple', 'xmas_red_uncle', 'xmas_tree_streamer'];
-const DIALOGUE_MODES = ['inject', 'incision', 'surgery'];
+const DIALOGUE_MODES = ['inject', 'incision', 'surgery', 'laser'];
 const THAI_TYPO_RE = /นะค่ะ|หมอค่ะ|ไหมค่ะ|หรอค่ะ|เหรอค่ะ|สิค่ะ|ครับ\s*ครับ|ค่ะ\s*ค่ะ|ค่ะ\s*คะ(?!แนน|เน)|คะ\s*ค่ะ|คะ\s*คะ(?!แนน|เน)/u;
 const BROKEN_TEXT_RE = /[{}<>]|\bundefined\b|\bnull\b|\bNaN\b|\[object| {2,}|\s[!?,]/u;
-const RAW_MODE_RE = /\b(inject|incision|surgery)\b/i;
+const RAW_MODE_RE = /\b(inject|incision|surgery|laser)\b/i;
 const HAIR_WORDS_RE = /ทรงผม|สีผม|เส้นผม|ผมบ๊อบ|ผมยาว|ผมสั้น|ผมหงอก|ผมร่วง|ผมดัด|ผมหยักศก|รวบผม|มัดผม|ปัดผม|ทำผม/gu;
 const MALE_FORBIDDEN_RE = /ค่ะ|หนู|เจ๊|ว่าที่เจ้าสาว|เจ้าแม่|คะ(?!แนน|เน)/u;
 const FEMALE_FORBIDDEN_RE = /ครับ|เฮีย|ลุง|ว่าที่เจ้าบ่าว|พระเอก|ผม/u;
@@ -1223,7 +1227,7 @@ function walkStrings(value, visit, path = '') {
 function createAllModesState(seed) {
   const s = createInitialState(seed, data);
   const slots = s.buildings.find((b) => b.id === 'main_clinic').floors.flatMap((f) => f.slots);
-  ['inject_room', 'incision_room', 'surgery_room'].forEach((roomType, i) => {
+  ['inject_room', 'incision_room', 'surgery_room', 'laser_room'].forEach((roomType, i) => {
     slots[i].roomType = roomType;
     slots[i].level = Math.max(1, Number(slots[i].level) || 0);
   });
@@ -1536,7 +1540,7 @@ function readStockTabSource() {
 test('27. stock tab: reuses supply-svg & mode effects, Thai mode names only, no cross-mode copy, scoped CSS guardrails', () => {
   const src = readStockTabSource();
   assert.ok(src.length > 1000);
-  for (const need of ['createSupplyBoxSvg(g.id', 'getSupplyModeEffect(g, mode)', 'buySupply(state', 'buyRepDeal(state', 'buyBtn(1), buyBtn(3)', 'ซื้อหักเงินสดทันที · ตอนทำเคสตัดสต็อก', 'ยังไม่มีห้องโหมดนี้']) {
+  for (const need of ['createSupplyIcon(g.id', 'getSupplyModeEffect(g, mode)', 'buySupply(state', 'buyRepDeal(state', 'buyBtn(1), buyBtn(3)', 'ซื้อหักเงินสดทันที · ตอนทำเคสตัดสต็อก', 'ยังไม่มีห้องโหมดนี้']) {
     assert.ok(src.includes(need), `stock tab must include ${need}`);
   }
   assert.ok(!/\$\{(mode|m|offer\.mode)\}/.test(src), 'raw mode id must not be interpolated into copy');
@@ -1601,8 +1605,8 @@ test('28. stock tab: rep deal offer matches buyRepDeal for all 4 deals, hides th
 test('29. stock tab: buySupply cash/stock math, low-stock flag, Lv.3 lock, no negative cash or NaN, and badge follows the unseen deal', () => {
   const s = createInitialState(22, data);
   const start = getStockOverview(s);
-  assert.deepEqual(DIALOGUE_MODES.map((m) => start.byMode[m].roomLevel), [1, 0, 0]);
-  assert.deepEqual(DIALOGUE_MODES.map((m) => start.byMode[m].isLow), [false, false, true]);
+  assert.deepEqual(DIALOGUE_MODES.map((m) => start.byMode[m].roomLevel), [1, 0, 0, 0]);
+  assert.deepEqual(DIALOGUE_MODES.map((m) => start.byMode[m].isLow), [false, false, true, true]);
 
   // Modes without a room can still be stocked (existing rule)
   for (const mode of DIALOGUE_MODES) {
@@ -1615,7 +1619,7 @@ test('29. stock tab: buySupply cash/stock math, low-stock flag, Lv.3 lock, no ne
     }
   }
   assert.equal(getStockOverview(s).byMode.surgery.isLow, false);
-  assert.equal(getStockOverview(s).total, start.total + 12);
+  assert.equal(getStockOverview(s).total, start.total + 16);
 
   const room = getMaxRoomLevelForMode(s, 'inject');
   assert.ok(room < 3);
@@ -1714,7 +1718,7 @@ test('31. staff tab copy: gender-correct excuses (old saves too), no tokens, no 
   const src = ui.slice(ui.indexOf('function renderStaffTab()'), ui.indexOf('function renderReviewsTab()'))
     + ui.slice(ui.indexOf('function createStaffFace('), ui.indexOf('function openAccountModal()'));
   assert.ok(src.length > 5000);
-  for (const need of ['resolveStaffLook(', 'resolveClientLook(', 'createSupplyBoxSvg(', 'getStaffExcuseLine(data', 'openFireStaffModal(', 'ถาดรอตรวจว่าง · เคสที่ลูกน้องทำจะเข้าที่นี่', 'ก่อนทำ', 'หลังทำ']) assert.ok(src.includes(need), need);
+  for (const need of ['resolveStaffLook(', 'resolveClientLook(', 'createSupplyIcon(', 'getStaffExcuseLine(data', 'openFireStaffModal(', 'ถาดรอตรวจว่าง · เคสที่ลูกน้องทำจะเข้าที่นี่', 'ก่อนทำ', 'หลังทำ']) assert.ok(src.includes(need), need);
   for (const word of ['confirm(', 'alert(', '.innerHTML', 'requestAnimationFrame', '...\'', '…', 'item.staffExcuse']) assert.ok(!src.includes(word), word);
   assert.ok(!/text: [^\n]*\$\{(mode|p\.mode|item\.mode)\}/.test(src));
   const css = readFileSync(resolve(ROOT, 'src/paper.css'), 'utf8');
@@ -1933,7 +1937,7 @@ test('35. reviews tab: button previews equal the real action, queue gives no spo
   const ui = readFileSync(resolve(ROOT, 'src/ui.js'), 'utf8');
   const src = ui.slice(ui.indexOf('function renderReviewsTab()'), ui.indexOf('SCENE 2: CONSULT'));
   assert.ok(src.length > 5000);
-  for (const need of ['createFaceSvg(', 'resolveClientLook(', 'createSupplyBoxSvg(', 'getReviewView(', 'getAlbumView(', 'มีรีวิวติดตามผลรอขึ้นฟีดอีก']) assert.ok(src.includes(need), need);
+  for (const need of ['createFaceSvg(', 'resolveClientLook(', 'createSupplyIcon(', 'getReviewView(', 'getAlbumView(', 'มีรีวิวติดตามผลรอขึ้นฟีดอีก']) assert.ok(src.includes(need), need);
   assert.ok(!/state\.delayedReviews|severity|dueDay/.test(src), 'the tab may only see how many posts are waiting');
   for (const word of ['confirm(', 'alert(', '.innerHTML', 'requestAnimationFrame', '...\'', '…', '(?<']) assert.ok(!src.includes(word), word);
   assert.ok(!/text: [^\n]*\$\{(mode|view\.mode|item\.mode|record\.mode)\}/.test(src));
@@ -2163,4 +2167,131 @@ test('44. clinic name: cleaned, capped, saved, and old saves stay unnamed', asyn
   const { fitSignText } = await import('../src/clinic-svg.js');
   assert.deepEqual(fitSignText(DEFAULT_CLINIC_NAME, 1), { text: 'คลินิกความงาม · ชั้น 1', size: 13.5 });
   assert.equal(fitSignText('ก'.repeat(MAX_CLINIC_NAME_LENGTH), 2).text, 'ก'.repeat(MAX_CLINIC_NAME_LENGTH));
+});
+
+/* ===========================
+ * v0.3.0 LASER ROOM
+ * =========================== */
+
+test('45. laser room: built and upgraded, Lv.3 opens the secret head, courses and prices are complete', () => {
+  const s = createInitialState(45, data);
+  s.cash = 100000;
+  assert.equal(getMaxRoomLevelForMode(s, 'laser'), 0);
+  assert.equal(Object.values(s.stock.laser).reduce((a, b) => a + b, 0), 0, 'a new clinic owns no laser heads');
+  const slot = s.buildings[0].floors[0].slots.find((x) => !x.roomType);
+  const built = buildRoom(s, data, 1, slot.slotId, 'laser_room');
+  assert.equal(built.ok, true);
+  assert.equal(s.cash, 94000);
+  assert.equal(buySupply(s, data, 'laser', 'secret_lab', 1).error, 'GRADE_LOCKED_ROOM_LEVEL');
+  assert.equal(upgradeRoom(s, data, 1, slot.slotId).cost, 4200);
+  assert.equal(upgradeRoom(s, data, 1, slot.slotId).cost, 8800);
+  assert.equal(upgradeRoom(s, data, 1, slot.slotId).error, 'MAX_LEVEL_REACHED');
+  assert.equal(getMaxRoomLevelForMode(s, 'laser'), 3);
+  assert.equal(buySupply(s, data, 'laser', 'secret_lab', 1).ok, true);
+  assert.deepEqual(data.treatments.courses.filter((c) => c.mode === 'laser').map((c) => c.tier), ['flash_promo', 'standard', 'gold_vip']);
+  for (const g of data.supplies.grades) {
+    const own = getSupplyNames(g, 'laser');
+    assert.ok(own.name && own.shortName && own.shortName !== g.shortName, g.id);
+    assert.equal(getSupplyNames(g, 'inject').shortName, g.shortName);
+  }
+  // Every course still earns money with an honest standard head
+  for (const c of data.treatments.courses.filter((x) => x.mode === 'laser')) assert.ok(c.price > getSupplyUnitCost(data, 'laser', 'clinic_std'), c.id);
+});
+
+test('46. laser scoring: green zone is free, heat costs stars, a burn is always 1-2 stars, no NaN', () => {
+  assert.equal(scoreLaserRub({ cleared: 1, peakHeat: 0.55 }).stars, 5);
+  assert.equal(scoreLaserRub({ cleared: 1, peakHeat: 0.75 }).stars, 4);
+  assert.equal(scoreLaserRub({ cleared: 1, peakHeat: 0.97 }).stars, 3);
+  const scores = [0.5, 0.6, 0.7, 0.8, 0.9, 0.99].map((peakHeat) => scoreLaserRub({ cleared: 1, peakHeat }).score);
+  assert.deepEqual(scores, [...scores].sort((a, b) => b - a));
+  for (const scoreBonus of [-60, -18, 0, 10, 18, 80]) {
+    for (const cleared of [0, 0.5, 1]) {
+      const r = scoreLaserRub({ cleared, burned: true }, { scoreBonus });
+      assert.ok(r.stars <= 2 && r.score >= 0, `burn ${scoreBonus}/${cleared}: ${r.score}`);
+    }
+  }
+  for (const bad of [undefined, null, {}, { cleared: NaN, peakHeat: 'x' }]) assert.ok(Number.isFinite(scoreLaserRub(bad ?? undefined).score));
+});
+
+test('47. laser demand: guests ask for it only once the room exists, and clinics without it roll the same dice as before', () => {
+  const modes = (withLaser) => {
+    const seen = {};
+    for (let seed = 1; seed <= 400; seed += 1) {
+      const s = createInitialState(seed, data);
+      s.buildings[0].floors[0].slots[2].roomType = 'incision_room';
+      s.buildings[0].floors[0].slots[2].level = 1;
+      if (withLaser) Object.assign(s.buildings[0].floors[0].slots[3], { roomType: 'laser_room', level: 1 });
+      const r = startConsult(s, data);
+      seen[r.consult.mode] = (seen[r.consult.mode] || 0) + 1;
+      if (!withLaser) {
+        // Same guest, mode and dice with the laser wish removed from the data
+        const plain = structuredClone(data);
+        plain.clients.clients.forEach((c) => { delete c.altModes; });
+        const p = createInitialState(seed, plain);
+        p.buildings = structuredClone(s.buildings);
+        startConsult(p, plain);
+        assert.deepEqual([p.rngState, p.activeConsult.clientId, p.activeConsult.mode], [s.rngState, s.activeConsult.clientId, s.activeConsult.mode]);
+      }
+    }
+    return seen;
+  };
+  assert.equal(modes(false).laser, undefined);
+  const mixed = modes(true);
+  assert.ok(mixed.laser > 100 && mixed.laser < 260, JSON.stringify(mixed));
+  assert.ok(mixed.inject > 60 && mixed.incision > 30, JSON.stringify(mixed));
+});
+
+test('48. laser case end to end: shrimp face in result, album and staff tray, head names follow the room', () => {
+  const s = createAllModesState(48);
+  s.cash = 100000;
+  const client = data.clients.clients.find((c) => c.id === 'cli_night_owl');
+  const local = { ...data, clients: { ...data.clients, clients: data.clients.clients.map((c) => (c === client ? { ...c, preferredMode: 'laser' } : c)) } };
+  const play = (gradeId, tricks, result) => {
+    buySupply(s, local, 'laser', gradeId, 1);
+    assert.equal(startConsult(s, local, client.id).consult.mode, 'laser');
+    assert.equal(pitchCourse(s, local, 'las_promo', 'direct').ok, true);
+    const lo = selectCabinetLoadout(s, local, { gradeId, tricks });
+    assert.equal(lo.ok, true, JSON.stringify(lo));
+    return completeProcedure(s, local, result).result;
+  };
+  const bad = play('counterfeit', [], scoreLaserRub({ cleared: 0.4, burned: true }, { scoreBonus: -18 }));
+  assert.ok(bad.stars <= 2);
+  assert.equal(bad.failStyle, 'shrimp_goggles');
+  assert.equal(bad.legendTitle, 'หน้าแดงเป็นกุ้ง');
+  assert.equal(bad.gradeName, 'ไฟฉายติดสติกเกอร์เลเซอร์');
+  const view = getAlbumView(s, local, s.album[0]);
+  assert.deepEqual([view.modeLabel, view.failStyle, view.supply.name], ['เลเซอร์', 'shrimp_goggles', 'ไฟฉายติดสติกเกอร์เลเซอร์']);
+  assert.equal(play('clinic_std', [], { score: 92, stars: 5 }).failStyle, null);
+  // Water and reused blades make no sense on a laser head
+  assert.deepEqual(data.supplies.tricks.filter((x) => x.modes.includes('laser')).map((x) => x.id), ['box_swap']);
+
+  const laserSlot = s.buildings.flatMap((b) => b.floors).flatMap((f) => f.slots).find((x) => x.roomType === 'laser_room');
+  assert.equal(hireStaff(s, data, 'junior_doc', laserSlot.slotId).ok, true);
+  for (let i = 0; i < 40; i += 1) {
+    s.pendingReviews = [];
+    for (const item of generateStaffPendingWork(s, data)) {
+      assert.equal(item.mode, 'laser');
+      assert.equal(item.failStyle, item.stars <= 2 ? 'shrimp_goggles' : null);
+      assert.ok(item.usedGradeName.startsWith('หัวยิง'), item.usedGradeName);
+    }
+  }
+});
+
+test('49. saves from before the laser room load with zero laser heads and keep everything else', () => {
+  const s = createInitialState(49, data);
+  s.cash = 12345;
+  const old = JSON.parse(JSON.stringify(s));
+  delete old.stock.laser;
+  old.gameVersion = '0.2.5';
+  const out = normalizeState(old, data);
+  assert.deepEqual(Object.values(out.stock.laser), [0, 0, 0, 0, 0, 0]);
+  for (const mode of ['inject', 'incision', 'surgery']) assert.deepEqual(out.stock[mode], s.stock[mode]);
+  assert.equal(out.cash, 12345);
+  assert.deepEqual(out.buildings, s.buildings);
+  // And a laser clinic survives a round trip
+  Object.assign(s.buildings[0].floors[0].slots[2], { roomType: 'laser_room', level: 2 });
+  s.stock.laser.clinic_std = 3;
+  const back = importSaveCode(exportSaveCode(s), data).state;
+  assert.equal(getMaxRoomLevelForMode(back, 'laser'), 2);
+  assert.equal(back.stock.laser.clinic_std, 3);
 });

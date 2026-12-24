@@ -5,6 +5,8 @@
  * - Pure createElementNS + textContent (no SVG filters, no CSS blurs, no rAF, no emojis)
  */
 
+import { createRoomHead, createRoomBody, createRoomBackHair } from './face-svg.js';
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 let uidSeq = 0;
 
@@ -57,8 +59,8 @@ const PAL = Object.freeze({
   floorWoodDark: '#C6A984',
   floorTile: '#D8E2E1',
   floorTileLine: '#BAC7C6',
-  kraftTop: '#F1E6D2',
-  kraftBot: '#E4D5BA',
+  kraftTop: '#C9A077',
+  kraftBot: '#A97F58',
   sidewalk: '#D9CFBA',
   sidewalkLine: '#C1B59E',
   curb: '#B5A68E',
@@ -581,7 +583,7 @@ export function createConstructionSlotSvg() {
   let gridD = '';
   for (let gx = 18; gx < 180; gx += 18) gridD += `M${gx} 0v90`;
   for (let gy = 18; gy < 90; gy += 18) gridD += `M0 ${gy}h180`;
-  svg.appendChild(el('path', { d: gridD, stroke: '#B9A484', 'stroke-width': 0.8, opacity: 0.3 }));
+  svg.appendChild(el('path', { d: gridD, stroke: '#F3DDB8', 'stroke-width': 0.8, opacity: 0.3 }));
 
   // Recessed ceiling & side cavity shadows
   append(
@@ -594,8 +596,8 @@ export function createConstructionSlotSvg() {
   // Raw concrete subfloor strip
   append(
     svg,
-    el('rect', { x: 0, y: 90, width: 180, height: 18, fill: '#D4C5AE', stroke: 'none' }),
-    el('rect', { x: 0, y: 89, width: 180, height: 2, fill: '#BCAE97', stroke: 'none' }),
+    el('rect', { x: 0, y: 90, width: 180, height: 18, fill: '#96704E', stroke: 'none' }),
+    el('rect', { x: 0, y: 89, width: 180, height: 2, fill: '#7C5A3D', stroke: 'none' }),
   );
 
   // Dashed blueprint inset guide + borderless timber barrier
@@ -608,10 +610,10 @@ export function createConstructionSlotSvg() {
       height: 70,
       rx: 2,
       fill: 'none',
-      stroke: PAL.sage,
+      stroke: PAL.goldSoft,
       'stroke-width': 1,
       'stroke-dasharray': '6 4',
-      opacity: 0.35,
+      opacity: 0.6,
     }),
     softRect(16, 74, 5.5, 18, PAL.woodLight, { rx: 1, shadowOpacity: 0.1 }),
     softRect(158.5, 74, 5.5, 18, PAL.woodLight, { rx: 1, shadowOpacity: 0.1 }),
@@ -631,11 +633,56 @@ export function createConstructionSlotSvg() {
 }
 
 /**
+ * One deep, saturated paper colour per room (the laser room set the look), so rooms read apart at a glance.
+ * walls: [top, bottom] per level. tint/mid/deep: light, side and darkest tone for that room's furniture.
+ */
+const ROOM_THEMES = Object.freeze({
+  counter: {
+    walls: [['#C9694C', '#A34B36'], ['#BF5F44', '#96422F'], ['#AF5139', '#843626']],
+    stripe: '#F2A583', panel: '#E08A68', rail: '#F0B48E', floor: '#D9A877', base: '#8A4330', line: '#A87548', rug: '#F6C9A0',
+    trim: '#F7DDB6', deep: '#4A2420', lamp: '#2F8580',
+  },
+  inject_room: {
+    walls: [['#2F8F78', '#216A59'], ['#29836D', '#1B5B4C'], ['#22745F', '#154A3E']],
+    stripe: '#6CC4A8', panel: '#58B196', rail: '#8ED9C0', floor: '#7DB9A2', base: '#3F8A74', line: '#4C8C77', rug: '#BDEBD8',
+    trim: '#A9E6D0', tint: '#BDEBD8', mid: '#82C9AF', deep: '#123F36',
+  },
+  incision_room: {
+    walls: [['#4668B8', '#304B8E'], ['#3E5EAB', '#283F7C'], ['#35529A', '#203368']],
+    stripe: '#84A3E8', panel: '#6C8CD6', rail: '#9DB8F2', floor: '#8BA2D2', base: '#5069A8', line: '#5B72AC', rug: '#C3D3F8',
+    trim: '#B5CAF8', tint: '#C3D3F8', mid: '#8FA8E0', deep: '#1D2C59', capColor: '#5B4BC2',
+  },
+  surgery_room: {
+    walls: [['#23728E', '#17506A'], ['#1D667F', '#12445B'], ['#18586F', '#0E374B']],
+    stripe: '#62B4CE', panel: '#4A9DB8', rail: '#86CCE0', floor: '#78A9BA', base: '#38768D', line: '#477F93', rug: '#B7E0EC',
+    trim: '#A5DDED', tint: '#BCE3EE', mid: '#7FBBCD', deep: '#0E3142',
+  },
+  laser_room: {
+    walls: [['#5A4790', '#41336E'], ['#523F88', '#382B62'], ['#4A377F', '#30244F']],
+    stripe: '#8E78C8', panel: '#7A64B4', rail: '#A08CD6', floor: '#8475AE', base: '#66569A', line: '#5C4D8C', rug: '#C9B6EC',
+  },
+  pr_office: {
+    walls: [['#A8477F', '#7E2F60'], ['#9B3D74', '#6D2652'], ['#8B3266', '#5A1D44']],
+    stripe: '#DB82B4', panel: '#C566A0', rail: '#EBA3CB', floor: '#BD86A6', base: '#83406A', line: '#925A7C', rug: '#F6C6DE',
+    trim: '#F4BEDA', tint: '#F6C6DE', mid: '#DB92B9', deep: '#451636',
+  },
+  photo_studio: {
+    walls: [['#C98A2E', '#9A631C'], ['#BC7D26', '#885516'], ['#AB6F1F', '#744611']],
+    stripe: '#F0BE68', panel: '#DDA148', rail: '#F6D08C', floor: '#C9A06A', base: '#85561F', line: '#9A7038', rug: '#FBE0AC',
+    trim: '#FBE0AC', deep: '#4A2E10',
+  },
+  stairs_f2: {
+    walls: [['#5B7488', '#3F5568'], ['#5B7488', '#3F5568'], ['#5B7488', '#3F5568']],
+    floor: '#8FA3B0', base: '#3A4F60', line: '#647A89',
+    trim: '#E8D3A6', deep: '#22333F',
+  },
+});
+
+/**
  * Full-Bleed Borderless Layered Papercut Room Interior SVG (viewBox="0 0 180 108")
  * Features:
- * - Soft top-to-bottom wall <linearGradient>
+ * - Deep wall colour per room from ROOM_THEMES, soft top-to-bottom <linearGradient>
  * - Recessed ceiling & side cavity shadows
- * - Diagonal translucent sunbeam
  * - Sculpted borderless furniture with floor drop shadows
  * - Clear Lv.1 / Lv.2 / Lv.3 progression
  */
@@ -648,46 +695,8 @@ export function createRoomInteriorSvg(roomType, level = 1, opts = {}) {
     'aria-hidden': 'true',
   });
 
-  const wallStops = {
-    counter: [
-      ['#FFFBF2', '#F7EAD2'],
-      ['#FFF8EB', '#F3E1C0'],
-      ['#FFF9EC', '#F4E2BE'],
-    ],
-    inject_room: [
-      ['#F4FBF8', '#DDF0E8'],
-      ['#ECF8F3', '#CFE8DE'],
-      ['#F0FAF5', '#D6ECDF'],
-    ],
-    incision_room: [
-      ['#F3F9FC', '#DCECF4'],
-      ['#EBF5FA', '#CEE4F0'],
-      ['#EFF7FB', '#D4E8F2'],
-    ],
-    surgery_room: [
-      ['#F0F7F9', '#D5E6EC'],
-      ['#E8F3F6', '#C8DFE7'],
-      ['#ECF5F8', '#CEE3EA'],
-    ],
-    pr_office: [
-      ['#F9F4FC', '#EAE0F2'],
-      ['#F4ECFA', '#E0D2EC'],
-      ['#F6F0FA', '#E4D6EF'],
-    ],
-    photo_studio: [
-      ['#FAF7F1', '#ECE4D6'],
-      ['#F7F2E9', '#E6DBC9'],
-      ['#F9F4EC', '#EAE0CE'],
-    ],
-    stairs_f2: [
-      ['#F6EFE2', '#E5D8C1'],
-      ['#F6EFE2', '#E5D8C1'],
-      ['#F6EFE2', '#E5D8C1'],
-    ],
-  };
-
-  const pair = (wallStops[roomType] || wallStops.counter)[lv - 1];
-  const isClinicalFloor = roomType === 'incision_room' || roomType === 'surgery_room';
+  const theme = ROOM_THEMES[roomType] || ROOM_THEMES.counter;
+  const pair = theme.walls[lv - 1];
 
   const defs = el('defs');
   const wallGrad = addLinearGrad(defs, nextUid('wall'), '0%', '0%', '0%', '100%', [
@@ -715,7 +724,7 @@ export function createRoomInteriorSvg(roomType, level = 1, opts = {}) {
   // Lv.3 VIP vertical pastel-gold wallpaper stripes
   if (lv >= 3 && roomType !== 'stairs_f2') {
     for (let sx = 0; sx < 180; sx += 16) {
-      svg.appendChild(el('rect', { x: sx, y: 0, width: 7.5, height: 88, fill: PAL.goldSoft, opacity: 0.42, stroke: 'none' }));
+      svg.appendChild(el('rect', { x: sx, y: 0, width: 7.5, height: 88, fill: theme.stripe, opacity: 0.16, stroke: 'none' }));
     }
   }
 
@@ -723,8 +732,8 @@ export function createRoomInteriorSvg(roomType, level = 1, opts = {}) {
   if (lv >= 2 && roomType !== 'stairs_f2') {
     append(
       svg,
-      el('rect', { x: 0, y: 60, width: 180, height: 28, fill: PAL.cream, opacity: 0.45, stroke: 'none' }),
-      el('rect', { x: 0, y: 59, width: 180, height: lv >= 3 ? 2 : 1.4, fill: lv >= 3 ? PAL.gold : '#D1BFA4', stroke: 'none' }),
+      el('rect', { x: 0, y: 60, width: 180, height: 28, fill: theme.panel, opacity: 0.38, stroke: 'none' }),
+      el('rect', { x: 0, y: 59, width: 180, height: lv >= 3 ? 2 : 1.4, fill: lv >= 3 ? PAL.gold : theme.rail, stroke: 'none' }),
     );
   }
 
@@ -737,25 +746,17 @@ export function createRoomInteriorSvg(roomType, level = 1, opts = {}) {
     );
   }
 
-  // Diagonal translucent sunbeam across room wall (warm sunlit craft feel)
-  svg.appendChild(el('polygon', {
-    points: '22,0 74,0 124,88 76,88',
-    fill: '#FFFCEB',
-    opacity: 0.22,
-    stroke: 'none',
-  }));
-
   // 2. Floor & baseboard (y=88..108)
   append(
     svg,
-    el('rect', { x: 0, y: 88, width: 180, height: 20, fill: isClinicalFloor ? PAL.floorTile : PAL.floorWood, stroke: 'none' }),
-    el('rect', { x: 0, y: 85.5, width: 180, height: 3, fill: isClinicalFloor ? '#BECAC9' : PAL.floorWoodDark, stroke: 'none' }),
+    el('rect', { x: 0, y: 88, width: 180, height: 20, fill: theme.floor, stroke: 'none' }),
+    el('rect', { x: 0, y: 85.5, width: 180, height: 3, fill: theme.base, stroke: 'none' }),
   );
   let floorD = '';
   for (let fx = 30; fx < 180; fx += 30) floorD += `M${fx} 89v19`;
   svg.appendChild(el('path', {
     d: floorD,
-    stroke: isClinicalFloor ? PAL.floorTileLine : PAL.floorWoodDark,
+    stroke: theme.line,
     'stroke-width': 0.85,
     opacity: 0.35,
   }));
@@ -764,7 +765,7 @@ export function createRoomInteriorSvg(roomType, level = 1, opts = {}) {
   if (lv >= 3 && roomType !== 'stairs_f2') {
     append(
       svg,
-      el('rect', { x: 26, y: 94.5, width: 128, height: 8.5, rx: 4, fill: PAL.coralSoft, stroke: 'none' }),
+      el('rect', { x: 26, y: 94.5, width: 128, height: 8.5, rx: 4, fill: theme.rug, stroke: 'none' }),
       el('rect', { x: 30, y: 96.5, width: 120, height: 4.5, rx: 2, fill: PAL.goldSoft, opacity: 0.7, stroke: 'none' }),
     );
   }
@@ -778,6 +779,8 @@ export function createRoomInteriorSvg(roomType, level = 1, opts = {}) {
     drawIncisionRoomInterior(svg, lv);
   } else if (roomType === 'surgery_room') {
     drawSurgeryRoomInterior(svg, lv);
+  } else if (roomType === 'laser_room') {
+    drawLaserRoomInterior(svg, lv);
   } else if (roomType === 'pr_office') {
     drawPrOfficeInterior(svg, lv);
   } else if (roomType === 'photo_studio') {
@@ -868,451 +871,735 @@ function drawTallLuxuryPlant(svg, px, baseY = 96) {
   );
 }
 
+/** Filled round-ended bar between two points (arms, handles): never a thick stroke */
+function paperLimb(x1, y1, x2, y2, w, fill) {
+  const len = Math.hypot(x2 - x1, y2 - y1) + w;
+  const deg = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
+  return el('rect', { x: x1 - w / 2, y: y1 - w / 2, width: len, height: w, rx: w / 2, fill, transform: `rotate(${deg.toFixed(2)} ${x1} ${y1})`, stroke: 'none' });
+}
+
+/** Layer that holds one role, so a room can be shown with or without its people */
+function who(svg, role) {
+  const g = el('g', { class: `who-${role}` });
+  svg.appendChild(g);
+  return g;
+}
+
+/** Full House head, same family as the close-up client bust. (0,0) is the middle of the face. */
+function paperHead(cx, cy, s, o = {}) {
+  const g = el('g', { transform: `translate(${cx} ${cy}) rotate(${o.rot || 0}) scale(${s})` });
+  const hairStyle = o.bun ? 'bun' : ({ short: 'short_male', long: 'long' }[o.style] || 'bob');
+  const head = createRoomHead(
+    { hairStyle, hairColor: o.hair || '#3B2923', cheek: '#F09B9B' },
+    o.eyes === 'closed' ? 'closed' : o.mouth === 'nervous' ? 'nervous' : 'calm',
+  );
+  head.setAttribute('transform', 'translate(-21.5 -17.5) scale(0.43 0.41)');
+  g.appendChild(head);
+  if (o.mask) {
+    append(
+      g,
+      el('path', { d: 'M-10 4.6Q0 2.8 10 4.6Q8.6 13 0 14Q-8.6 13 -10 4.6Z', fill: o.mask, stroke: 'none' }),
+      el('path', { d: 'M-6 7.8Q0 6.8 6 7.8V8.9Q0 7.9 -6 8.9Z', fill: PAL.shadow, opacity: 0.16, stroke: 'none' }),
+    );
+  }
+  if (o.cap) {
+    append(
+      g,
+      el('path', { d: 'M-11.6 -2Q-13 -16 0 -16.4Q13 -16 11.6 -2Q0 -8 -11.6 -2Z', fill: o.cap, stroke: 'none' }),
+      el('path', { d: 'M-11.6 -2Q0 -8 11.6 -2V-4.3Q0 -10 -11.6 -4.3Z', fill: PAL.cream, opacity: 0.45, stroke: 'none' }),
+    );
+  }
+  return g;
+}
+
+/** Long hair that hangs behind the body; same numbers as the paperHead it belongs to */
+function paperLongHair(cx, cy, s, hair) {
+  const g = el('g', { transform: `translate(${cx} ${cy}) scale(${s})` });
+  const back = createRoomBackHair({ hairStyle: 'long', hairColor: hair });
+  back.setAttribute('transform', 'translate(-21.5 -17.5) scale(0.43 0.41)');
+  g.appendChild(back);
+  return g;
+}
+
+/** Full House body. A cream coat is the doctor's coat with the `inner` colour under it. */
+function paperTorso(cx, topY, coat, inner, arms = 'both') {
+  const doctor = coat === PAL.cream;
+  const body = createRoomBody({ outfit: doctor ? 'coat' : 'shirt', outfitColor: doctor ? inner : coat }, arms);
+  body.setAttribute('transform', `translate(${cx - 20.5} ${topY - 31.5}) scale(0.41)`);
+  return body;
+}
+
+/** Treatment couch in the room's own tint, same cut as the laser couch */
+function drawPaperCouch(svg, t, trim) {
+  append(
+    svg,
+    el('ellipse', { cx: 68, cy: 96.5, rx: 42, ry: 3, fill: PAL.shadow, opacity: 0.24, stroke: 'none' }),
+    softRect(52, 82, 38, 13, t.deep, { rx: 2, shadowOpacity: 0.2 }),
+    el('rect', { x: 55, y: 85, width: 32, height: 2, rx: 1, fill: trim, opacity: 0.85, stroke: 'none' }),
+    softPath('M24 56Q30 51 36 58L48 73H107Q112 73 112 78T106 83H46Q39 83 35 77L23 62Q21 59 24 56Z', t.tint, { shadowOpacity: 0.22 }),
+    el('path', { d: 'M35 77L23 62Q21 59 24 56L41 77.5H111Q110 83 106 83H46Q39 83 35 77Z', fill: t.mid, stroke: 'none' }),
+  );
+}
+
+/** Straight bed for the two procedure rooms */
+function drawPaperBed(svg, t, trim, x, w) {
+  append(
+    svg,
+    el('ellipse', { cx: x + w / 2, cy: 96.5, rx: w / 2 + 3, ry: 3, fill: PAL.shadow, opacity: 0.26, stroke: 'none' }),
+    softRect(x + w / 2 - 19, 82, 38, 13, t.deep, { rx: 2, shadowOpacity: 0.2 }),
+    el('rect', { x: x + w / 2 - 16, y: 86, width: 32, height: 2, rx: 1, fill: trim, opacity: 0.85, stroke: 'none' }),
+    softRect(x, 72, w, 11, t.tint, { rx: 4, shadowOpacity: 0.22 }),
+    el('path', { d: `M${x} 78H${x + w}V79Q${x + w} 83 ${x + w - 4} 83H${x + 4}Q${x} 83 ${x} 79Z`, fill: t.mid, stroke: 'none' }),
+  );
+}
+
+function drawPendantLamp(svg, cx, shade, topY = 27, coneX = cx) {
+  append(
+    svg,
+    el('polygon', { points: `${cx - 9},${topY + 7} ${cx + 9},${topY + 7} ${coneX + 27},88 ${coneX - 27},88`, fill: '#FFF0B8', opacity: 0.13, stroke: 'none' }),
+    el('rect', { x: cx - 0.7, y: 0, width: 1.4, height: topY, fill: PAL.goldDark, stroke: 'none' }),
+    softPath(`M${cx - 10} ${topY + 7}Q${cx - 9} ${topY - 2} ${cx} ${topY - 2}Q${cx + 9} ${topY - 2} ${cx + 10} ${topY + 7}Z`, shade, { shadowOpacity: 0.2 }),
+    el('ellipse', { cx, cy: topY + 7, rx: 7, ry: 1.9, fill: PAL.goldBright, stroke: 'none' }),
+  );
+}
+
+/** Shelf with small colourful product bottles */
+function drawBottleShelf(svg, x, y, w, trim, cols) {
+  const step = w / cols.length;
+  append(
+    svg,
+    cols.map((c, i) => {
+      const h = [8, 10.5, 7][i % 3];
+      const bx = x + step * i + step / 2 - 2.6;
+      return [
+        el('rect', { x: bx, y: y - h, width: 5.2, height: h, rx: 1.3, fill: c, stroke: 'none' }),
+        el('rect', { x: bx + 1, y: y - h - 1.8, width: 3.2, height: 2.2, rx: 0.7, fill: PAL.cream, stroke: 'none' }),
+        el('rect', { x: bx + 1, y: y - h * 0.6, width: 3.2, height: 2, rx: 0.5, fill: PAL.cream, opacity: 0.85, stroke: 'none' }),
+      ];
+    }),
+    softRect(x, y, w, 2.6, trim, { rx: 1, shadowOpacity: 0.22 }),
+  );
+}
+
 function drawCounterInterior(svg, lv, opts) {
+  const t = ROOM_THEMES.counter;
+  const vip = lv >= 3;
+  const trim = vip ? PAL.gold : t.trim;
   const hasQueue = opts.hasQueue !== false;
   const hasEntrance = opts.entrance === true;
 
-  // Street-level glass entrance door on the left wall (F1 opens straight onto the sidewalk)
-  if (hasEntrance) {
-    drawGlassEntrance(svg, lv);
-  }
-
-  // Frameless pastel clinic poster on back wall
+  // Lit arch behind the receptionist
   append(
     svg,
-    softRect(54, 24, 62, 20, PAL.cream, { rx: 2.5, shadowOpacity: 0.1, rim: true }),
-    el('circle', { cx: 66, cy: 34, r: 5, fill: PAL.coralSoft, stroke: 'none' }),
-    el('rect', { x: 65.1, y: 31, width: 1.8, height: 6, rx: 0.9, fill: PAL.coral, stroke: 'none' }),
-    el('rect', { x: 63, y: 33.1, width: 6, height: 1.8, rx: 0.9, fill: PAL.coral, stroke: 'none' }),
-    el('rect', { x: 76, y: 30, width: 32, height: 3.4, rx: 1.5, fill: PAL.sageLight, stroke: 'none' }),
-    el('rect', { x: 76, y: 36, width: 22, height: 2.6, rx: 1, fill: '#D8C7AF', stroke: 'none' }),
+    softPath('M61 66V44Q61 22 84 22T107 44V66Z', trim, { shadowOpacity: 0.2 }),
+    el('path', { d: 'M63.5 66V44.5Q63.5 24.5 84 24.5T104.5 44.5V66Z', fill: '#F6C9A0', stroke: 'none' }),
+    el('path', { d: 'M69 66V46Q69 30 84 30T99 46V66Z', fill: '#FFE3B5', stroke: 'none' }),
   );
-
-  // Lv.2+ Soft slatted window & warm wall plaque (window skipped when the glass entrance owns the left wall)
+  drawBottleShelf(svg, 109, 56, 19, trim, [PAL.mintBright, PAL.goldBright, '#8FD3E8']);
+  if (!hasEntrance) drawBottleShelf(svg, 34, 56, 22, trim, [PAL.goldBright, '#8FD3E8', PAL.mintBright]);
+  if (hasEntrance) drawGlassEntrance(svg, lv);
   if (lv >= 2) {
-    if (!hasEntrance) {
-      append(
-        svg,
-        softRect(12, 24, 26, 28, '#D5ECF1', { rx: 2, shadowOpacity: 0.08 }),
-        el('polygon', { points: '12,24 25,24 12,44', fill: '#FFFDF8', opacity: 0.45, stroke: 'none' }),
-        el('rect', { x: 24, y: 24, width: 2, height: 28, fill: PAL.cream, stroke: 'none' }),
-        el('rect', { x: 12, y: 37, width: 26, height: 2, fill: PAL.cream, stroke: 'none' }),
-      );
-    }
+    // Queue screen beside the door, second light
     append(
       svg,
-      softRect(124, 24, 18, 14, PAL.goldSoft, { rx: 2, shadowOpacity: 0.08 }),
-      el('rect', { x: 128, y: 29, width: 10, height: 2, rx: 1, fill: PAL.goldDark, opacity: 0.55, stroke: 'none' }),
+      softRect(41, 41, 17, 13, t.deep, { rx: 2, shadowOpacity: 0.24 }),
+      el('rect', { x: 43, y: 43, width: 13, height: 9, rx: 1, fill: '#2B5E60', stroke: 'none' }),
+      el('path', { d: 'M46 45.5h2v4h-2zM49.5 45.5h4v1.6h-4zM49.5 48h4v1.6h-4z', fill: '#7CF0D0', stroke: 'none' }),
     );
   }
-  if (lv >= 3) {
-    drawBorderlessChandelier(svg, 90);
-  }
+  if (vip) drawBorderlessChandelier(svg, 84);
 
-  // Owner behind reception desk — Paper Oracle white die-cut sticker edge (NO black outline!)
-  const ownerG = el('g');
+  // Receptionist: teal uniform and headset
   append(
-    ownerG,
-    // White sticker backing silhouette
-    el('circle', { cx: 84, cy: 55, r: 9.2, fill: PAL.cream, stroke: 'none' }),
-    el('path', { d: 'M71 71c0-6.8 5.8-10.5 13-10.5s13 3.7 13 10.5z', fill: PAL.cream, stroke: 'none' }),
-    // Actual character layers
-    el('circle', { cx: 84, cy: 55, r: 7.2, fill: '#F5CCA9', stroke: 'none' }),
-    el('path', { d: 'M76.8 54q1.2-7.5 7.2-7t7.2 7q-3.2-3.2-7.2-3.2t-7.2 3.2z', fill: '#3B2F2B', stroke: 'none' }),
-    el('circle', { cx: 81.5, cy: 55.5, r: 0.9, fill: '#3B2F2B', stroke: 'none' }),
-    el('circle', { cx: 86.5, cy: 55.5, r: 0.9, fill: '#3B2F2B', stroke: 'none' }),
-    el('path', { d: 'M73 71c0-5.5 4.8-8.5 11-8.5s11 3 11 8.5z', fill: '#F7FBF9', stroke: 'none' }),
-    el('path', { d: 'M81.5 63l2.5 6 2.5-6z', fill: PAL.sage, stroke: 'none' }),
+    who(svg, 'staff'),
+    paperTorso(84, 60, '#2F8580', PAL.cream),
+    paperHead(84, 48, 0.86, { bun: true, hair: '#3B2923' }),
+    el('path', { d: 'M71.8 46Q72 35.2 84 35.2T96.2 46H94.4Q94 37 84 37T73.6 46Z', fill: '#2F8580', stroke: 'none' }),
+    el('rect', { x: 70.5, y: 45, width: 4, height: 7, rx: 2, fill: PAL.goldBright, stroke: 'none' }),
+    el('rect', { x: 93.5, y: 45, width: 4, height: 7, rx: 2, fill: PAL.goldBright, stroke: 'none' }),
   );
-  svg.appendChild(ownerG);
 
-  // Reception desk with vertical wood slats & hidden warm under-counter LED strip
+  // Desk: deep teal paper front, lit edge, cross badge
+  const face = vip ? '#1F5F5D' : '#2F7F7A';
   append(
     svg,
-    // Floor contact shadow under counter
-    el('ellipse', { cx: 85, cy: 96.5, rx: 46, ry: 3.2, fill: PAL.shadow, opacity: 0.14, stroke: 'none' }),
-    softRect(42, 68, 86, 28, lv >= 3 ? PAL.sageDark : PAL.wood, { rx: 2.5, shadowOpacity: 0.14 }),
-    // Vertical slatted paneling (low-opacity subtle lines)
-    el('path', {
-      d: 'M50 71v23M58 71v23M66 71v23M74 71v23M82 71v23M90 71v23M98 71v23M106 71v23M114 71v23M122 71v23',
-      stroke: lv >= 3 ? '#1A3835' : PAL.woodDark,
-      'stroke-width': 0.9,
-      opacity: 0.3,
-    }),
-    // Warm hidden under-counter LED glow strip
-    el('rect', { x: 46, y: 70.5, width: 78, height: 2.5, rx: 1, fill: '#FFE7A8', opacity: 0.9, stroke: 'none' }),
-    // Counter tabletop overhang
-    softRect(38, 65, 94, 5.5, lv >= 3 ? PAL.gold : PAL.creamWarm, { rx: 2, shadowOpacity: 0.12, rim: true }),
-    // Sleek tablet & folder & mini flower vase on desk
-    el('path', { d: 'M98 65l3.2-9.5h11l-3.2 9.5z', fill: PAL.frame, stroke: 'none' }),
-    el('path', { d: 'M100 63.5l2.2-6.5h7l-2.2 6.5z', fill: PAL.sageSoft, stroke: 'none' }),
-    el('rect', { x: 48, y: 61.5, width: 14, height: 3.5, rx: 1, fill: PAL.goldSoft, stroke: 'none' }),
-    // Ceramic flower vase
-    el('rect', { x: 66, y: 58.5, width: 6, height: 6.5, rx: 2, fill: PAL.coralSoft, stroke: 'none' }),
-    el('circle', { cx: 69, cy: 56.5, r: 3.2, fill: PAL.coralLight, stroke: 'none' }),
-    el('circle', { cx: 71.5, cy: 57.5, r: 2.2, fill: PAL.goldBright, stroke: 'none' }),
+    el('ellipse', { cx: 85, cy: 96.5, rx: 47, ry: 3.2, fill: PAL.shadow, opacity: 0.26, stroke: 'none' }),
+    softRect(42, 68, 86, 27, face, { rx: 2.5, shadowOpacity: 0.26 }),
+    el('path', { d: 'M49 74h1.6v19H49zM56 74h1.6v19H56zM63 74h1.6v19H63zM107 74h1.6v19H107zM114 74h1.6v19H114zM121 74h1.6v19H121z', fill: '#184E4D', opacity: 0.55, stroke: 'none' }),
+    el('rect', { x: 44, y: 70.5, width: 82, height: 2, rx: 1, fill: PAL.goldBright, stroke: 'none' }),
+    el('circle', { cx: 85, cy: 81, r: 7.4, fill: trim, stroke: 'none' }),
+    el('circle', { cx: 85, cy: 81, r: 6, fill: PAL.cream, stroke: 'none' }),
+    el('path', { d: 'M83.6 77h2.8v2.6h2.6v2.8h-2.6v2.6h-2.8v-2.6h-2.6v-2.8h2.6z', fill: PAL.coral, stroke: 'none' }),
+    softRect(38, 65, 94, 5, vip ? PAL.gold : '#F7DDB6', { rx: 2, shadowOpacity: 0.24, rim: true }),
+    // Laptop, booking cards, flowers
+    el('path', { d: 'M100 65l3-10h13l-3 10z', fill: t.deep, stroke: 'none' }),
+    el('path', { d: 'M102.3 63.5l2.2-7h9l-2.2 7z', fill: '#7CF0D0', stroke: 'none' }),
+    el('rect', { x: 46, y: 62, width: 13, height: 3, rx: 1, fill: PAL.coral, stroke: 'none' }),
+    el('rect', { x: 47.5, y: 60, width: 11, height: 2.4, rx: 0.8, fill: PAL.cream, stroke: 'none' }),
+    el('circle', { cx: 123, cy: 57.5, r: 3, fill: '#F49AA8', stroke: 'none' }),
+    el('circle', { cx: 127, cy: 58.5, r: 2.4, fill: PAL.goldBright, stroke: 'none' }),
+    el('path', { d: 'M121.5 60h7l-1 5h-5z', fill: PAL.cream, stroke: 'none' }),
   );
-
-  // Potted plant on left floor (only when the entrance door is not there)
+  if (lv < 3) {
+    drawPendantLamp(svg, 119, t.lamp, 26);
+  }
   if (!hasEntrance) {
-    if (lv >= 3) {
-      drawTallLuxuryPlant(svg, 20, 96);
-    } else {
-      drawLayeredBushPot(svg, 20, 96, 0.95, false);
-    }
+    if (vip) drawTallLuxuryPlant(svg, 20, 96);
+    else drawLayeredBushPot(svg, 20, 96, 0.95, false);
   }
 
-  // Waiting client with Paper Oracle white die-cut edge (NO black outline!)
+  // Waiting client with a thought bubble
   if (hasQueue) {
-    const cliG = el('g');
     append(
-      cliG,
-      el('ellipse', { cx: 153, cy: 96.5, rx: 11, ry: 2.4, fill: PAL.shadow, opacity: 0.14, stroke: 'none' }),
-      // White die-cut backing
-      el('circle', { cx: 152, cy: 56, r: 8.6, fill: PAL.cream, stroke: 'none' }),
-      el('path', { d: 'M140 96v-20c0-6.8 5-10.5 12-10.5s12 3.7 12 10.5v20z', fill: PAL.cream, stroke: 'none' }),
-      // Client body & hair
-      el('circle', { cx: 152, cy: 56, r: 6.6, fill: '#F8D6B9', stroke: 'none' }),
-      el('path', { d: 'M145.4 56q1-8 6.6-7.5t6.6 7.5v7.5h-2.2v-5.5q-4.4-2.2-8.8 0v5.5h-2.2z', fill: '#5B3E31', stroke: 'none' }),
-      el('path', { d: 'M142.2 95.5v-19c0-5.4 4.2-8.5 9.8-8.5s9.8 3.1 9.8 8.5v19z', fill: PAL.coral, stroke: 'none' }),
-      el('path', { d: 'M152 68c5.6 0 9.8 3.1 9.8 8.5v19h-5v-18c0-4.2-2-7-4.8-9.5z', fill: PAL.coralDark, opacity: 0.25, stroke: 'none' }),
-      // Borderless mini speech bubble
-      softRect(133, 38, 19, 11, PAL.cream, { rx: 5, shadowOpacity: 0.12 }),
-      el('circle', { cx: 138.5, cy: 43.5, r: 1.4, fill: PAL.coral, stroke: 'none' }),
-      el('circle', { cx: 142.5, cy: 43.5, r: 1.4, fill: PAL.coral, stroke: 'none' }),
-      el('circle', { cx: 146.5, cy: 43.5, r: 1.4, fill: PAL.coral, stroke: 'none' }),
+      who(svg, 'patient'),
+      el('ellipse', { cx: 154, cy: 96.5, rx: 13, ry: 2.6, fill: PAL.shadow, opacity: 0.28, stroke: 'none' }),
+      el('rect', { x: 146, y: 86, width: 6, height: 10, rx: 1.5, fill: '#3C2F57', stroke: 'none' }),
+      el('rect', { x: 156, y: 86, width: 6, height: 10, rx: 1.5, fill: '#33284B', stroke: 'none' }),
+      paperLongHair(154, 53, 0.86, '#6A3F2C'),
+      paperTorso(154, 65, '#F0B93F', '#FFF1CB', 'none'),
+      paperLimb(145, 73, 150, 81, 4.6, '#D9A233'),
+      paperLimb(163, 73, 157, 81, 4.6, '#C68B24'),
+      softRect(149, 77, 10, 8, '#8A6BC4', { rx: 1.6, shadowOpacity: 0.16 }),
+      el('path', { d: 'M151.5 77Q154 72.5 156.5 77H155.3Q154 74.5 152.7 77Z', fill: '#6A4EA0', stroke: 'none' }),
+      paperHead(154, 53, 0.86, { style: 'long', hair: '#6A3F2C', fringe: '#82503A', look: -1 }),
+      softRect(127, 40, 16, 9.5, PAL.cream, { rx: 4.5, shadowOpacity: 0.2 }),
+      [131, 135, 139].map((x) => el('circle', { cx: x, cy: 44.7, r: 1.3, fill: PAL.coral, stroke: 'none' })),
     );
-    svg.appendChild(cliG);
   }
+  if (vip) append(svg, sparkleStar(66, 34, 2.6), sparkleStar(103, 32, 2.2));
 }
 
 function drawInjectRoomInterior(svg, lv) {
-  // Slatted window on left wall with light
-  append(
-    svg,
-    softRect(12, 26, 28, 30, '#D7EEF2', { rx: 2, shadowOpacity: 0.08 }),
-    el('path', { d: 'M12 32h28M12 38h28M12 44h28M12 50h28', stroke: '#FFFDF8', 'stroke-width': 1, opacity: 0.65 }),
-  );
+  const t = ROOM_THEMES.inject_room;
+  const vip = lv >= 3;
+  const trim = vip ? PAL.gold : t.trim;
 
-  // Round overhead pendant lamp + translucent light cone (or Lv.3 chandelier)
-  if (lv >= 3) {
-    drawBorderlessChandelier(svg, 78);
-  } else {
-    append(
-      svg,
-      el('polygon', { points: '64,28 92,28 112,88 44,88', fill: '#FFF7D6', opacity: 0.18, stroke: 'none' }),
-      el('rect', { x: 77, y: 0, width: 2, height: 23, fill: PAL.steelDark, stroke: 'none' }),
-      el('ellipse', { cx: 78, cy: 26, rx: 15, ry: 5.5, fill: PAL.cream, stroke: 'none' }),
-      el('ellipse', { cx: 78, cy: 27.5, rx: 10, ry: 2.6, fill: PAL.goldSoft, stroke: 'none' }),
-    );
-  }
-
-  // Lv.2+ Wall skin monitor (pulled left + down, well clear of the top-right Lv badge)
+  if (vip) drawBorderlessChandelier(svg, 72);
+  else drawPendantLamp(svg, 66, PAL.cream, 24, 60);
   if (lv >= 2) {
+    // Skin chart screen
     append(
       svg,
-      softRect(98, 38, 32, 15, PAL.frame, { rx: 2.5, shadowOpacity: 0.12 }),
-      el('rect', { x: 100.5, y: 40.5, width: 27, height: 10, rx: 1.2, fill: '#1A2D3A', stroke: 'none' }),
-      el('path', { d: 'M103 47l4-3.5 4 2.5 5-4 6 3', fill: 'none', stroke: PAL.mintBright, 'stroke-width': 1, opacity: 0.85 }),
+      softRect(108, 32, 32, 16, t.deep, { rx: 2.4, shadowOpacity: 0.24 }),
+      el('ellipse', { cx: 116, cy: 40, rx: 4.2, ry: 5.2, fill: '#F1C9A8', stroke: 'none' }),
+      el('circle', { cx: 114.5, cy: 41.5, r: 0.9, fill: PAL.coral, stroke: 'none' }),
+      el('circle', { cx: 118, cy: 38.5, r: 0.9, fill: PAL.coral, stroke: 'none' }),
+      el('path', { d: 'M124 43h2v2h-2zM127.5 40h2v5h-2zM131 37.5h2v7.5h-2zM134.5 35.5h2v9.5h-2z', fill: '#7CF0D0', stroke: 'none' }),
     );
   }
 
-  // Sculpted ergonomic curved treatment recliner (contoured backrest, headrest, armrest, 2-tone hydraulic base!)
+  // Doctor behind the couch
   append(
-    svg,
-    el('ellipse', { cx: 72, cy: 96, rx: 34, ry: 3.2, fill: PAL.shadow, opacity: 0.14, stroke: 'none' }),
-    // 2-tone brushed steel hydraulic pedestal base
-    el('rect', { x: 54, y: 90.5, width: 34, height: 4.5, rx: 2, fill: PAL.steelDark, stroke: 'none' }),
-    el('rect', { x: 56, y: 90.5, width: 30, height: 2, rx: 1, fill: PAL.steelLight, stroke: 'none' }),
-    el('rect', { x: 66, y: 78, width: 10, height: 13, rx: 1.5, fill: PAL.steel, stroke: 'none' }),
-    el('rect', { x: 66, y: 78, width: 4, height: 13, fill: PAL.steelLight, opacity: 0.65, stroke: 'none' }),
-    // Contoured reclining cushion body (sage 2-tone)
-    softPath('M34 52 Q38 48 45 55 L56 68 L98 68 Q106 68 106 74 Q106 80 96 80 L52 80 Q44 80 40 73 L30 58 Q28 54 34 52Z', PAL.sage, { shadowOpacity: 0.14 }),
-    // Upper light cushion highlight
-    el('path', { d: 'M36 53 L56 70 L98 70 Q103 70 103 73 L54 73 L34 56Z', fill: PAL.sageLight, opacity: 0.65, stroke: 'none' }),
-    // Curved headrest pillow
-    softRect(28, 46, 13, 6.5, PAL.cream, { rx: 3, shadowOpacity: 0.1 }),
-    // Sleek padded armrest
-    softRect(55, 64, 28, 5, PAL.sageSoft, { rx: 2.5, shadowOpacity: 0.1 }),
+    who(svg, 'staff'),
+    paperTorso(88, 58, PAL.cream, '#2FA889'),
+    paperHead(88, 46, 0.86, { style: 'short', look: -1.4, hair: '#2F2A35', fringe: '#443C4B' }),
+  );
+  drawPaperCouch(svg, t, trim);
+
+  // Client under a blanket, unsure about the ampoule
+  append(
+    who(svg, 'patient'),
+    softPath('M48 63Q55 57 63 63L68 74H50Q43 70 48 63Z', '#F1FBF6', { shadowOpacity: 0.12 }),
+    softPath('M59 66Q74 58 88 65Q99 63 107 66Q111 69 110 76H60Q56 71 59 66Z', '#F3B843', { shadowOpacity: 0.14 }),
+    el('path', { d: 'M59 66Q74 58 88 65Q99 63 107 66L108 68Q98 66 88 69Q74 62 60 70Z', fill: '#FFD985', stroke: 'none' }),
+    el('ellipse', { cx: 69, cy: 66, rx: 4.4, ry: 2.6, fill: '#F1C9A8', stroke: 'none' }),
+    paperHead(43, 54, 0.96, { rot: -20, style: 'bob', hair: '#7A3F2E', fringe: '#97543D', look: 1.4, mouth: 'nervous' }),
+    // Doctor's arm and a friendly round ampoule pen
+    paperLimb(79, 66, 69, 57, 5, '#E4F1EC'),
+    el('circle', { cx: 68, cy: 56, r: 2.8, fill: '#F1C9A8', stroke: 'none' }),
+    paperLimb(70.5, 57, 61, 52, 4, PAL.cream),
+    paperLimb(66, 54.6, 61.5, 52.2, 2.6, '#F48FA0'),
+    el('circle', { cx: 58.5, cy: 50.8, r: 1.3, fill: PAL.goldBright, stroke: 'none' }),
+    sparkleStar(57.5, 46.5, 2.6, '#EFFFF8'),
   );
 
-  // 2-tier medical trolley with multi-colored ampoules & tiny caps/labels (borderless!)
+  // Trolley with colourful ampoules
   append(
     svg,
-    el('ellipse', { cx: 134, cy: 96, rx: 18, ry: 2.4, fill: PAL.shadow, opacity: 0.12, stroke: 'none' }),
-    // Frame legs & wheels
-    el('rect', { x: 118, y: 63, width: 2.5, height: 30, fill: PAL.steel, stroke: 'none' }),
-    el('rect', { x: 147.5, y: 63, width: 2.5, height: 30, fill: PAL.steel, stroke: 'none' }),
-    el('circle', { cx: 119.5, cy: 94.5, r: 2.6, fill: PAL.frame, stroke: 'none' }),
-    el('circle', { cx: 148.5, cy: 94.5, r: 2.6, fill: PAL.frame, stroke: 'none' }),
-    // Shelves
-    softRect(116, 62, 36, 4, PAL.cream, { rx: 1.5, shadowOpacity: 0.1 }),
-    softRect(116, 77, 36, 4, PAL.cream, { rx: 1.5, shadowOpacity: 0.1 }),
-    // Vials on top shelf with metallic caps & micro labels
-    el('rect', { x: 121, y: 54, width: 5.5, height: 8, rx: 1.2, fill: PAL.coral, stroke: 'none' }),
-    el('rect', { x: 122, y: 52.5, width: 3.5, height: 1.8, rx: 0.6, fill: PAL.steelLight, stroke: 'none' }),
-    el('rect', { x: 122, y: 57, width: 3.5, height: 2.2, fill: PAL.cream, opacity: 0.85, stroke: 'none' }),
-    el('rect', { x: 130, y: 52, width: 5.5, height: 10, rx: 1.2, fill: PAL.gold, stroke: 'none' }),
-    el('rect', { x: 131, y: 50.5, width: 3.5, height: 1.8, rx: 0.6, fill: PAL.steelLight, stroke: 'none' }),
-    el('rect', { x: 131, y: 56, width: 3.5, height: 2.5, fill: PAL.cream, opacity: 0.85, stroke: 'none' }),
-    el('rect', { x: 139, y: 55, width: 5.5, height: 7, rx: 1.2, fill: PAL.leafMid, stroke: 'none' }),
-    el('rect', { x: 140, y: 53.5, width: 3.5, height: 1.8, rx: 0.6, fill: PAL.steelLight, stroke: 'none' }),
-    // Lower tray box
-    el('rect', { x: 122, y: 71, width: 22, height: 6, rx: 1.2, fill: PAL.sageSoft, stroke: 'none' }),
+    el('ellipse', { cx: 137, cy: 96.5, rx: 20, ry: 2.8, fill: PAL.shadow, opacity: 0.26, stroke: 'none' }),
+    el('circle', { cx: 124, cy: 95, r: 2.6, fill: t.deep, stroke: 'none' }),
+    el('circle', { cx: 150, cy: 95, r: 2.6, fill: t.deep, stroke: 'none' }),
+    softRect(120, 65, 34, 28, PAL.cream, { rx: 2.5, shadowOpacity: 0.26 }),
+    el('rect', { x: 146, y: 65, width: 8, height: 28, rx: 2.5, fill: '#D3E6DF', stroke: 'none' }),
+    el('rect', { x: 123, y: 70, width: 28, height: 8, rx: 1.5, fill: t.tint, stroke: 'none' }),
+    el('rect', { x: 123, y: 81, width: 28, height: 8, rx: 1.5, fill: t.tint, stroke: 'none' }),
+    el('rect', { x: 133, y: 73, width: 8, height: 1.8, rx: 0.9, fill: t.deep, stroke: 'none' }),
+    el('rect', { x: 133, y: 84, width: 8, height: 1.8, rx: 0.9, fill: t.deep, stroke: 'none' }),
   );
-
-  if (lv >= 3) {
-    drawTallLuxuryPlant(svg, 165, 96);
+  drawBottleShelf(svg, 118, 64, 38, trim, ['#F48FA0', PAL.goldBright, '#8FD3E8', PAL.coral]);
+  if (vip) {
+    drawTallLuxuryPlant(svg, 168, 96);
+    append(svg, sparkleStar(147, 46, 2.8), sparkleStar(104, 38, 2.2));
   }
+}
+
+/** Client lying on a straight bed: pillow, tucked drape and a sideways head */
+function drawLyingClient(svg, x, drape, drapeLight, pillow, headOpts, extra) {
+  append(
+    svg,
+    softRect(x, 65, 25, 9, pillow, { rx: 4, shadowOpacity: 0.16 }),
+    softPath(`M${x + 22} 74Q${x + 21} 62 ${x + 34} 61Q${x + 50} 57 ${x + 62} 63Q${x + 74} 61 ${x + 82} 66Q${x + 85} 69 ${x + 84} 76H${x + 23}Z`, drape, { shadowOpacity: 0.18 }),
+    el('path', { d: `M${x + 22} 70Q${x + 22} 62 ${x + 34} 61Q${x + 50} 57 ${x + 62} 63Q${x + 74} 61 ${x + 82} 66L${x + 83} 68Q${x + 73} 64.5 ${x + 62} 67Q${x + 48} 61 ${x + 34} 65Q${x + 25} 65.5 ${x + 22} 70Z`, fill: drapeLight, stroke: 'none' }),
+  );
+  const head = paperHead(x + 13, 58, 0.9, headOpts);
+  if (extra) append(head, extra);
+  svg.appendChild(head);
 }
 
 function drawIncisionRoomInterior(svg, lv) {
-  // Articulated boom lamp with translucent light cone
-  append(
-    svg,
-    el('polygon', { points: '44,33 64,33 88,88 32,88', fill: '#FFF7D6', opacity: 0.2, stroke: 'none' }),
-    el('path', { d: 'M22.7 94V36Q22.7 22.6 46 25.7L46.3 28.3Q25.3 25.4 25.3 36V94z', fill: PAL.sageDark, stroke: 'none' }),
-    el('rect', { x: 19, y: 92, width: 10, height: 3.5, rx: 1.5, fill: PAL.steelDark, stroke: 'none' }),
-    softPath('M42 24h22l-3.5 9h-15z', PAL.cream, { shadowOpacity: 0.12 }),
-    el('rect', { x: 46, y: 32, width: 14, height: 2.5, rx: 1, fill: PAL.goldBright, stroke: 'none' }),
-  );
+  const t = ROOM_THEMES.incision_room;
+  const vip = lv >= 3;
+  const trim = vip ? PAL.gold : t.trim;
 
   if (lv >= 2) {
+    // Eyelid design board
     append(
       svg,
-      softRect(94, 26, 36, 19, PAL.cream, { rx: 2, shadowOpacity: 0.1 }),
-      el('path', { d: 'M100 35.5h24M106 31v9M118 31v9', stroke: PAL.sage, 'stroke-width': 1, opacity: 0.35 }),
+      softRect(108, 31, 32, 18, PAL.cream, { rx: 2, shadowOpacity: 0.24 }),
+      el('path', { d: 'M112 40Q117.5 34 123 40Q117.5 44.5 112 40ZM126 40Q131.5 34 137 40Q131.5 44.5 126 40Z', fill: '#BFD3F5', stroke: 'none' }),
+      el('circle', { cx: 117.5, cy: 39.6, r: 2.1, fill: t.deep, stroke: 'none' }),
+      el('circle', { cx: 131.5, cy: 39.6, r: 2.1, fill: t.deep, stroke: 'none' }),
+      el('path', { d: 'M112 36.5Q117.5 31.5 123 36.5M126 36.5Q131.5 31.5 137 36.5', fill: 'none', stroke: PAL.coral, 'stroke-width': 1, 'stroke-dasharray': '1.6 1.2' }),
     );
   }
-  if (lv >= 3) {
-    drawBorderlessChandelier(svg, 94);
-    drawTallLuxuryPlant(svg, 165, 96);
+  if (vip) drawBorderlessChandelier(svg, 122);
+
+  // Doctor with loupe behind the bed, lamp light first so it never washes over a face
+  append(
+    svg,
+    el('polygon', { points: '47,46 65,43 88,72 32,76', fill: '#FFF3C0', opacity: 0.16, stroke: 'none' }),
+  );
+  append(
+    who(svg, 'staff'),
+    paperTorso(86, 57, '#79A7F0', '#D8E6FF'),
+    paperHead(86, 45, 0.86, { mask: '#D8E6FF', cap: t.capColor, look: -1.4 }),
+    el('rect', { x: 77.5, y: 44.6, width: 7, height: 4.6, rx: 2.1, fill: trim, stroke: 'none' }),
+    el('rect', { x: 85.6, y: 44.6, width: 7, height: 4.6, rx: 2.1, fill: trim, stroke: 'none' }),
+    el('rect', { x: 78.8, y: 45.6, width: 4.4, height: 2.6, rx: 1.3, fill: '#22335F', stroke: 'none' }),
+    el('rect', { x: 86.9, y: 45.6, width: 4.4, height: 2.6, rx: 1.3, fill: '#22335F', stroke: 'none' }),
+  );
+
+  drawPaperBed(svg, t, trim, 24, 92);
+  drawLyingClient(who(svg, 'patient'), 27, '#EF9D86', '#F8BCA9', PAL.cream, { rot: -34, eyes: 'closed', hair: '#4A3550', fringe: '#64496B' }, [
+    // Dotted eyelid plan
+    el('path', { d: 'M-7 -0.5Q-4 -3 -1 -0.5M1 -0.5Q4 -3 7 -0.5', fill: 'none', stroke: '#5B4BC2', 'stroke-width': 0.9, 'stroke-dasharray': '1.3 1' }),
+  ]);
+  append(
+    who(svg, 'staff'),
+    paperLimb(77, 65, 64, 58, 5, '#79A7F0'),
+    el('circle', { cx: 63, cy: 57.4, r: 2.8, fill: '#CFE6F5', stroke: 'none' }),
+    // Marker pen, not a blade
+    paperLimb(64.5, 58, 55, 53, 2.8, '#6C5BD0'),
+    el('circle', { cx: 53.6, cy: 52.2, r: 1, fill: PAL.cream, stroke: 'none' }),
+  );
+
+  // Boom lamp: filled bars over the bed
+  append(
+    svg,
+    paperLimb(13, 94, 13, 44, 3.4, trim),
+    paperLimb(13, 44, 52, 40, 3.4, trim),
+    el('rect', { x: 6, y: 93, width: 15, height: 3.4, rx: 1.6, fill: t.deep, stroke: 'none' }),
+    el('circle', { cx: 13, cy: 44, r: 3.4, fill: PAL.cream, stroke: 'none' }),
+    softPath('M46 44Q45 35 55 35Q65 34 67 41Z', PAL.cream, { shadowOpacity: 0.22 }),
+    el('ellipse', { cx: 56.5, cy: 43, rx: 9, ry: 2, fill: PAL.goldBright, transform: 'rotate(-8 56.5 43)', stroke: 'none' }),
+  );
+
+  // Instrument cart
+  append(
+    svg,
+    el('ellipse', { cx: 142, cy: 96.5, rx: 17, ry: 2.6, fill: PAL.shadow, opacity: 0.26, stroke: 'none' }),
+    softRect(127, 66, 30, 28, PAL.cream, { rx: 2.5, shadowOpacity: 0.26 }),
+    el('rect', { x: 149, y: 66, width: 8, height: 28, rx: 2.5, fill: '#D3DEF3', stroke: 'none' }),
+    el('rect', { x: 130, y: 72, width: 24, height: 7, rx: 1.5, fill: t.tint, stroke: 'none' }),
+    el('rect', { x: 130, y: 82, width: 24, height: 7, rx: 1.5, fill: t.tint, stroke: 'none' }),
+    el('rect', { x: 138, y: 74.6, width: 8, height: 1.8, rx: 0.9, fill: t.deep, stroke: 'none' }),
+    el('rect', { x: 138, y: 84.6, width: 8, height: 1.8, rx: 0.9, fill: t.deep, stroke: 'none' }),
+    softRect(123, 62, 38, 4.4, trim, { rx: 2, shadowOpacity: 0.22 }),
+    // Gauze roll, tape, jar
+    el('circle', { cx: 131, cy: 58, r: 4.2, fill: PAL.cream, stroke: 'none' }),
+    el('circle', { cx: 131, cy: 58, r: 1.6, fill: '#AFC3EC', stroke: 'none' }),
+    el('rect', { x: 138, y: 54, width: 6, height: 8, rx: 1.5, fill: PAL.coral, stroke: 'none' }),
+    el('rect', { x: 147, y: 51.5, width: 7, height: 10.5, rx: 1.6, fill: '#7CF0D0', stroke: 'none' }),
+    el('rect', { x: 146.5, y: 50, width: 8, height: 2.4, rx: 1, fill: PAL.cream, stroke: 'none' }),
+  );
+  if (vip) {
+    drawTallLuxuryPlant(svg, 169, 96);
+    append(svg, sparkleStar(104, 44, 2.4), sparkleStar(162, 46, 2.8));
   }
-
-  // Procedure bed with contoured pillow & 2-layer folded drape
-  append(
-    svg,
-    el('ellipse', { cx: 80, cy: 96, rx: 44, ry: 3, fill: PAL.shadow, opacity: 0.14, stroke: 'none' }),
-    el('rect', { x: 44, y: 76, width: 5.5, height: 19, rx: 1, fill: PAL.steelDark, stroke: 'none' }),
-    el('rect', { x: 110, y: 76, width: 5.5, height: 19, rx: 1, fill: PAL.steelDark, stroke: 'none' }),
-    softRect(36, 65, 88, 12, PAL.cream, { rx: 3, shadowOpacity: 0.12, rim: true }),
-    // Pillow
-    softRect(40, 59, 18, 7, PAL.sageSoft, { rx: 3.5, shadowOpacity: 0.08 }),
-    // 2-layer folded drape
-    el('rect', { x: 64, y: 65, width: 54, height: 12, rx: 2, fill: PAL.sage, stroke: 'none' }),
-    el('rect', { x: 64, y: 65, width: 12, height: 12, rx: 1.5, fill: PAL.sageLight, stroke: 'none' }),
-  );
-
-  // Brushed stainless steel Mayo instrument tray with subtle specular highlight
-  append(
-    svg,
-    el('ellipse', { cx: 142, cy: 96, rx: 11, ry: 2, fill: PAL.shadow, opacity: 0.12, stroke: 'none' }),
-    el('rect', { x: 140.5, y: 65, width: 3, height: 30, fill: PAL.steel, stroke: 'none' }),
-    el('rect', { x: 132, y: 93, width: 20, height: 3, rx: 1.5, fill: PAL.steelDark, stroke: 'none' }),
-    softRect(126, 59, 32, 7, PAL.steelLight, { rx: 2, shadowOpacity: 0.12, rim: true }),
-    el('rect', { x: 130, y: 61, width: 12, height: 2, rx: 1, fill: PAL.steelDark, opacity: 0.55, stroke: 'none' }),
-    el('rect', { x: 145, y: 61, width: 9, height: 2, rx: 1, fill: PAL.coral, opacity: 0.8, stroke: 'none' }),
-  );
 }
 
 function drawSurgeryRoomInterior(svg, lv) {
-  // Overhead circular 4-bulb surgical lamp + bright translucent cone
+  const t = ROOM_THEMES.surgery_room;
+  const vip = lv >= 3;
+  const trim = vip ? PAL.gold : t.trim;
+
+  // Twin surgical lamp with light on the bed
   append(
     svg,
-    el('polygon', { points: '64,28 106,28 130,88 40,88', fill: '#FFF9DF', opacity: 0.22, stroke: 'none' }),
-    el('rect', { x: 84, y: 0, width: 2.5, height: 20, fill: PAL.steelDark, stroke: 'none' }),
-    softPath('M60 24a25 7.5 0 1 0 50 0a25 7.5 0 1 0 -50 0z', PAL.sageDark, { shadowOpacity: 0.14 }),
-    el('ellipse', { cx: 85, cy: 25.5, rx: 19, ry: 4.5, fill: '#FFF6D8', stroke: 'none' }),
-    // 4 glowing surgical lamp bulbs
-    el('circle', { cx: 74, cy: 25.5, r: 2, fill: PAL.goldBright, stroke: 'none' }),
-    el('circle', { cx: 81.5, cy: 26, r: 2, fill: PAL.goldBright, stroke: 'none' }),
-    el('circle', { cx: 88.5, cy: 26, r: 2, fill: PAL.goldBright, stroke: 'none' }),
-    el('circle', { cx: 96, cy: 25.5, r: 2, fill: PAL.goldBright, stroke: 'none' }),
+    el('polygon', { points: '70,30 116,30 128,74 38,74', fill: '#FFF6CF', opacity: 0.17, stroke: 'none' }),
+    el('rect', { x: 91.5, y: 0, width: 3, height: 22, fill: trim, stroke: 'none' }),
+    softPath('M67 26Q67 20 93 20T119 26Q119 31 93 31T67 26Z', PAL.cream, { shadowOpacity: 0.24 }),
+    el('ellipse', { cx: 93, cy: 28, rx: 22, ry: 3, fill: t.deep, stroke: 'none' }),
+    [77, 88, 98, 109].map((x) => [
+      el('circle', { cx: x, cy: 28, r: 3.4, fill: PAL.goldBright, opacity: 0.35, stroke: 'none' }),
+      el('circle', { cx: x, cy: 28, r: 2, fill: '#FFF3B8', stroke: 'none' }),
+    ]),
   );
 
-  // Wall medicine cabinet on left (clear of top-left room name tag)
-  append(
-    svg,
-    softRect(10, 32, 24, 24, PAL.cream, { rx: 2, shadowOpacity: 0.1, rim: true }),
-    el('line', { x1: 22, y1: 32, x2: 22, y2: 56, stroke: PAL.steelDark, 'stroke-width': 0.8, opacity: 0.3 }),
-    el('circle', { cx: 19.5, cy: 44, r: 1.1, fill: PAL.steel, stroke: 'none' }),
-    el('circle', { cx: 24.5, cy: 44, r: 1.1, fill: PAL.steel, stroke: 'none' }),
-  );
-
+  // Medicine cabinet under the name tag
   if (lv >= 2) {
-    // Sleek IV drip stand
     append(
       svg,
-      el('rect', { x: 18, y: 58, width: 2.2, height: 37, fill: PAL.steel, stroke: 'none' }),
-      el('rect', { x: 12, y: 93, width: 14, height: 2.5, rx: 1, fill: PAL.steelDark, stroke: 'none' }),
-      softRect(13, 60, 10, 13, '#D4EEF5', { rx: 3, shadowOpacity: 0.08 }),
+      softRect(6, 41, 20, 24, PAL.cream, { rx: 2, shadowOpacity: 0.24 }),
+      el('rect', { x: 8, y: 43, width: 16, height: 9, rx: 1, fill: t.tint, stroke: 'none' }),
+      el('rect', { x: 8, y: 54, width: 16, height: 9, rx: 1, fill: t.tint, stroke: 'none' }),
+      el('path', { d: 'M10 46h3v6h-3zM18.5 45h3v7h-3z', fill: PAL.coral, stroke: 'none' }),
+      el('path', { d: 'M14.5 47h3v5h-3zM10.5 57.5h3v5.5h-3z', fill: PAL.goldBright, stroke: 'none' }),
+      el('path', { d: 'M15 56.5h3v6.5h-3zM19 58h3v5h-3z', fill: '#2FA889', stroke: 'none' }),
     );
   }
 
-  // Heavy hydraulic surgical operating bed
+  // Two-person team behind the bed
   append(
-    svg,
-    el('ellipse', { cx: 82, cy: 96, rx: 48, ry: 3.2, fill: PAL.shadow, opacity: 0.15, stroke: 'none' }),
-    softRect(64, 78, 34, 17, PAL.frame, { rx: 2, shadowOpacity: 0.12 }),
-    el('rect', { x: 68, y: 78, width: 10, height: 17, fill: PAL.frameLight, opacity: 0.45, stroke: 'none' }),
-    softRect(34, 63, 96, 15, PAL.sageLight, { rx: 3.5, shadowOpacity: 0.14, rim: true }),
-    softRect(38, 57, 20, 7, PAL.cream, { rx: 3.5, shadowOpacity: 0.08 }),
-    el('rect', { x: 62, y: 66, width: 62, height: 9, rx: 2, fill: PAL.sageSoft, stroke: 'none' }),
+    who(svg, 'staff'),
+    paperTorso(113, 59, '#46B7A8', '#C9F2EA'),
+    paperHead(113, 48.5, 0.78, { mask: '#C9F2EA', cap: '#2F9286', look: -1 }),
+    paperTorso(82, 57, '#3CA7CF', '#D3F1FB'),
+    paperHead(82, 45.5, 0.86, { mask: '#D3F1FB', cap: PAL.coral, look: -1.2 }),
   );
 
-  // Vital-signs monitor cabinet on right (low y=56..95, far below the top-right Lv.x tag)
+  drawPaperBed(svg, t, trim, 26, 104);
+  drawLyingClient(who(svg, 'patient'), 30, '#5CC3B4', '#93E0D3', PAL.cream, { rot: -34, eyes: 'closed', hair: '#5A3A2C', fringe: '#74503E' }, [
+    // Soft oxygen mask
+    el('path', { d: 'M-5.5 6Q0 1.5 5.5 6Q5.5 12 0 13Q-5.5 12 -5.5 6Z', fill: '#C9F4FF', opacity: 0.92, stroke: 'none' }),
+    el('circle', { cx: 0, cy: 8.5, r: 1.6, fill: '#3CA7CF', stroke: 'none' }),
+  ]);
+  append(
+    who(svg, 'staff'),
+    paperLimb(73, 65, 62, 63, 5, '#3CA7CF'),
+    el('circle', { cx: 61, cy: 62.8, r: 2.8, fill: '#D3F1FB', stroke: 'none' }),
+    paperLimb(104, 67, 98, 64, 4.6, '#46B7A8'),
+    el('circle', { cx: 97, cy: 63.6, r: 2.6, fill: '#C9F2EA', stroke: 'none' }),
+    // Small cream towel in hand
+    softRect(91, 60, 7, 5, PAL.cream, { rx: 1.4, shadowOpacity: 0.14 }),
+  );
+
+  // Vital-signs monitor tower
   append(
     svg,
-    el('ellipse', { cx: 154, cy: 96, rx: 14, ry: 2.2, fill: PAL.shadow, opacity: 0.12, stroke: 'none' }),
-    softRect(138, 58, 30, 37, PAL.cream, { rx: 2.5, shadowOpacity: 0.14, rim: true }),
-    el('rect', { x: 142, y: 62, width: 22, height: 12, rx: 1.8, fill: PAL.frame, stroke: 'none' }),
-    el('path', { d: 'M144 68.5h4.5l2.5-4.5 2.5 6.5 2.5-2h5', fill: 'none', stroke: lv >= 3 ? PAL.goldBright : PAL.mintBright, 'stroke-width': 1, opacity: 0.9 }),
-    el('line', { x1: 138, y1: 79, x2: 168, y2: 79, stroke: PAL.steelDark, 'stroke-width': 0.8, opacity: 0.3 }),
-    el('rect', { x: 148, y: 85, width: 10, height: 2.2, rx: 1, fill: PAL.steel, stroke: 'none' }),
+    el('ellipse', { cx: 153, cy: 96.5, rx: 16, ry: 2.6, fill: PAL.shadow, opacity: 0.28, stroke: 'none' }),
+    softRect(142, 72, 22, 22, PAL.cream, { rx: 2.5, shadowOpacity: 0.26 }),
+    el('rect', { x: 157, y: 72, width: 7, height: 22, rx: 2.5, fill: '#CBE1EA', stroke: 'none' }),
+    el('circle', { cx: 148, cy: 79, r: 2.2, fill: PAL.coral, stroke: 'none' }),
+    el('circle', { cx: 154, cy: 79, r: 2.2, fill: PAL.goldBright, stroke: 'none' }),
+    el('rect', { x: 145, y: 86, width: 15, height: 2.4, rx: 1.2, fill: trim, stroke: 'none' }),
+    softRect(136, 47, 34, 24, PAL.cream, { rx: 3, shadowOpacity: 0.28 }),
+    el('rect', { x: 138.5, y: 49.5, width: 29, height: 19, rx: 1.8, fill: '#0E2F40', stroke: 'none' }),
+    el('path', { d: 'M141 59.5h5l2.5-5 3 8.5 2.5-4.5h4', fill: 'none', stroke: '#7CF0D0', 'stroke-width': 1.3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
+    el('path', { d: 'M162 55.2Q160 52 158.8 54.6Q158.8 56.6 162 58.6Q165.2 56.6 165.2 54.6Q164 52 162 55.2Z', fill: PAL.coral, stroke: 'none' }),
+    el('path', { d: 'M141 65h9v1.5h-9zM152 65h6v1.5h-6z', fill: PAL.goldBright, stroke: 'none' }),
   );
+  if (vip) append(svg, sparkleStar(60, 42, 2.6), sparkleStar(130, 38, 2.6));
+}
+
+/**
+ * Laser room: deep plum light-proof walls, long articulated-arm machine on the right,
+ * and a relaxed client under oversized safety goggles. Key art stays below y=20 (name / Lv tags).
+ */
+function drawLaserRoomInterior(svg, lv) {
+  const vip = lv >= 3;
+  const trim = vip ? PAL.gold : '#B9A6E6';
+  const armDark = vip ? PAL.goldDark : PAL.steelDark;
+  const armLight = vip ? PAL.goldBright : PAL.steelLight;
+  const beam = '#7CF0D0';
+
+  // Wall: rack of spare goggles, plus a skin chart from Lv.2 (both clear of the name / Lv tags)
+  append(
+    svg,
+    softRect(76, 43, 27, 3, trim, { rx: 1.2, shadowOpacity: 0.2 }),
+    [[83, PAL.coral], [96.5, PAL.mintBright]].map(([gx, col]) => [
+      el('path', { d: `M${gx - 5} 46h1.2v4h-1.2zM${gx + 3.8} 46h1.2v4h-1.2z`, fill: '#2A2048', stroke: 'none' }),
+      el('rect', { x: gx - 6, y: 49, width: 12, height: 6.5, rx: 3, fill: PAL.cream, stroke: 'none' }),
+      el('rect', { x: gx - 4.7, y: 50.3, width: 4.2, height: 4, rx: 1.8, fill: col, stroke: 'none' }),
+      el('rect', { x: gx + 0.5, y: 50.3, width: 4.2, height: 4, rx: 1.8, fill: col, stroke: 'none' }),
+    ]),
+  );
+  if (lv >= 2) {
+    append(
+      svg,
+      softRect(108, 38, 15, 20, PAL.cream, { rx: 1.8, shadowOpacity: 0.2 }),
+      el('ellipse', { cx: 115.5, cy: 46, rx: 4.6, ry: 5.6, fill: '#F1C9A8', stroke: 'none' }),
+      el('circle', { cx: 113.5, cy: 48, r: 0.9, fill: '#94603F', stroke: 'none' }),
+      el('circle', { cx: 117.5, cy: 44, r: 0.8, fill: '#94603F', stroke: 'none' }),
+      el('rect', { x: 111, y: 54, width: 9, height: 1.6, rx: 0.8, fill: '#8E78C8', stroke: 'none' }),
+    );
+  }
+
+  // Reclining couch
+  append(
+    svg,
+    el('ellipse', { cx: 68, cy: 96.5, rx: 42, ry: 3, fill: PAL.shadow, opacity: 0.24, stroke: 'none' }),
+    softRect(52, 82, 38, 13, '#2F2450', { rx: 2, shadowOpacity: 0.2 }),
+    el('rect', { x: 55, y: 85, width: 32, height: 2, rx: 1, fill: trim, opacity: 0.8, stroke: 'none' }),
+    softPath('M24 56Q30 51 36 58L48 73H107Q112 73 112 78T106 83H46Q39 83 35 77L23 62Q21 59 24 56Z', '#C6B2EC', { shadowOpacity: 0.22 }),
+    el('path', { d: 'M35 77L23 62Q21 59 24 56L41 77.500H111Q110 83 106 83H46Q39 83 35 77Z', fill: '#9C86CF', stroke: 'none' }),
+  );
+
+  // Client: blanket, gown, hand, tilted head with huge goggles
+  const client = who(svg, 'patient');
+  append(
+    client,
+    softPath('M48 63Q55 57 63 63L68 74H50Q43 70 48 63Z', '#F4F0FA', { shadowOpacity: 0.12 }),
+    softPath('M59 66Q74 58 88 65Q99 63 107 66Q111 69 110 76H60Q56 71 59 66Z', '#EF9D86', { shadowOpacity: 0.14 }),
+    el('path', { d: 'M59 66Q74 58 88 65Q99 63 107 66L108 68Q98 66 88 69Q74 62 60 70Z', fill: '#F8BCA9', stroke: 'none' }),
+    el('ellipse', { cx: 69, cy: 66, rx: 4.4, ry: 2.6, fill: '#F1C9A8', stroke: 'none' }),
+  );
+  const head = paperHead(44, 53, 0.96, { rot: -22, hair: '#3B2923' });
+  append(
+    head,
+    el('rect', { x: -12, y: -0.5, width: 24, height: 3.4, rx: 1.4, fill: '#2A2048', stroke: 'none' }),
+    el('rect', { x: -10.5, y: -4, width: 21, height: 11, rx: 5.2, fill: PAL.cream, stroke: 'none' }),
+    el('rect', { x: -9, y: -2.6, width: 8.4, height: 8, rx: 3.7, fill: '#2FA889', stroke: 'none' }),
+    el('rect', { x: 0.6, y: -2.6, width: 8.4, height: 8, rx: 3.7, fill: '#2FA889', stroke: 'none' }),
+    el('path', { d: 'M-7 2.5L-3.5 -1.8H-1.8L-6 4ZM2.6 2.5L6 -1.8H7.8L3.6 4Z', fill: '#C8FFEE', opacity: 0.75, stroke: 'none' }),
+  );
+  client.appendChild(head);
+
+  // Machine cabinet
+  append(
+    svg,
+    el('ellipse', { cx: 142, cy: 96.5, rx: 20, ry: 2.8, fill: PAL.shadow, opacity: 0.26, stroke: 'none' }),
+    el('circle', { cx: 131, cy: 95, r: 3, fill: '#211838', stroke: 'none' }),
+    el('circle', { cx: 154, cy: 95, r: 3, fill: '#211838', stroke: 'none' }),
+    softPath('M127 55Q127 51 131 51H154Q158 51 158 55L160 93H125Z', PAL.cream, { shadowOpacity: 0.26 }),
+    el('path', { d: 'M149 51H154Q158 51 158 55L160 93H151Z', fill: '#DCD2EC', stroke: 'none' }),
+    softRect(130, 55, 24, 15, '#2A2048', { rx: 2.2, shadowOpacity: 0.12 }),
+    el('path', { d: 'M132 63h2v4h-2zM136 60h2v7h-2zM140 62h2v5h-2zM144 58h2v9h-2zM148 61h2v6h-2z', fill: beam, stroke: 'none' }),
+    el('circle', { cx: 134, cy: 76, r: 2.4, fill: PAL.coral, stroke: 'none' }),
+    el('rect', { x: 139.5, y: 74.5, width: 12, height: 3, rx: 1.5, fill: '#8E78C8', stroke: 'none' }),
+    el('rect', { x: 128.5, y: 83, width: 27, height: 2.6, rx: 1.2, fill: trim, stroke: 'none' }),
+  );
+
+  // Long articulated arm, held over the client
+  // Filled bars (never thick strokes): [pivot x, pivot y, length, angle]
+  const bars = [[137, 52, 18, -90], [137, 34, 34.93, -166.76], [103, 26, 35, 166.8]];
+  const bar = ([bx, by, len, deg], y, h, fill, extra = {}) => el('rect', {
+    x: bx, y: by + y, width: len, height: h, rx: h / 2, fill, transform: `rotate(${deg} ${bx} ${by})`, stroke: 'none', ...extra,
+  });
+  append(
+    svg,
+    append(el('g', { opacity: 0.22, transform: 'translate(1.5 2.2)' }), bars.map((b) => bar(b, -2.6, 5.2, PAL.shadow))),
+    bars.map((b) => bar(b, -2.6, 5.2, armDark)),
+    bars.map((b) => bar(b, -1.5, 2.2, armLight)),
+    [[137, 34], [103, 26]].map(([jx, jy]) => [
+      el('circle', { cx: jx, cy: jy, r: 4.4, fill: PAL.cream, stroke: 'none' }),
+      el('circle', { cx: jx, cy: jy, r: 2.1, fill: vip ? PAL.goldDark : '#8E78C8', stroke: 'none' }),
+    ]),
+  );
+  // Beam (flat paper wedge) and landing dot on the cheek: only fires when a client is there
+  append(
+    who(svg, 'patient'),
+    el('polygon', { points: '61.500,44 65,46 56.500,60.500 53.500,59', fill: beam, opacity: 0.9, stroke: 'none' }),
+    el('circle', { cx: 55, cy: 60, r: 3.8, fill: beam, opacity: 0.4, stroke: 'none' }),
+    sparkleStar(55, 60, 3.6, '#F2FFFA'),
+  );
+  append(
+    svg,
+    // Handpiece
+    softPath('M66 31L73 35L67 47L60 43Z', PAL.cream, { shadowOpacity: 0.22 }),
+    el('path', { d: 'M61.700 40L68.700 44L67 47L60 43Z', fill: vip ? PAL.gold : PAL.coral, stroke: 'none' }),
+  );
+
+  if (lv >= 2) {
+    // Second cart: cooling tubs
+    append(
+      svg,
+      softRect(112, 79, 11, 16, '#EDE5F8', { rx: 1.5, shadowOpacity: 0.2 }),
+      el('rect', { x: 114, y: 73, width: 7, height: 6, rx: 1.4, fill: '#8FD3E8', stroke: 'none' }),
+      el('rect', { x: 113.5, y: 71.8, width: 8, height: 2, rx: 0.9, fill: trim, stroke: 'none' }),
+      el('rect', { x: 114, y: 84, width: 7, height: 1.4, rx: 0.7, fill: '#8E78C8', stroke: 'none' }),
+    );
+  }
+  if (vip) {
+    drawTallLuxuryPlant(svg, 168, 96);
+    append(svg, sparkleStar(164, 48, 3.2), sparkleStar(86, 37, 2.4));
+  }
+}
+
+function heartShape(cx, cy, r, fill) {
+  return el('path', { d: `M${cx} ${cy + r}Q${cx - r * 1.5} ${cy - r * 0.1} ${cx - r * 0.8} ${cy - r * 0.8}Q${cx - r * 0.2} ${cy - r * 1.1} ${cx} ${cy - r * 0.35}Q${cx + r * 0.2} ${cy - r * 1.1} ${cx + r * 0.8} ${cy - r * 0.8}Q${cx + r * 1.5} ${cy - r * 0.1} ${cx} ${cy + r}Z`, fill, stroke: 'none' });
 }
 
 function drawPrOfficeInterior(svg, lv) {
-  // Soft corkboard with layered pastel sticky notes (borderless)
+  const t = ROOM_THEMES.pr_office;
+  const vip = lv >= 3;
+  const trim = vip ? PAL.gold : t.trim;
+
+  // Pinned review board
   append(
     svg,
-    softRect(12, 24, 52, 28, '#DFC49E', { rx: 2.5, shadowOpacity: 0.1 }),
-    softRect(17, 29, 11, 9, PAL.goldSoft, { rx: 1, dx: 0.8, dy: 1, shadowOpacity: 0.1 }),
-    softRect(32, 29, 11, 9, PAL.coralSoft, { rx: 1, dx: 0.8, dy: 1, shadowOpacity: 0.1 }),
-    softRect(47, 30, 11, 9, PAL.sageSoft, { rx: 1, dx: 0.8, dy: 1, shadowOpacity: 0.1 }),
-    softRect(24, 41, 15, 8, PAL.cream, { rx: 1, dx: 0.8, dy: 1, shadowOpacity: 0.1 }),
+    softRect(8, 40, 38, 26, '#D9A066', { rx: 2, shadowOpacity: 0.24 }),
+    softRect(11, 43, 10, 9, PAL.goldBright, { rx: 0.8, dx: 0.8, dy: 1, shadowOpacity: 0.2 }),
+    softRect(24, 44, 9, 8, '#7CF0D0', { rx: 0.8, dx: 0.8, dy: 1, shadowOpacity: 0.2 }),
+    softRect(35, 43, 8, 9, PAL.cream, { rx: 0.8, dx: 0.8, dy: 1, shadowOpacity: 0.2 }),
+    softRect(13, 55, 16, 8, PAL.cream, { rx: 0.8, dx: 0.8, dy: 1, shadowOpacity: 0.2 }),
+    softRect(32, 55, 10, 8, '#F48FA0', { rx: 0.8, dx: 0.8, dy: 1, shadowOpacity: 0.2 }),
+    heartShape(39, 47.5, 2.4, PAL.coral),
+    sparkleStar(17, 59, 2.4),
+    sparkleStar(22.5, 59, 2.4),
   );
-
   if (lv >= 2) {
-    // Wall trend chart
     append(
       svg,
-      softRect(74, 24, 34, 17, PAL.cream, { rx: 2, shadowOpacity: 0.1 }),
-      el('path', { d: 'M79 36l6-6 6 3 11-7', fill: 'none', stroke: PAL.coral, 'stroke-width': 1, 'stroke-linecap': 'round' }),
+      softRect(88, 23, 40, 19, PAL.cream, { rx: 2, shadowOpacity: 0.24 }),
+      el('path', { d: 'M93 35h4v4h-4zM100 32h4v7h-4zM107 33h4v6h-4zM114 29h4v10h-4zM121 26h4v13h-4z', fill: '#B85A93', stroke: 'none' }),
+      el('path', { d: 'M121 26h4v13h-4z', fill: PAL.gold, stroke: 'none' }),
     );
   }
-  if (lv >= 3) {
-    drawBorderlessChandelier(svg, 90);
-  }
+  if (vip) drawBorderlessChandelier(svg, 70);
 
-  // Ergonomic swivel chair behind/beside desk
+  // PR lead on the phone
   append(
-    svg,
-    el('rect', { x: 40, y: 80, width: 2.6, height: 15, fill: PAL.steelDark, stroke: 'none' }),
-    el('rect', { x: 32, y: 93, width: 18, height: 2.5, rx: 1.2, fill: PAL.steelDark, stroke: 'none' }),
-    softRect(31, 61, 18, 16, PAL.sage, { rx: 4, shadowOpacity: 0.1 }),
-    softRect(30, 75, 22, 6, PAL.sageLight, { rx: 2.5, shadowOpacity: 0.1 }),
+    who(svg, 'staff'),
+    softPath('M50 78V62Q50 55 57 55H75Q82 55 82 62V78Z', t.deep, { shadowOpacity: 0.2 }),
+    paperLongHair(66, 49, 0.88, '#33253C'),
+    paperTorso(66, 61, '#F0B93F', PAL.cream, 'left'),
+    paperHead(66, 49, 0.88, { style: 'long', hair: '#33253C', fringe: '#4B3856', look: 1 }),
+    paperLimb(77, 70, 79, 57, 4.8, '#D9A233'),
+    el('circle', { cx: 79, cy: 55, r: 2.6, fill: '#F1C9A8', stroke: 'none' }),
+    softRect(77, 45, 5.6, 11, t.deep, { rx: 1.4, shadowOpacity: 0.16 }),
+    el('rect', { x: 78, y: 46.4, width: 3.6, height: 7.6, rx: 0.7, fill: '#7CF0D0', stroke: 'none' }),
   );
 
-  // Slender-legged studio desk + widescreen growth monitor
+  // Desk and screen
   append(
     svg,
-    el('ellipse', { cx: 74, cy: 96, rx: 46, ry: 2.8, fill: PAL.shadow, opacity: 0.13, stroke: 'none' }),
-    // Slender wooden legs
-    el('rect', { x: 30, y: 74, width: 4.5, height: 22, rx: 1, fill: PAL.woodDark, stroke: 'none' }),
-    el('rect', { x: 112, y: 74, width: 4.5, height: 22, rx: 1, fill: PAL.woodDark, stroke: 'none' }),
-    // Desk tabletop
-    softRect(26, 70, 94, 6, PAL.woodLight, { rx: 2, shadowOpacity: 0.12, rim: true }),
-    // Widescreen monitor showing rising growth curve
-    el('rect', { x: 70, y: 66, width: 8, height: 4.5, fill: PAL.steel, stroke: 'none' }),
-    softRect(54, 46, 40, 21, PAL.frame, { rx: 2.5, shadowOpacity: 0.14 }),
-    el('rect', { x: 57, y: 49, width: 34, height: 15, rx: 1.2, fill: '#E8F4F0', stroke: 'none' }),
-    el('path', { d: 'M61 60l7-6 6 2.5 11-6.5', fill: 'none', stroke: PAL.sage, 'stroke-width': 1, 'stroke-linecap': 'round' }),
+    el('ellipse', { cx: 82, cy: 96.5, rx: 46, ry: 3, fill: PAL.shadow, opacity: 0.26, stroke: 'none' }),
+    softRect(42, 76, 80, 18, t.tint, { rx: 2, shadowOpacity: 0.24 }),
+    el('rect', { x: 42, y: 85, width: 80, height: 9, rx: 2, fill: t.mid, stroke: 'none' }),
+    heartShape(82, 85, 5, PAL.cream),
+    heartShape(82, 85, 3.4, PAL.coral),
+    softRect(37, 72, 90, 5, trim, { rx: 2, shadowOpacity: 0.24, rim: true }),
+    el('rect', { x: 102, y: 67, width: 6, height: 5, fill: t.deep, stroke: 'none' }),
+    softRect(87, 47, 36, 21, PAL.cream, { rx: 2.5, shadowOpacity: 0.26 }),
+    el('rect', { x: 89.5, y: 49.5, width: 31, height: 16, rx: 1.4, fill: t.deep, stroke: 'none' }),
+    el('path', { d: 'M92 62h2v2h-2zM95.5 60h2v4h-2zM99 58h2v6h-2zM102.5 55h2v9h-2z', fill: '#7CF0D0', stroke: 'none' }),
+    heartShape(113, 57.5, 4.2, '#F48FA0'),
+    el('rect', { x: 45, y: 68, width: 7, height: 4, rx: 1, fill: PAL.coral, stroke: 'none' }),
   );
 
-  // Tall studio ring light on slim tripod
+  // Ring light with a phone
   append(
     svg,
-    el('ellipse', { cx: 148, cy: 96, rx: 13, ry: 2, fill: PAL.shadow, opacity: 0.12, stroke: 'none' }),
-    el('rect', { x: 146.8, y: 60, width: 2.4, height: 34, fill: PAL.steelDark, stroke: 'none' }),
-    el('path', { d: 'M148 80l-12 15h2.8l9.2-11.5z M148 80l12 15h-2.8l-9.2-11.5z', fill: PAL.steelDark, stroke: 'none' }),
-    el('circle', { cx: 148, cy: 48, r: 14, fill: PAL.goldBright, opacity: lv >= 2 ? 0.2 : 0.1, stroke: 'none' }),
-    // Ring light as filled borderless donuts (evenodd), no stroked outline
-    el('path', { d: 'M134.5 48a13.5 13.5 0 1 0 27 0a13.5 13.5 0 1 0 -27 0z M138.5 48a9.5 9.5 0 1 0 19 0a9.5 9.5 0 1 0 -19 0z', fill: PAL.frame, 'fill-rule': 'evenodd', stroke: 'none' }),
-    el('path', { d: 'M135.6 48a12.4 12.4 0 1 0 24.8 0a12.4 12.4 0 1 0 -24.8 0z M137.4 48a10.6 10.6 0 1 0 21.2 0a10.6 10.6 0 1 0 -21.2 0z', fill: lv >= 2 ? PAL.goldBright : PAL.cream, 'fill-rule': 'evenodd', stroke: 'none' }),
+    el('ellipse', { cx: 150, cy: 96.5, rx: 14, ry: 2.4, fill: PAL.shadow, opacity: 0.26, stroke: 'none' }),
+    paperLimb(150, 68, 150, 82, 2.8, trim),
+    paperLimb(150, 82, 141, 94, 2.4, trim),
+    paperLimb(150, 82, 159, 94, 2.4, trim),
+    el('circle', { cx: 150, cy: 54, r: 18, fill: '#FFF0B8', opacity: lv >= 2 ? 0.24 : 0.14, stroke: 'none' }),
+    el('path', { d: 'M136 54a14 14 0 1 0 28 0a14 14 0 1 0 -28 0z M141 54a9 9 0 1 0 18 0a9 9 0 1 0 -18 0z', fill: '#FFF3C4', 'fill-rule': 'evenodd', stroke: 'none' }),
+    el('path', { d: 'M137.8 54a12.2 12.2 0 1 0 24.4 0a12.2 12.2 0 1 0 -24.4 0z M139.3 54a10.7 10.7 0 1 0 21.4 0a10.7 10.7 0 1 0 -21.4 0z', fill: PAL.gold, 'fill-rule': 'evenodd', stroke: 'none' }),
+    softRect(146.5, 47.5, 7, 13, t.deep, { rx: 1.4, shadowOpacity: 0.16 }),
+    el('rect', { x: 147.6, y: 49.2, width: 4.8, height: 9.4, rx: 0.8, fill: '#F48FA0', stroke: 'none' }),
+    heartShape(130, 48, 3, PAL.coral),
+    heartShape(133.5, 41, 2.1, '#FFB9C6'),
   );
+  if (vip) append(svg, sparkleStar(52, 44, 2.6), sparkleStar(168, 78, 2.8));
 }
 
 function drawPhotoStudioInterior(svg, lv) {
-  // Pleated seamless backdrop curtain with soft vertical fold shading
+  const t = ROOM_THEMES.photo_studio;
+  const vip = lv >= 3;
+  const trim = vip ? PAL.gold : t.trim;
+
+  // Paper backdrop sweeping onto the floor
   append(
     svg,
-    softRect(42, 20, 96, 68, PAL.cream, { rx: 1.5, shadowOpacity: 0.1 }),
+    softPath('M46 26H122V86Q124 97 132 101H36Q44 97 46 86Z', '#2F8580', { shadowOpacity: 0.24 }),
+    el('path', { d: 'M46 84H122V86Q124 97 132 101H36Q44 97 46 86Z', fill: '#4FA79C', stroke: 'none' }),
+    el('circle', { cx: 84, cy: 54, r: 25, fill: '#F6C65A', stroke: 'none' }),
+    el('circle', { cx: 84, cy: 54, r: 20, fill: '#FFDD8A', stroke: 'none' }),
+    softRect(42, 22.5, 84, 4.6, trim, { rx: 2.2, shadowOpacity: 0.22 }),
   );
-  for (let x = 48; x < 134; x += 14) {
-    svg.appendChild(el('rect', {
-      x,
-      y: 20,
-      width: 6.5,
-      height: 68,
-      fill: lv >= 3 ? PAL.goldSoft : PAL.sageSoft,
-      opacity: 0.72,
-      stroke: 'none',
-    }));
-  }
+  if (vip) drawBorderlessChandelier(svg, 84);
 
-  // Dual angled studio softbox diffusers with translucent light beams
-  for (const [lx, tilt, beam] of [
-    [20, 14, '24,36 72,56 72,88 22,52'],
-    [160, -14, '156,36 108,56 108,88 158,52'],
-  ]) {
+  // Model showing off the new face
+  append(
+    who(svg, 'patient'),
+    el('ellipse', { cx: 84, cy: 95.5, rx: 17, ry: 2.4, fill: PAL.shadow, opacity: 0.24, stroke: 'none' }),
+    el('rect', { x: 77, y: 84, width: 6, height: 11, rx: 1.6, fill: '#3C2F57', stroke: 'none' }),
+    el('rect', { x: 86, y: 84, width: 6, height: 11, rx: 1.6, fill: '#33284B', stroke: 'none' }),
+    paperLongHair(84, 50.5, 0.92, '#7A3F2E'),
+    paperTorso(84, 63, '#E0607E', '#FFD3DC', 'none'),
+    paperLimb(75, 71, 70, 60, 4.8, '#E0607E'),
+    paperLimb(93, 71, 98, 60, 4.8, '#BC4463'),
+    paperHead(84, 50.5, 0.92, { style: 'long', hair: '#7A3F2E', fringe: '#97543D' }),
+    el('circle', { cx: 71.5, cy: 57.5, r: 2.8, fill: '#F1C9A8', stroke: 'none' }),
+    el('circle', { cx: 96.5, cy: 57.5, r: 2.8, fill: '#F1C9A8', stroke: 'none' }),
+    sparkleStar(66, 44, 3.4, PAL.cream),
+    sparkleStar(103, 46, 2.8, PAL.cream),
+  );
+
+  // Softboxes left and right
+  for (const [lx, tilt, beam] of [[20, 12, '24,40 78,62 78,90 24,62'], ...(lv >= 2 ? [[158, -12, '154,40 96,62 96,90 154,62']] : [])]) {
     append(
       svg,
-      el('polygon', { points: beam, fill: '#FFF9DF', opacity: 0.18, stroke: 'none' }),
-      el('rect', { x: lx - 1.2, y: 42, width: 2.4, height: 52, fill: PAL.steelDark, stroke: 'none' }),
-      el('path', { d: `M${lx} 82l-8 13h2.4l5.6-9.5z M${lx} 82l8 13h-2.4l-5.6-9.5z`, fill: PAL.steelDark, stroke: 'none' }),
+      el('polygon', { points: beam, fill: '#FFF3C0', opacity: 0.16, stroke: 'none' }),
+      el('ellipse', { cx: lx, cy: 96.5, rx: 12, ry: 2.2, fill: PAL.shadow, opacity: 0.24, stroke: 'none' }),
+      paperLimb(lx, 58, lx, 84, 2.8, t.deep),
+      paperLimb(lx, 82, lx - 8, 94, 2.4, t.deep),
+      paperLimb(lx, 82, lx + 8, 94, 2.4, t.deep),
       append(
-        el('g', { transform: `rotate(${tilt} ${lx} 36)` }),
-        softRect(lx - 8, 28, 16, 16, PAL.frame, { rx: 2, shadowOpacity: 0.12 }),
-        el('rect', { x: lx - 6, y: 30, width: 12, height: 12, rx: 1.2, fill: lv >= 2 ? PAL.goldBright : PAL.cream, stroke: 'none' }),
+        el('g', { transform: `rotate(${tilt} ${lx} 51)` }),
+        softRect(lx - 12, 41, 24, 20, t.deep, { rx: 2.4, shadowOpacity: 0.24 }),
+        el('rect', { x: lx - 9.5, y: 43.5, width: 19, height: 15, rx: 1.6, fill: '#FFF3C4', stroke: 'none' }),
+        el('path', { d: `M${lx - 0.6} 43.5h1.2v15h-1.2zM${lx - 9.5} 50.4h19v1.2h-19z`, fill: PAL.gold, opacity: 0.6, stroke: 'none' }),
       ),
     );
   }
 
-  if (lv >= 3) {
-    drawBorderlessChandelier(svg, 90);
-  }
-
-  // Sleek DSLR camera on slim tripod
+  // Camera on a tripod in front
   append(
     svg,
-    el('ellipse', { cx: 90, cy: 96, rx: 14, ry: 2.2, fill: PAL.shadow, opacity: 0.12, stroke: 'none' }),
-    el('rect', { x: 88.8, y: 70, width: 2.4, height: 24, fill: PAL.steelDark, stroke: 'none' }),
-    el('path', { d: 'M90 76l-11 19h2.6l8.4-14.5z M90 76l11 19h-2.6l-8.4-14.5z', fill: PAL.steelDark, stroke: 'none' }),
-    softRect(78, 57, 24, 14, PAL.frame, { rx: 3, shadowOpacity: 0.14 }),
-    el('rect', { x: 85, y: 54.5, width: 10, height: 3.5, rx: 1, fill: PAL.frameLight, stroke: 'none' }),
-    el('circle', { cx: 90, cy: 64, r: 4.8, fill: PAL.steelLight, stroke: 'none' }),
-    el('circle', { cx: 90, cy: 64, r: 2.8, fill: PAL.sage, stroke: 'none' }),
-    el('circle', { cx: 88.8, cy: 62.8, r: 1, fill: PAL.cream, stroke: 'none' }),
+    el('ellipse', { cx: 126, cy: 98, rx: 13, ry: 2.2, fill: PAL.shadow, opacity: 0.26, stroke: 'none' }),
+    paperLimb(126, 80, 118, 96, 2.6, t.deep),
+    paperLimb(126, 80, 134, 96, 2.6, t.deep),
+    paperLimb(126, 78, 126, 95, 2.6, t.deep),
+    softRect(114, 64, 24, 15, '#3A2D22', { rx: 3, shadowOpacity: 0.24 }),
+    el('rect', { x: 120, y: 61, width: 10, height: 4, rx: 1.2, fill: '#5B4735', stroke: 'none' }),
+    el('rect', { x: 114, y: 68, width: 24, height: 2.2, fill: trim, stroke: 'none' }),
+    el('circle', { cx: 126, cy: 72, r: 5.6, fill: PAL.cream, stroke: 'none' }),
+    el('circle', { cx: 126, cy: 72, r: 4, fill: '#2FA889', stroke: 'none' }),
+    el('circle', { cx: 124.4, cy: 70.4, r: 1.3, fill: '#C8FFEE', stroke: 'none' }),
+    el('circle', { cx: 135, cy: 66.2, r: 1.1, fill: PAL.coralBright, stroke: 'none' }),
   );
 }
 
 function drawStairsInterior(svg) {
+  const t = ROOM_THEMES.stairs_f2;
   for (let i = 0; i < 6; i += 1) {
     const sx = 24 + i * 22;
     const sy = 80 - i * 10;
-    svg.appendChild(el('rect', {
-      x: sx,
-      y: sy,
-      width: 24,
-      height: 92 - sy,
-      fill: i % 2 === 0 ? PAL.woodLight : '#CE9066',
-      stroke: 'none',
-    }));
-    svg.appendChild(el('rect', {
-      x: sx,
-      y: sy,
-      width: 24,
-      height: 2.6,
-      fill: PAL.creamWarm,
-      opacity: 0.75,
-      stroke: 'none',
-    }));
+    append(
+      svg,
+      el('rect', { x: sx, y: sy, width: i === 5 ? 46 : 24, height: 96 - sy, fill: i % 2 === 0 ? '#C77F55' : '#B56E46', stroke: 'none' }),
+      el('rect', { x: sx, y: sy, width: i === 5 ? 46 : 22, height: 3, fill: '#F3C79A', stroke: 'none' }),
+    );
   }
   append(
+    who(svg, 'patient'),
+    // Client on the way up, behind the handrail
+    el('rect', { x: 73, y: 50, width: 5, height: 10.5, rx: 1.4, fill: '#3C2F57', stroke: 'none' }),
+    el('rect', { x: 80, y: 50, width: 5, height: 10.5, rx: 1.4, fill: '#33284B', stroke: 'none' }),
+    paperTorso(79, 36, '#E0607E', '#FFD3DC'),
+    paperHead(79, 27, 0.68, { style: 'bob', hair: '#33253C', fringe: '#4B3856', look: 1.4 }),
+  );
+  append(
     svg,
-    el('polygon', { points: '21,63 151,17 153,19.6 23,65.6', fill: PAL.frame, stroke: 'none' }),
-    softRect(16, 24, 34, 18, PAL.sageDark, { rx: 3, shadowOpacity: 0.12 }),
-    el('text', { x: 33, y: 37, 'text-anchor': 'middle', fill: PAL.cream, 'font-size': 11, 'font-weight': 800 }, 'F2'),
+    // Handrail: filled bars
+    [0, 1, 2, 3, 4].map((i) => el('rect', { x: 34 + i * 22, y: 63 - i * 10, width: 2, height: 19, rx: 1, fill: t.trim, stroke: 'none' })),
+    paperLimb(28, 66, 128, 20.5, 3.6, PAL.gold),
+    softRect(8, 42, 28, 17, t.deep, { rx: 3, shadowOpacity: 0.24 }),
+    el('rect', { x: 10, y: 44, width: 24, height: 13, rx: 2, fill: PAL.gold, stroke: 'none' }),
+    el('text', { x: 22, y: 54.3, 'text-anchor': 'middle', fill: t.deep, 'font-size': 10.5, 'font-weight': 800 }, 'F2'),
   );
 }

@@ -2,7 +2,7 @@
  * Borderless Layered Papercut SVG+ Treatment Room & Bed Backdrop — Doc, Make It Wild! (v0.1.9)
  * - Separated cleanly from src/face-svg.js
  * - Pure DOM createElementNS (no raw HTML injection, no SVG filters or CSS blur, zero emojis, stroke="none" default)
- * - Mode-tinted pastel palettes: inject (fresh mint), incision (clean cream-slate), surgery (clean surgical sky)
+ * - Deep mode palettes matching each hub room: inject (emerald), incision (royal blue), surgery (teal), laser (plum)
  */
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -44,12 +44,12 @@ function linearGrad(id, stops, coords = {}) {
 
 const MODE_THEMES = Object.freeze({
   inject: {
-    floorA: '#E5F2EC',
-    floorB: '#D3E7DE',
-    tileLine: 'rgba(62,122,105,0.09)',
-    bedFrame: '#3E7166',
-    bedTopA: '#8CB8AA',
-    bedTopB: '#6C9B8D',
+    floorA: '#2F8F78',
+    floorB: '#1B5B4C',
+    tileLine: 'rgba(189,235,216,0.14)',
+    bedFrame: '#123F36',
+    bedTopA: '#8ED1B8',
+    bedTopB: '#5DAF93',
     pillowA: '#FFFDF9',
     pillowB: '#EFE6D7',
     lampGlow: '#FFF4CE',
@@ -58,32 +58,46 @@ const MODE_THEMES = Object.freeze({
     bibTrim: '#4A7C6F',
   },
   incision: {
-    floorA: '#F2ECE0',
-    floorB: '#E2D8C8',
-    tileLine: 'rgba(84,96,110,0.09)',
-    bedFrame: '#4C5E6D',
-    bedTopA: '#94A6B4',
-    bedTopB: '#738696',
-    pillowA: '#FFFDF9',
-    pillowB: '#EAE4DA',
+    floorA: '#4668B8',
+    floorB: '#283F7C',
+    tileLine: 'rgba(195,211,248,0.14)',
+    bedFrame: '#1D2C59',
+    bedTopA: '#9DB4E8',
+    bedTopB: '#6F8BCC',
+    pillowA: '#FBFCFF',
+    pillowB: '#D9E2F6',
     lampGlow: '#FFF6DC',
-    bibA: '#EFECE6',
-    bibB: '#D8D3CA',
-    bibTrim: '#5B6F80',
+    bibA: '#EAF0FD',
+    bibB: '#C3D3F8',
+    bibTrim: '#4A66AC',
   },
   surgery: {
-    floorA: '#E4F0F7',
-    floorB: '#CFE3F0',
-    tileLine: 'rgba(54,104,138,0.1)',
-    bedFrame: '#36607E',
-    bedTopA: '#7FAAC9',
-    bedTopB: '#5D8BAE',
+    floorA: '#23728E',
+    floorB: '#12445B',
+    tileLine: 'rgba(183,224,236,0.14)',
+    bedFrame: '#0E3142',
+    bedTopA: '#8CC6D8',
+    bedTopB: '#569DB4',
     pillowA: '#FAFDFF',
     pillowB: '#E2EEF6',
     lampGlow: '#F2FAFF',
     bibA: '#DCEEF8',
     bibB: '#BAD9EC',
     bibTrim: '#3C7296',
+  },
+  laser: {
+    floorA: '#5A4790',
+    floorB: '#382B62',
+    tileLine: 'rgba(201,182,236,0.14)',
+    bedFrame: '#2A2048',
+    bedTopA: '#A994DA',
+    bedTopB: '#7D68B4',
+    pillowA: '#FBF8FF',
+    pillowB: '#DDD2F0',
+    lampGlow: '#E4D6FF',
+    bibA: '#EFE8FA',
+    bibB: '#CDBDEB',
+    bibTrim: '#6A549F',
   },
 });
 

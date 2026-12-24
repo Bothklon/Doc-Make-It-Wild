@@ -1,5 +1,5 @@
 /**
- * 3 Single-Handed Papercut SVG Minigames (inject / incision / surgery) — Doc, Make It Wild! (v0.1.9)
+ * 4 Single-Handed Papercut SVG Minigames (inject / incision / surgery / laser) — Doc, Make It Wild! (v0.1.9)
  * - Overlay coordinates aligned 1:1 with createFaceSvg viewBox="44 36 200 218" (real client bust sits underneath)
  * - Inject mode features Borderless Layered Papercut Syringe Poke FX with grade-matched liquid colors (0 blood)
  * - Strict iOS Safari hardening: touch-action: none ONLY on <svg>, window pointerup/pointercancel, activePointers guard,
@@ -11,8 +11,18 @@ import {
   scoreInjectionTaps,
   scoreIncisionPath,
   scoreSurgerySteps,
+  scoreLaserRub,
   clamp,
 } from './engine.js';
+import {
+  LASER_SPOTS,
+  createLaserSpot,
+  createLaserGoggles,
+  createLaserHandpiece,
+  createLaserHeatGauge,
+  createLaserHeatFlush,
+  setLaserHeat,
+} from './laser-svg.js';
 import { MODE_LABELS_TH } from './dialogue.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -283,9 +293,9 @@ function createPapercutSyringeGroup(palette, plungerRatio = 0.2) {
 }
 
 /**
- * Mounts one of the 3 SVG minigames onto a layered stage host.
+ * Mounts one of the 4 SVG minigames onto a layered stage host.
  * Backward compatible with mountMinigame(container, opts) and supports split hosts:
- * { mode, loadout, onComplete, onSound, onExpressionChange, onStatusChange, onProgressChange, stageHost, autoBtn }
+ * { mode, loadout, onComplete, onSound, onExpressionChange, onStatusChange, onProgressChange, stageHost, autoBtn, hasBeard }
  */
 export function mountMinigame(container, {
   mode = 'inject',
@@ -297,6 +307,7 @@ export function mountMinigame(container, {
   onProgressChange,
   stageHost = null,
   autoBtn = null,
+  hasBeard = false,
 } = {}) {
   const host = stageHost || container;
   let internalStatus = null;
@@ -840,6 +851,184 @@ export function mountMinigame(container, {
       stylusGroup.setAttribute('visibility', 'hidden');
       stopLoop();
       clearTimers();
+    };
+
+    svg.addEventListener('pointerdown', onDown);
+    cleanups.push(() => svg.removeEventListener('pointerdown', onDown));
+    addWindowListener('pointermove', onMove);
+    addWindowListener('pointerup', onUpOrCancel);
+    addWindowListener('pointercancel', onUpOrCancel);
+    addWindowListener('blur', onInterrupt);
+    addWindowListener('pagehide', onInterrupt);
+    const onVis = () => { if (document.hidden) onInterrupt(); };
+    document.addEventListener('visibilitychange', onVis);
+    cleanups.push(() => document.removeEventListener('visibilitychange', onVis));
+  }
+
+  /* ---------------- MODE 4: LASER (Rub the spots away, keep moving, lift to cool down) ---------------- */
+  else if (mode === 'laser') {
+    const RUB_DISTANCE = 72; // rubbing length (viewBox units) that wipes one spot
+    const HOT = 0.8;
+    const WARM = 0.55;
+    // Better heads run cooler. A nurse widens corridorScale, so she helps here too.
+    const heatMult = clamp(1 + (1 - (Number(loadout.corridorScale) || 1)) * 2, 0.6, 1.8);
+
+    const flush = createLaserHeatFlush(0);
+    const gauge = createLaserHeatGauge(0);
+    const spotLayer = sEl('g', { 'data-layer': 'laser-spots' });
+    const sparkLayer = sEl('g', { 'data-layer': 'laser-sparks' });
+    const handpiece = createLaserHandpiece(loadout.gradeId || 'clinic_std');
+    const beam = handpiece.querySelector('.laser-beam');
+
+    // A full beard covers the chin, so that spot is not part of the job
+    const spots = LASER_SPOTS.filter((s) => !(hasBeard && s.id === 'chin')).map((s, i) => {
+      const node = createLaserSpot(s, i);
+      node.setAttribute('data-laser-spot', s.id);
+      spotLayer.appendChild(node);
+      return { ...s, node, rubbed: 0 };
+    });
+    const total = spots.length;
+
+    let pointerId = null;
+    let pt = { x: 176, y: 172 };
+    let movedSinceFrame = 0;
+    let speed = 0;
+    let heat = 0;
+    let peakHeat = 0;
+    let lastNow = 0;
+    let zone = 'idle';
+    let ending = false;
+
+    const HINTS = {
+      idle: 'ถูนิ้วไปมาบนจุดด่าง อย่าค้างที่เดิม',
+      cool: 'ถูไปเรื่อย ๆ เกจยังเย็น',
+      warm: 'เริ่มร้อนแล้ว ยกนิ้วพักแป๊บ',
+      hot: 'ร้อนจัด! ยกนิ้วเดี๋ยวนี้',
+    };
+    const setZone = (next) => {
+      if (next === zone) return;
+      zone = next;
+      setStatus(HINTS[next]);
+      setExpr(next === 'hot' ? 'awkward' : 'neutral');
+    };
+    const clearedCount = () => spots.filter((s) => s.rubbed >= 1).length;
+    const averageCleared = () => spots.reduce((sum, s) => sum + s.rubbed, 0) / total;
+    const showProgress = () => setProgress(averageCleared() * 100, `หายแล้ว ${clearedCount()}/${total} จุด`);
+    const placeHandpiece = (x, y) => handpiece.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+    // Same oval as the face, so resting the finger on the pillow does not cook anyone
+    const isOnFace = (p) => ((p.x - 144) / 52) ** 2 + ((p.y - 126) / 56) ** 2 <= 1;
+
+    const endWith = (burned, wait) => {
+      if (ending) return;
+      ending = true;
+      pointerId = null;
+      activePointers.clear();
+      beam.setAttribute('visibility', 'hidden');
+      transitionTimer = setTimeout(() => {
+        transitionTimer = null;
+        complete(scoreLaserRub({ cleared: averageCleared(), peakHeat, burned }, { scoreBonus }));
+      }, wait);
+    };
+
+    svg.append(flush, spotLayer, createLaserGoggles(), sparkLayer, handpiece, gauge);
+    placeHandpiece(pt.x, pt.y);
+    beam.setAttribute('visibility', 'hidden');
+    setStatus(HINTS.idle);
+    showProgress();
+
+    const loop = (now) => {
+      const dt = Math.min(0.05, Math.max(0, (now - (lastNow || now)) / 1000));
+      lastNow = now;
+      if (ending) return false;
+      const firing = pointerId !== null;
+      const moved = Math.min(movedSinceFrame, 26);
+      movedSinceFrame = 0;
+      if (dt > 0) speed = speed * 0.8 + (moved / dt) * 0.2;
+
+      const wobble = firing ? jitter * 13 : 0;
+      const bx = pt.x + Math.sin(now / 61) * wobble;
+      const by = pt.y + Math.cos(now / 47) * wobble;
+      placeHandpiece(bx, by);
+
+      if (firing && isOnFace(pt)) {
+        // Standing still heats about five times faster than a steady rub
+        const still = 1 - clamp(speed / 65, 0, 1);
+        heat += (0.13 + still * 0.49) * heatMult * dt;
+        for (const s of spots) {
+          if (s.rubbed >= 1 || Math.hypot(bx - s.x, by - s.y) > s.r + 8) continue;
+          s.rubbed = Math.min(1, s.rubbed + moved / RUB_DISTANCE);
+          s.node.setAttribute('opacity', (1 - s.rubbed).toFixed(2));
+          if (s.rubbed >= 1) {
+            sparkLayer.appendChild(createStarPolygon(s.x, s.y, 4.6, 2.1, '#FFF7DF'));
+            if (onSound) onSound('tap');
+          }
+        }
+      } else {
+        heat -= 0.34 * dt;
+      }
+      heat = clamp(heat, 0, 1);
+      peakHeat = Math.max(peakHeat, heat);
+      setLaserHeat(gauge, heat);
+      setLaserHeat(flush, heat);
+      showProgress();
+
+      if (heat >= 1) {
+        setStatus('ร้อนเกิน! หน้าแดงเป็นกุ้งแล้ว');
+        setExpr('annoyed');
+        endWith(true, 700);
+        return false;
+      }
+      if (clearedCount() === total) {
+        setStatus('จุดด่างหายครบแล้ว กำลังเช็กผล...');
+        setExpr('happy');
+        endWith(false, 420);
+        return false;
+      }
+      setZone(heat >= HOT ? 'hot' : heat >= WARM ? 'warm' : 'cool');
+      // Nothing left to animate once the finger is up and the skin is cool again
+      return firing || heat > 0;
+    };
+
+    const wake = () => {
+      lastNow = 0;
+      startRaf(loop);
+    };
+
+    const onDown = (e) => {
+      if (finished || destroyed || ending || pointerId !== null) return;
+      activePointers.add(e.pointerId);
+      pointerId = e.pointerId;
+      pt = getSvgPoint(svg, e.clientX, e.clientY);
+      movedSinceFrame = 0;
+      speed = 65; // a fresh touch is not a dwell yet
+      beam.setAttribute('visibility', 'visible');
+      if (!rafId) wake();
+    };
+
+    const onMove = (e) => {
+      if (pointerId !== e.pointerId || finished || destroyed || ending) return;
+      const next = getSvgPoint(svg, e.clientX, e.clientY);
+      movedSinceFrame += Math.hypot(next.x - pt.x, next.y - pt.y);
+      pt = next;
+    };
+
+    const release = () => {
+      pointerId = null;
+      movedSinceFrame = 0;
+      beam.setAttribute('visibility', 'hidden');
+    };
+
+    const onUpOrCancel = (e) => {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.delete(e.pointerId);
+      if (pointerId === e.pointerId) release();
+    };
+
+    // The ending timer stays alive: leaving the app right after the last spot must still pay out
+    const onInterrupt = () => {
+      activePointers.clear();
+      release();
+      stopLoop();
     };
 
     svg.addEventListener('pointerdown', onDown);

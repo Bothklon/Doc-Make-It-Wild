@@ -2,7 +2,8 @@
   "modes": {
     "inject": { "id": "inject", "label": "ฉีด", "roomType": "inject_room", "shortHint": "แตะวงเป้าตามจังหวะ" },
     "incision": { "id": "incision", "label": "ลงมีด", "roomType": "incision_room", "shortHint": "ลากนิ้วตามเส้นรอยปะโค้ง" },
-    "surgery": { "id": "surgery", "label": "ผ่าตัด", "roomType": "surgery_room", "shortHint": "วางทรง + คุมเกจ + แปะเทปดาว" }
+    "surgery": { "id": "surgery", "label": "ผ่าตัด", "roomType": "surgery_room", "shortHint": "วางทรง + คุมเกจ + แปะเทปดาว" },
+    "laser": { "id": "laser", "label": "เลเซอร์", "roomType": "laser_room", "shortHint": "ถูนิ้วลบจุดด่าง อย่าค้างจนร้อน" }
   },
   "courses": [
     {
@@ -103,6 +104,39 @@
       "expectedGrade": 5,
       "expectedStars": 4.5,
       "desc": "คอร์สเรือธงของร้าน พลาดทีมีสิทธิ์ขึ้นเพจแฉ"
+    },
+    {
+      "id": "las_promo",
+      "mode": "laser",
+      "tier": "flash_promo",
+      "name": "โปรไฟไหม้ · ยิงจุดด่างทันนัด",
+      "shortName": "โปรไฟไหม้ (เลเซอร์)",
+      "price": 3200,
+      "expectedGrade": 3,
+      "expectedStars": 3.0,
+      "desc": "ราคาเบา ๆ แต่อย่ายิงแช่จนหน้าร้อน"
+    },
+    {
+      "id": "las_std",
+      "mode": "laser",
+      "tier": "standard",
+      "name": "คอร์สมาตรฐาน · หน้าใสไร้จุดด่าง",
+      "shortName": "มาตรฐาน (เลเซอร์)",
+      "price": 6000,
+      "expectedGrade": 4,
+      "expectedStars": 3.8,
+      "desc": "งานขายดีของห้องเลเซอร์ คาดหวังหัวยิงแท้"
+    },
+    {
+      "id": "las_gold",
+      "mode": "laser",
+      "tier": "gold_vip",
+      "name": "คอร์สกล่องทองพรีเมียม · ผิวกระจกสะท้อนแฟลช",
+      "shortName": "กล่องทอง (เลเซอร์)",
+      "price": 10200,
+      "expectedGrade": 5,
+      "expectedStars": 4.4,
+      "desc": "ลูกค้าจับตาหัวยิงเป็นพิเศษ หน้าแดงทีมีเรื่อง"
     }
   ],
   "pitchStyles": [
