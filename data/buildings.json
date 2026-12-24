@@ -53,20 +53,84 @@
     {
       "id": "unit_2_vip",
       "name": "คูหา 2: ศูนย์สกิน VIP",
-      "subtitle": "เร็ว ๆ นี้",
+      "subtitle": "ศูนย์สกิน VIP",
       "unlocked": false,
-      "comingSoon": true,
+      "comingSoon": false,
       "vision": "ห้องเลเซอร์ไฮโซและเลานจ์รับแขก VIP ส่วนตัว",
-      "floors": []
+      "unlockCost": 150000,
+      "signName": "ศูนย์สกิน VIP",
+      "theme": "vip",
+      "perk": "เคส 4 ดาวขึ้นไปได้ทิปเพิ่ม 5% ทันที และเพิ่มอีก 1% ต่อระดับห้องในคูหานี้",
+      "rooms": ["inject_room", "incision_room", "surgery_room", "laser_room", "mask_room", "whiten_room"],
+      "floors": [
+        {
+          "floor": 1,
+          "label": "ชั้น 1",
+          "unlocked": true,
+          "slots": [
+            { "slotId": "u2_f1_s0", "roomType": null, "level": 0 },
+            { "slotId": "u2_f1_s1", "roomType": null, "level": 0 },
+            { "slotId": "u2_f1_s2", "roomType": null, "level": 0 },
+            { "slotId": "u2_f1_s3", "roomType": null, "level": 0 },
+            { "slotId": "u2_f1_s4", "roomType": null, "level": 0 },
+            { "slotId": "u2_f1_s5", "roomType": null, "level": 0 }
+          ]
+        },
+        {
+          "floor": 2,
+          "label": "ชั้น 2",
+          "unlocked": true,
+          "slots": [
+            { "slotId": "u2_f2_s0", "roomType": null, "level": 0 },
+            { "slotId": "u2_f2_s1", "roomType": null, "level": 0 },
+            { "slotId": "u2_f2_s2", "roomType": null, "level": 0 },
+            { "slotId": "u2_f2_s3", "roomType": null, "level": 0 },
+            { "slotId": "u2_f2_s4", "roomType": null, "level": 0 },
+            { "slotId": "u2_f2_s5", "roomType": null, "level": 0 }
+          ]
+        }
+      ]
     },
     {
       "id": "unit_3_agency",
       "name": "คูหา 3: สตูฯ & เอเจนซี่",
-      "subtitle": "เร็ว ๆ นี้",
+      "subtitle": "สตูฯ & เอเจนซี่",
       "unlocked": false,
-      "comingSoon": true,
+      "comingSoon": false,
       "vision": "สตูดิโอปั้นอินฟลูและเอเจนซี่รีวิวครบวงจร",
-      "floors": []
+      "unlockCost": 300000,
+      "signName": "สตูฯ & เอเจนซี่",
+      "theme": "agency",
+      "perk": "ลูกค้ามาเพิ่มวันละ 1 คนทันที และเพิ่มอีก 1 คนทุก 6 ระดับห้องในคูหานี้",
+      "rooms": ["inject_room", "incision_room", "surgery_room", "laser_room", "mask_room", "whiten_room", "pr_office", "photo_studio"],
+      "floors": [
+        {
+          "floor": 1,
+          "label": "ชั้น 1",
+          "unlocked": true,
+          "slots": [
+            { "slotId": "u3_f1_s0", "roomType": null, "level": 0 },
+            { "slotId": "u3_f1_s1", "roomType": null, "level": 0 },
+            { "slotId": "u3_f1_s2", "roomType": null, "level": 0 },
+            { "slotId": "u3_f1_s3", "roomType": null, "level": 0 },
+            { "slotId": "u3_f1_s4", "roomType": null, "level": 0 },
+            { "slotId": "u3_f1_s5", "roomType": null, "level": 0 }
+          ]
+        },
+        {
+          "floor": 2,
+          "label": "ชั้น 2",
+          "unlocked": true,
+          "slots": [
+            { "slotId": "u3_f2_s0", "roomType": null, "level": 0 },
+            { "slotId": "u3_f2_s1", "roomType": null, "level": 0 },
+            { "slotId": "u3_f2_s2", "roomType": null, "level": 0 },
+            { "slotId": "u3_f2_s3", "roomType": null, "level": 0 },
+            { "slotId": "u3_f2_s4", "roomType": null, "level": 0 },
+            { "slotId": "u3_f2_s5", "roomType": null, "level": 0 }
+          ]
+        }
+      ]
     }
   ],
   "roomTypes": {

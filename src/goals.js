@@ -12,7 +12,8 @@ export const BRAG_PATIENCE = 5;
 const BRAND_FROM_DAY = 3;
 
 const MODE_ROOMS = ['inject_room', 'incision_room', 'surgery_room', 'laser_room', 'mask_room', 'whiten_room'];
-export const GOAL_IDS = Object.freeze(['first_case', 'second_room', 'first_hire', 'floor_2', 'floor_3', 'all_rooms', 'room_lv3', 'ten_perfect']);
+export const GOAL_IDS = Object.freeze(['first_case', 'second_room', 'first_hire', 'floor_2', 'floor_3', 'all_rooms', 'room_lv3', 'ten_perfect', 'booth_2', 'booth_3']);
+export const BOOTH_GOALS = Object.freeze({ booth_2: 'unit_2_vip', booth_3: 'unit_3_agency' });
 const REQUEST_IDS = ['mask_room', 'incision_room', 'laser_room', 'stairs_f2', 'surgery_room', 'whiten_room', 'photo_studio', 'stairs_f3', 'pr_office'];
 const STAIRS_FLOOR = { stairs_f2: 1, stairs_f3: 2 };
 
@@ -23,13 +24,16 @@ export function createStory() {
   return { intro: false, goals: [], five: 0, asked: [], last: 0, ask: null, brand: 0 };
 }
 
+const MAIN = 'main_clinic';
+
 function rooms(state) {
-  const main = (state?.buildings || []).find((b) => b.id === 'main_clinic');
-  return (main?.floors || []).flatMap((f) => (f.slots || []).map((s) => ({ floor: f.floor, unlocked: f.unlocked, type: s.roomType, level: s.level })));
+  return (state?.buildings || []).filter((b) => b.id === MAIN || b.unlocked).flatMap((b) => (b.floors || [])
+    .flatMap((f) => (f.slots || []).map((s) => ({ building: b.id, floor: f.floor, unlocked: f.unlocked, type: s.roomType, level: s.level }))));
 }
 
 const owns = (state, type) => rooms(state).some((r) => r.type === type);
-const freeSlots = (state, floor) => rooms(state).filter((r) => r.unlocked && !r.type && (!floor || r.floor === floor)).length;
+// Requests and stairs are about the main clinic
+const freeSlots = (state, floor) => rooms(state).filter((r) => r.building === MAIN && r.unlocked && !r.type && (!floor || r.floor === floor)).length;
 
 /** [now, target] of a goal. */
 function progress(state, id) {
@@ -43,6 +47,8 @@ function progress(state, id) {
     case 'all_rooms': return [new Set(built.map((r) => r.type)).size, MODE_ROOMS.length];
     case 'room_lv3': return [Math.max(0, ...built.map((r) => whole(r.level))), 3];
     case 'ten_perfect': return [whole(state?.story?.five), PERFECT_TARGET];
+    case 'booth_2':
+    case 'booth_3': return [(state?.buildings || []).some((b) => b.id === BOOTH_GOALS[id] && b.unlocked) ? 1 : 0, 1];
     default: return [0, 1];
   }
 }
@@ -85,6 +91,7 @@ function goalCost(state, data, id) {
   if (id === 'first_hire') return min((data?.staff?.roles || []).map((r) => r.hireCost).filter(Boolean));
   if (id === 'floor_2') return types.stairs_f2?.buildCost || 0;
   if (id === 'floor_3') return types.stairs_f3?.buildCost || 0;
+  if (BOOTH_GOALS[id]) return (data?.buildings?.buildings || []).find((b) => b.id === BOOTH_GOALS[id])?.unlockCost || 0;
   return 0;
 }
 
@@ -215,7 +222,7 @@ export function getStairsPlan(state, data, floor) {
   const spec = id && data?.buildings?.roomTypes?.[id];
   if (!spec) return null;
   const from = STAIRS_FLOOR[id];
-  const below = (state.buildings || []).flatMap((b) => b.floors || []).find((f) => f.floor === from);
+  const below = ((state.buildings || []).find((b) => b.id === MAIN)?.floors || []).find((f) => f.floor === from);
   const slot = (below?.slots || []).filter((s) => !s.roomType).pop();
   return { id, spec, from, opens: from + 1, first: from + 1 < floor, slotId: slot?.slotId || null, cost: spec.buildCost, short: missing(state, spec.buildCost) };
 }

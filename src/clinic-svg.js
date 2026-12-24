@@ -194,6 +194,13 @@ function drawLayeredBushPot(parent, cx, baseY, scale = 1, festive = false) {
   parent.appendChild(g);
 }
 
+/** Awning, sign frame and emblem colours of each building. */
+const ROOF_THEMES = Object.freeze({
+  main: { awning: PAL.coral, awningDark: PAL.coralDark, sign: PAL.gold, signLit: PAL.goldBright, badge: PAL.coralSoft, cross: PAL.coral },
+  vip: { awning: '#7C5C92', awningDark: '#583D6C', sign: '#D9B25A', signLit: PAL.goldBright, badge: '#EFE4F4', cross: '#7C5C92' },
+  agency: { awning: '#3F84A8', awningDark: '#2A6080', sign: '#F2A65A', signLit: PAL.goldBright, badge: '#DDEDF5', cross: '#3F84A8' },
+});
+
 /** Sign wording and size that stay inside the 174-unit clear area right of the cross. Wide letters count for more. */
 export function fitSignText(name, floorNum = 1) {
   const widthOf = (text) => [...text].reduce((sum, ch) => {
@@ -215,7 +222,8 @@ export function fitSignText(name, floorNum = 1) {
  * Full-Bleed 390px Clinic Roof + Pastel Gradient Sky + 2-Depth Skyline + Rooftop Props + Awning + Vivid Fairy Lights
  * viewBox="0 0 390 116"
  */
-export function createClinicRoofSvg({ floorNum = 1, lightsUnlocked = false, xmasCount = 0, clinicName = 'คลินิกความงาม' } = {}) {
+export function createClinicRoofSvg({ floorNum = 1, lightsUnlocked = false, xmasCount = 0, clinicName = 'คลินิกความงาม', theme = 'main' } = {}) {
+  const look = ROOF_THEMES[theme] || ROOF_THEMES.main;
   const sign = fitSignText(clinicName, floorNum);
   const isFullLit = Boolean(lightsUnlocked) || xmasCount >= 3;
   const svg = el('svg', {
@@ -335,12 +343,12 @@ export function createClinicRoofSvg({ floorNum = 1, lightsUnlocked = false, xmas
     el('rect', { x: 269, y: 63.5, width: 13, height: 2.5, fill: PAL.frameDark, stroke: 'none' }),
     // Layered warm signboard (multi-tone borderless cardstock)
     softRect(84, 15, 222, 34, PAL.frame, { rx: 4, dx: 2, dy: 2.6, shadowOpacity: 0.16, rim: true }),
-    el('rect', { x: 88, y: 18.5, width: 214, height: 27, rx: 2.5, fill: isFullLit ? PAL.goldBright : PAL.gold, stroke: 'none' }),
+    el('rect', { x: 88, y: 18.5, width: 214, height: 27, rx: 2.5, fill: isFullLit ? look.signLit : look.sign, stroke: 'none' }),
     el('rect', { x: 90.5, y: 21, width: 209, height: 22, rx: 1.8, fill: PAL.cream, stroke: 'none' }),
     // Soft coral medical-beauty cross emblem
-    el('circle', { cx: 106, cy: 32, r: 7.5, fill: PAL.coralSoft, stroke: 'none' }),
-    el('rect', { x: 104.7, y: 27.5, width: 2.6, height: 9, rx: 1.2, fill: PAL.coral, stroke: 'none' }),
-    el('rect', { x: 101.5, y: 30.7, width: 9, height: 2.6, rx: 1.2, fill: PAL.coral, stroke: 'none' }),
+    el('circle', { cx: 106, cy: 32, r: 7.5, fill: look.badge, stroke: 'none' }),
+    el('rect', { x: 104.7, y: 27.5, width: 2.6, height: 9, rx: 1.2, fill: look.cross, stroke: 'none' }),
+    el('rect', { x: 101.5, y: 30.7, width: 9, height: 2.6, rx: 1.2, fill: look.cross, stroke: 'none' }),
     el('text', {
       x: 206,
       y: 36.5,
@@ -381,13 +389,13 @@ export function createClinicRoofSvg({ floorNum = 1, lightsUnlocked = false, xmas
     // Underside darker fold lip
     awning.appendChild(el('path', {
       d: `M${sx} 77h${stripeW}v15.5a12.2 6.5 0 0 1-${stripeW} 0z`,
-      fill: isCoral ? PAL.coralDark : '#E2D6C3',
+      fill: isCoral ? look.awningDark : '#E2D6C3',
       stroke: 'none',
     }));
     // Main awning panel
     awning.appendChild(el('path', {
       d: `M${sx} 76h${stripeW}v14a12.2 6.2 0 0 1-${stripeW} 0z`,
-      fill: isCoral ? PAL.coral : PAL.cream,
+      fill: isCoral ? look.awning : PAL.cream,
       stroke: 'none',
     }));
     // Subtle sunlit top sheen

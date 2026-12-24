@@ -402,6 +402,50 @@ body {
   padding: 2px 4px;
 }
 
+/* Takes the place of the Christmas line while a booth is on screen */
+.booth-banner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  color: #FFFDF8;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.55;
+}
+
+.booth-banner.is-vip {
+  background: #583D6C;
+}
+
+.booth-banner.is-agency {
+  background: #2A6080;
+}
+
+.booth-banner svg {
+  flex-shrink: 0;
+  color: #FFD662;
+}
+
+.booth-banner-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.booth-banner-level {
+  flex-shrink: 0;
+  font-size: 11px;
+}
+
+.booth-pic {
+  flex-shrink: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  line-height: 0;
+}
+
 .district-soon {
   padding: 0 8px;
   border-radius: 6px;

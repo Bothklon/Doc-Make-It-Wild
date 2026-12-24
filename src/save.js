@@ -14,6 +14,7 @@ import {
   createInitialState,
   createEmptyStock,
   normalizeClinicName,
+  slotIdPrefix,
   safeNum,
   clamp,
 } from './engine.js';
@@ -138,13 +139,14 @@ export function normalizeState(raw, data = null) {
 
   const buildings = Array.isArray(raw.buildings) && raw.buildings.length > 0
     ? raw.buildings.map((b, idx) => {
-      const fallbackB = base.buildings[idx] || base.buildings[0];
+      const fallbackB = base.buildings.find((x) => x.id === b?.id) || base.buildings[idx] || base.buildings[0];
+      const id = String(b?.id || fallbackB?.id || `b_${idx}`);
       return {
-        id: String(b?.id || fallbackB?.id || `b_${idx}`),
+        id,
         name: String(b?.name || fallbackB?.name || 'ตึกคลินิก'),
-        subtitle: String(b?.subtitle || fallbackB?.subtitle || ''),
+        subtitle: String(fallbackB?.subtitle || b?.subtitle || ''),
         unlocked: Boolean(b?.unlocked),
-        comingSoon: Boolean(b?.comingSoon),
+        comingSoon: Boolean(fallbackB?.comingSoon), // saves from before the booths opened still say "soon"
         vision: String(b?.vision || fallbackB?.vision || ''),
         floors: Array.isArray(b?.floors)
           ? b.floors.map((f, fIdx) => ({
@@ -153,7 +155,7 @@ export function normalizeState(raw, data = null) {
             unlocked: Boolean(f?.unlocked),
             slots: Array.isArray(f?.slots)
               ? f.slots.map((s, sIdx) => ({
-                slotId: String(s?.slotId || `f${fIdx + 1}_s${sIdx}`),
+                slotId: String(s?.slotId || `${slotIdPrefix(id)}f${fIdx + 1}_s${sIdx}`),
                 roomType: s?.roomType ? String(s.roomType) : null,
                 level: Math.max(0, Math.min(3, Math.floor(safeNum(s?.level, 0)))),
               }))
@@ -172,7 +174,8 @@ export function normalizeState(raw, data = null) {
       if (b.floors.some((x) => x.slots.some((s) => s.roomType === `stairs_f${f.floor}`))) f.unlocked = true;
     }
   }
-  const openFloors = (buildings.find((b) => b.id === 'main_clinic') || buildings[0]).floors.filter((f) => f.unlocked).map((f) => f.floor);
+  const activeBuilding = buildings.find((b) => b.id === raw.activeBuildingId && b.unlocked) || buildings.find((b) => b.id === 'main_clinic') || buildings[0];
+  const openFloors = activeBuilding.floors.filter((f) => f.unlocked).map((f) => f.floor);
   const wantedFloor = clamp(Math.floor(safeNum(raw.activeFloor, 1)), 1, 3);
 
   const out = {
@@ -190,7 +193,7 @@ export function normalizeState(raw, data = null) {
     reputation: Number(clamp(safeNum(raw.reputation, base.reputation), 1.0, 5.0).toFixed(2)),
     pageRisk: clamp(Math.round(safeNum(raw.pageRisk, base.pageRisk)), 0, 100),
     inspectRisk: clamp(Math.round(safeNum(raw.inspectRisk, base.inspectRisk)), 0, 100),
-    activeBuildingId: typeof raw.activeBuildingId === 'string' ? raw.activeBuildingId : 'main_clinic',
+    activeBuildingId: activeBuilding.id,
     activeFloor: openFloors.includes(wantedFloor) ? wantedFloor : 1,
     buildings,
     stock,
@@ -271,13 +274,20 @@ export function serializeState(state) {
     for (const key of ['archetypeId', 'lookSeed']) if (rec[key] === null) delete rec[key];
   }
   for (const rec of clean.delayedReviews) if (!rec.claim) delete rec.claim;
+  // The excuse on screen is always worded again from the trait (getStaffExcuseLine)
+  for (const rec of clean.pendingReviews) if (rec.staffTrait) delete rec.staffExcuse;
   // Names of the buildings come from data/buildings.json, and an empty slot says nothing beyond its place
   for (const b of clean.buildings) {
     for (const key of ['name', 'subtitle', 'vision']) delete b[key];
+    for (const key of ['unlocked', 'comingSoon']) if (!b[key]) delete b[key];
+    if (!b.unlocked && b.id !== 'main_clinic') { // a booth that is not bought yet is empty
+      delete b.floors;
+      continue;
+    }
     b.floors.forEach((f, fIdx) => {
       if (f.label === `ชั้น ${fIdx + 1}`) delete f.label;
       f.slots.forEach((s, sIdx) => {
-        if (s.slotId === `f${fIdx + 1}_s${sIdx}`) delete s.slotId;
+        if (s.slotId === `${slotIdPrefix(b.id)}f${fIdx + 1}_s${sIdx}`) delete s.slotId;
         if (s.roomType === null) delete s.roomType;
         if (s.level === 0) delete s.level;
       });

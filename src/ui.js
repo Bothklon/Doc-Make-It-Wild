@@ -87,6 +87,9 @@ import {
   getReviewView,
   getRiskGauges,
   getRoomLimit,
+  getBoothPerk,
+  isRoomAllowedIn,
+  unlockBuilding,
 } from './engine.js';
 import { exportSaveCode, importSaveCode, clearSave } from './save.js';
 import { createCloudPanel, cloudStatusText } from './cloud-ui.js';
@@ -114,7 +117,7 @@ import {
   getCurrentGoal,
   getGoals,
   getGoalText,
-  getLastSlotHint, getStairsPlan,
+  BOOTH_GOALS, getLastSlotHint, getStairsPlan,
   getPendingRequest,
   getRequestReaction,
   getRequester,
@@ -613,10 +616,9 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
 
     const shortDistrictLabel = (b) => {
       if (b.id === 'main_clinic') return 'ตึกหลัก';
-      if (b.id === 'unit_2_vip') return 'คูหา 2';
-      if (b.id === 'unit_3_agency') return 'คูหา 3';
-      return b.name;
+      return boothLabel(b.id) || b.name;
     };
+    const booth = building?.id === 'main_clinic' ? null : boothSpec(building?.id);
 
     // 1. District switcher bar (3 equal columns fitting 390px cleanly, no horizontal scroll)
     const districtBar = h('div', { class: 'district-bar', role: 'tablist', 'aria-label': 'ย่านคลินิกความงาม' }, (state.buildings || []).map((b) => h('button', {
@@ -626,16 +628,17 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
       onClick: () => {
         audio.play('click');
         if (!b.unlocked) {
-          showToast(`เร็ว ๆ นี้ · ${b.name}: ${b.vision || 'เปิดให้ขยายย่านในแพตช์ถัดไป'}`);
+          openBoothSheet(b.id);
           return;
         }
+        if (state.activeBuildingId !== b.id) state.activeFloor = 1;
         state.activeBuildingId = b.id;
         render();
       },
     }, [
       b.unlocked ? createIcon('clinic', 14) : null,
       h('span', { class: 'district-pill-label', text: shortDistrictLabel(b) }),
-      b.unlocked ? null : h('span', { class: 'district-soon', text: 'เร็ว ๆ นี้' }),
+      b.unlocked ? null : h('span', { class: 'district-soon', text: fmtMoney(boothSpec(b.id)?.unlockCost || 0) }),
     ])));
 
     // 2. Christmas mission banner (exact 3 dots matching christmasDone / 3, 1-2 lines, no orphan wrap)
@@ -696,7 +699,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     const activeFloorObj = floors.find((f) => f.floor === state.activeFloor) || floors[0];
     const activeFloorNum = activeFloorObj?.floor || 1;
     const floorBuildCosts = Object.values(data?.buildings?.roomTypes || {})
-      .filter((r) => r.buildCost > 0 && (!r.allowedFloors || r.allowedFloors.includes(activeFloorNum)))
+      .filter((r) => r.buildCost > 0 && (!r.allowedFloors || r.allowedFloors.includes(activeFloorNum)) && isRoomAllowedIn(data, building?.id, r.id))
       .map((r) => r.buildCost);
     const minBuildCost = floorBuildCosts.length > 0 ? Math.min(...floorBuildCosts) : 3000;
 
@@ -806,7 +809,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     // with each row's compact floor flag tab sitting ABOVE its own row (0px overlap).
     const getRowLabel = (floorNum, rowIdx) => {
       if (rowIdx === 0) return `F${floorNum}`;
-      if (floorNum === 1) return `ต่อเติม ${rowIdx}`;
+      if (floorNum === 1 && !booth) return `ต่อเติม ${rowIdx}`;
       return rowIdx === 1 ? `F${floorNum} · กลาง` : `F${floorNum} · บน`;
     };
     for (let rowIdx = rowTargets.length - 1; rowIdx >= 0; rowIdx -= 1) {
@@ -833,16 +836,16 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
 
     const buildingShell = h('section', {
       class: `clinic-building-shell ${xmasLit ? 'lights-unlocked' : ''}`,
-      'aria-label': `ตึกคลินิก ชั้น ${activeFloorNum}`,
+      'aria-label': `${booth ? shortDistrictLabel(building) : 'ตึกคลินิก'} ชั้น ${activeFloorNum}`,
     }, [
       h('div', { class: 'clinic-roof-wrap' }, [
-        createClinicRoofSvg({ floorNum: activeFloorNum, lightsUnlocked: xmasLit, xmasCount, clinicName: getClinicName(state) }),
+        createClinicRoofSvg({ floorNum: activeFloorNum, lightsUnlocked: xmasLit, xmasCount, clinicName: booth?.signName || getClinicName(state), theme: booth?.theme }),
       ]),
       h('div', { class: 'clinic-facade-body' }, [
         grid,
       ]),
       h('div', { class: 'clinic-street-wrap' }, [
-        createClinicStreetSvg({ lightsUnlocked: xmasLit, entrance: activeFloorNum === 1 }),
+        createClinicStreetSvg({ lightsUnlocked: xmasLit, entrance: activeFloorNum === 1 && !booth }),
       ]),
     ]);
 
@@ -877,7 +880,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
 
     const hubStack = h('div', { class: 'clinic-hub-stack' }, [
       districtBar,
-      xmasBanner,
+      booth ? createBoothBanner(booth) : xmasBanner,
       createGoalCard(),
       floorBar,
       buildingShell,
@@ -888,6 +891,49 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
   }
 
   /* ==================== GOALS & ROOM REQUESTS ==================== */
+
+  const boothSpec = (id) => (data?.buildings?.buildings || []).find((b) => b.id === id && b.unlockCost > 0) || null;
+  const boothLabel = (id) => ({ unit_2_vip: 'คูหา 2', unit_3_agency: 'คูหา 3' }[id] || '');
+  const floorLabel = (buildingId, floor) => [boothLabel(buildingId), `ชั้น ${floor}`].filter(Boolean).join(' ');
+
+  /** What this booth earns right now, on the line where the main clinic shows the Christmas mission. */
+  function createBoothBanner(booth) {
+    const perk = getBoothPerk(state, booth.id);
+    return h('div', { class: `booth-banner is-${booth.theme}`, 'data-booth-perk': booth.id }, [
+      createIcon('star', 16),
+      h('span', { class: 'booth-banner-text', text: perk.tipPct ? `เคส 4 ดาวขึ้นไป ทิปเพิ่ม ${perk.tipPct}%` : `ลูกค้ามาเพิ่มวันละ ${perk.extraClients} คน` }),
+      h('span', { class: 'booth-banner-level', text: `ระดับห้อง ${perk.levels}/${perk.maxLevels}` }),
+    ]);
+  }
+
+  /** Tapping a booth that is not bought yet: what it is, what it gives, and one button that opens it. */
+  function openBoothSheet(id) {
+    const spec = boothSpec(id);
+    if (!spec) return;
+    const short = Math.max(0, spec.unlockCost - state.cash);
+    openStaffSheet(`เปิด${boothLabel(id)}`, [h('div', { class: 'story-sheet', 'data-booth-sheet': id }, [
+      h('div', { class: 'booth-pic' }, [createClinicRoofSvg({ clinicName: spec.signName, theme: spec.theme })]),
+      h('div', { class: 'story-goal' }, [createIcon('clinic', 18), h('span', { text: 'ได้ 2 ชั้น 12 ช่องห้อง ใช้ได้เลย ไม่ต้องสร้างบันได' })]),
+      h('div', { class: 'staff-desc', text: spec.perk }),
+      short ? h('div', { class: 'stairs-short', text: shortOf(short) }) : null,
+      h('button', {
+        type: 'button',
+        class: 'btn btn-primary paper-press story-go',
+        'data-act': 'open-booth',
+        disabled: short > 0,
+        text: `เปิดเลย ${fmtMoney(spec.unlockCost)}`,
+        onClick: () => {
+          const res = unlockBuilding(state, data, id);
+          modalEl.close();
+          if (!res.ok) { audio.play('deny'); showToast('เปิดคูหานี้ไม่ได้'); return; }
+          audio.play('fanfare');
+          persist();
+          showToast(`${boothLabel(id)}เปิดแล้ว แตะช่องว่างสร้างห้องแรกได้เลย`);
+          render();
+        },
+      }),
+    ])]);
+  }
 
   // Goals and requests that are about stairs, and the floor they open
   const STAIRS_TO = Object.freeze({ floor_2: 2, floor_3: 3, stairs_f2: 2, stairs_f3: 3 });
@@ -1068,6 +1114,13 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
         text: 'ไปสร้าง',
         onClick: () => { audio.play('click'); openStairsSheet(STAIRS_TO[g.id]); },
       }) : null,
+      !g.done && BOOTH_GOALS[g.id] ? h('button', {
+        type: 'button',
+        class: 'btn btn-secondary goal-build paper-press',
+        'data-goal-build': g.id,
+        text: 'ดูคูหา',
+        onClick: () => { audio.play('click'); openBoothSheet(BOOTH_GOALS[g.id]); },
+      }) : null,
     ])))]);
   }
 
@@ -1147,7 +1200,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
   function createClientFlowLine(flow, short) {
     let why = '';
     if (flow.lostToPage > 0) why = `เพจแฉไล่ไป ${flow.lostToPage}`;
-    else if (flow.limit < 7) why = 'ชื่อเสียงขึ้น คนมาเพิ่ม';
+    else if (flow.extraClients > 0) why = `เอเจนซี่พามา ${flow.extraClients}`;
+    else if (flow.walkIns < 7) why = 'ชื่อเสียงขึ้น คนมาเพิ่ม';
     const count = flow.left > 0 ? `เหลือ ${flow.left} จาก ${flow.limit} คน` : `วันนี้ครบ ${flow.limit} คน`;
     return h('span', { class: 'client-flow-line', 'data-client-flow': `${flow.left}/${flow.limit}`, text: short || !why ? count : `${count} · ${why}` });
   }
@@ -2840,7 +2894,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
       .map((tid) => (data?.supplies?.tricks || []).find((t) => t.id === tid)?.shortName)
       .filter(Boolean);
 
-    const bonusTotal = Number(res.vipTip || 0) + Number(res.fixBonus || 0) + Number(res.matchTip || 0);
+    const bonusTotal = Number(res.vipTip || 0) + Number(res.fixBonus || 0) + Number(res.matchTip || 0) + Number(res.boothTip || 0);
     const revenue = Number.isFinite(Number(res.revenue))
       ? Number(res.revenue)
       : (Number(res.agreedPrice || 0) + bonusTotal);
@@ -3092,11 +3146,13 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
   });
 
   function openBuildModal(floorNum, slot) {
+    const buildingId = getActiveBuilding(state)?.id;
+    const inMain = buildingId === 'main_clinic';
     const roomTypes = Object.values(data?.buildings?.roomTypes || {}).filter(
-      (r) => r.buildCost > 0 && (!r.allowedFloors || r.allowedFloors.includes(floorNum))
+      (r) => r.buildCost > 0 && (!r.allowedFloors || r.allowedFloors.includes(floorNum)) && isRoomAllowedIn(data, buildingId, r.id)
     );
     // Stairs that are still missing go on top, stairs that stand already leave the list
-    const stairs = getStairsPlan(state, data, floorNum + 1);
+    const stairs = inMain ? getStairsPlan(state, data, floorNum + 1) : null;
     const rows = [...roomTypes.filter((r) => r.id === stairs?.id), ...roomTypes.filter((r) => !r.unlocksFloor)];
     const list = h('div', { class: 'build-modal-list' }, rows.map((r) => {
       const limit = getRoomLimit(state, data, r.id);
@@ -3117,8 +3173,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
       ]),
       ]);
     }));
-    const hint = getLastSlotHint(state, data, floorNum);
-    openModal(`ขยายห้อง · ชั้น ${floorNum}`, [hint ? h('div', { class: 'build-last-slot' }, [createIcon('alert', 16), h('span', { text: hint })]) : null, list].filter(Boolean));
+    const hint = inMain ? getLastSlotHint(state, data, floorNum) : '';
+    openModal(`ขยายห้อง · ${floorLabel(buildingId, floorNum)}`, [hint ? h('div', { class: 'build-last-slot' }, [createIcon('alert', 16), h('span', { text: hint })]) : null, list].filter(Boolean));
   }
 
   function describeFullRoom(limit) {
@@ -3149,7 +3205,12 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     const plan = getStairsPlan(state, data, floor);
     if (!plan) return;
     const { spec, from } = plan;
-    const slots = (state.buildings?.[0]?.floors || []).find((f) => f.floor === from)?.slots || [];
+    if (state.activeBuildingId !== 'main_clinic') { // stairs belong to the main clinic
+      state.activeBuildingId = 'main_clinic';
+      state.activeFloor = from;
+      render();
+    }
+    const slots = (getActiveBuilding(state)?.floors || []).find((f) => f.floor === from)?.slots || [];
     // No free slot: offer the rooms whose refund still leaves enough money for the stairs
     const swaps = plan.slotId ? [] : slots
       .map((slot) => ({ slot, room: data.buildings.roomTypes[slot.roomType], check: canDemolishRoom(state, data, from, slot.slotId) }))
@@ -3268,7 +3329,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     const { refund } = canDemolishRoom(state, data, floorNum, slot.slotId);
     openStaffSheet(thenBuild ? 'ยืนยันเปลี่ยนห้อง' : 'ยืนยันรื้อห้อง', [
       h('div', { class: 'staff-fire-sheet', 'data-demolish-sheet': slot.slotId }, [
-        h('div', { class: 'staff-name', text: `${spec.name} Lv.${slot.level} · ชั้น ${floorNum}` }),
+        h('div', { class: 'staff-name', text: `${spec.name} Lv.${slot.level} · ${floorLabel(state.activeBuildingId, floorNum)}` }),
         h('div', { class: 'staff-desc', text: `ได้เงินคืน ${fmtMoney(refund)} (ครึ่งหนึ่งของค่าสร้างและค่าอัปเกรด)` }),
         h('div', { class: 'staff-desc', text: 'ระดับห้องหายไป แต่ของในตู้ยายังอยู่ครบ' }),
         thenBuild ? h('div', { class: 'staff-desc', text: 'ห้องเดิมถูกรื้อก่อน แล้วค่อยเลือกห้องใหม่' }) : null,
@@ -3303,7 +3364,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
 
   function openMoveStaffModal(member, onDone) {
     const roomTypes = data?.buildings?.roomTypes || {};
-    const label = (t) => `${roomTypes[t.roomType]?.shortName || 'ห้อง'} Lv.${t.level} · ชั้น ${t.floor}`;
+    const label = (t) => `${roomTypes[t.roomType]?.shortName || 'ห้อง'} Lv.${t.level} · ${floorLabel(t.buildingId, t.floor)}`;
     openStaffSheet(`ย้าย${member.name}ไปห้องไหน`, [
       h('div', { class: 'staff-move-list', 'data-move-sheet': member.id }, getStaffMoveTargets(state, data, member.id).map((t) => h('button', {
         type: 'button',

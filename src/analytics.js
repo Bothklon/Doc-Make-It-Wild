@@ -35,6 +35,8 @@ export const EVENTS = Object.freeze({
   'build-photo_studio': 'สร้างสตูดิโอถ่ายภาพ',
   'build-stairs_f2': 'เปิดชั้น 2',
   'build-stairs_f3': 'เปิดชั้น 3',
+  'booth-2': 'เปิดคูหา 2',
+  'booth-3': 'เปิดคูหา 3',
   'cloud-save': 'ใช้เซฟออนไลน์',
 });
 
@@ -45,7 +47,9 @@ function snapshot(state) {
       for (const s of f?.slots || []) if (s?.roomType) rooms[s.roomType] = (rooms[s.roomType] || 0) + 1;
     }
   }
+  const isOpen = (id) => (state?.buildings || []).some((b) => b?.id === id && b.unlocked);
   return {
+    booths: [isOpen('unit_2_vip') && 'booth-2', isOpen('unit_3_agency') && 'booth-3'].filter(Boolean),
     day: Number(state?.day) || 1,
     cases: Number(state?.stats?.casesDone) || 0,
     result: state?.lastResult || null,
@@ -111,6 +115,7 @@ export function createPlayTracker(count, state, { hasSave = false } = {}) {
       if (last.cases > prev.cases && last.result && last.result !== prev.result) count(`case-${last.result.mode}`);
       for (const mark of DAY_MARKS) if (prev.day < mark && last.day >= mark) count(`day-${mark}`);
       for (const [type, n] of Object.entries(last.rooms)) if (n > (prev.rooms[type] || 0)) count(`build-${type}`);
+      for (const booth of last.booths) if (!prev.booths.includes(booth)) count(booth);
     },
   };
 }

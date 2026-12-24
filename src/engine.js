@@ -21,7 +21,7 @@ import { BRAG_PATIENCE, createStory, isBragDay, takeReturningRequest } from './g
 
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
-export const GAME_VERSION = '0.4.5';
+export const GAME_VERSION = '0.4.6';
 export const SAVE_VERSION = 1;
 export const DEFAULT_CLINIC_NAME = 'คลินิกความงาม';
 export const MAX_CLINIC_NAME_LENGTH = 30;
@@ -100,6 +100,27 @@ function nextId(state, prefix) {
   return `${prefix}_${state.seq}`;
 }
 
+/** Slot ids are unique over the whole clinic, so every booth carries its own prefix. */
+export function slotIdPrefix(buildingId) {
+  return { unit_2_vip: 'u2_', unit_3_agency: 'u3_' }[buildingId] || '';
+}
+
+function createBooth(id, name) {
+  return {
+    id,
+    name,
+    subtitle: '',
+    unlocked: false,
+    comingSoon: false,
+    floors: [1, 2].map((floor) => ({
+      floor,
+      label: `ชั้น ${floor}`,
+      unlocked: true,
+      slots: [0, 1, 2, 3, 4, 5].map((i) => ({ slotId: `${slotIdPrefix(id)}f${floor}_s${i}`, roomType: null, level: 0 })),
+    })),
+  };
+}
+
 function cloneBuildings(buildingsData) {
   if (!buildingsData?.buildings) {
     return [
@@ -144,8 +165,8 @@ function cloneBuildings(buildingsData) {
           },
         ],
       },
-      { id: 'unit_2_vip', name: 'คูหา 2: ศูนย์สกิน VIP', subtitle: 'เร็ว ๆ นี้', unlocked: false, comingSoon: true, floors: [] },
-      { id: 'unit_3_agency', name: 'คูหา 3: สตูฯ & เอเจนซี่', subtitle: 'เร็ว ๆ นี้', unlocked: false, comingSoon: true, floors: [] },
+      createBooth('unit_2_vip', 'คูหา 2: ศูนย์สกิน VIP'),
+      createBooth('unit_3_agency', 'คูหา 3: สตูฯ & เอเจนซี่'),
     ];
   }
   return buildingsData.buildings.map((b) => ({
@@ -274,16 +295,58 @@ export function getActiveBuilding(state) {
   return list.find((b) => b.id === state.activeBuildingId) || list[0] || null;
 }
 
-export function getAllSlots(state, buildingId = 'main_clinic') {
-  const b = (state?.buildings || []).find((x) => x.id === buildingId);
-  if (!b) return [];
+/** Slots of one building, or of every building the player owns (main clinic first). */
+export function getAllSlots(state, buildingId = null) {
   const out = [];
-  for (const f of b.floors || []) {
-    for (const s of f.slots || []) {
-      out.push({ floor: f.floor, unlocked: f.unlocked, slot: s });
+  for (const b of state?.buildings || []) {
+    if (buildingId ? b.id !== buildingId : (!b.unlocked && b.id !== 'main_clinic')) continue;
+    for (const f of b.floors || []) {
+      for (const s of f.slots || []) {
+        out.push({ buildingId: b.id, floor: f.floor, unlocked: f.unlocked, slot: s });
+      }
     }
   }
   return out;
+}
+
+const BOOTH_TIP_BASE = 5; // percent of the price
+const BOOTH_LEVELS_PER_CLIENT = 6;
+
+/** What the two booths give right now. Every room level inside a booth makes it stronger. */
+export function getBoothPerk(state, buildingId) {
+  const booth = (state?.buildings || []).find((b) => b.id === buildingId);
+  const slots = booth ? getAllSlots(state, buildingId) : [];
+  const levels = slots.reduce((sum, x) => sum + (x.slot.roomType ? safeNum(x.slot.level, 0) : 0), 0);
+  const open = Boolean(booth?.unlocked);
+  return {
+    open,
+    levels: open ? levels : 0,
+    maxLevels: slots.length * 3,
+    tipPct: open && buildingId === 'unit_2_vip' ? BOOTH_TIP_BASE + levels : 0,
+    extraClients: open && buildingId === 'unit_3_agency' ? 1 + Math.floor(levels / BOOTH_LEVELS_PER_CLIENT) : 0,
+  };
+}
+
+/** Buys a booth. Both floors are ready at once, no stairs needed. */
+export function unlockBuilding(state, data, buildingId) {
+  const spec = (data?.buildings?.buildings || []).find((b) => b.id === buildingId);
+  const building = (state?.buildings || []).find((b) => b.id === buildingId);
+  if (!spec || !building || !(safeNum(spec.unlockCost, 0) > 0)) return { ok: false, error: 'UNKNOWN_BUILDING' };
+  if (building.unlocked) return { ok: false, error: 'ALREADY_OPEN' };
+  const cost = Math.round(spec.unlockCost);
+  if (state.cash < cost) return { ok: false, error: 'INSUFFICIENT_CASH', needed: cost };
+  state.cash = Math.round(state.cash - cost);
+  building.unlocked = true;
+  building.comingSoon = false;
+  state.activeBuildingId = buildingId;
+  state.activeFloor = 1;
+  return { ok: true, cost };
+}
+
+/** May this room stand in this building? The main clinic takes everything. */
+export function isRoomAllowedIn(data, buildingId, roomType) {
+  const list = (data?.buildings?.buildings || []).find((b) => b.id === buildingId)?.rooms;
+  return !Array.isArray(list) || list.includes(roomType);
 }
 
 export function getMaxRoomLevelForMode(state, mode) {
@@ -315,10 +378,10 @@ export function getRoomLevel(state, roomType) {
   return maxLv;
 }
 
-/** How many rooms of a type stand, the limit, and whether all of them are at Lv.3. */
-export function getRoomLimit(state, data, roomType) {
+/** How many rooms of a type stand in this building, its limit, and whether all of them are at Lv.3. */
+export function getRoomLimit(state, data, roomType, buildingId = getActiveBuilding(state)?.id) {
   const max = safeNum(data?.buildings?.roomTypes?.[roomType]?.maxCount, 1);
-  const built = getAllSlots(state).filter((x) => x.slot.roomType === roomType);
+  const built = getAllSlots(state, buildingId).filter((x) => x.slot.roomType === roomType);
   const full = built.length >= max;
   return { count: built.length, max, full, maxed: full && built.every((x) => safeNum(x.slot.level, 1) >= 3) };
 }
@@ -333,10 +396,11 @@ export function buildRoom(state, data, floorNum, slotId, roomType) {
   if (Array.isArray(spec.allowedFloors) && !spec.allowedFloors.includes(floorNum)) {
     return { ok: false, error: 'FLOOR_NOT_ALLOWED' };
   }
+  if (!isRoomAllowedIn(data, building.id, roomType)) return { ok: false, error: 'BUILDING_NOT_ALLOWED' };
   const slot = (floor.slots || []).find((s) => s.slotId === slotId);
   if (!slot) return { ok: false, error: 'SLOT_NOT_FOUND' };
   if (slot.roomType) return { ok: false, error: 'SLOT_OCCUPIED' };
-  if (countRoomsOfType(state, roomType) >= safeNum(spec.maxCount, 1)) {
+  if (getRoomLimit(state, data, roomType, building.id).full) {
     return { ok: false, error: 'MAX_ROOM_COUNT_REACHED' };
   }
   const cost = Math.max(0, Math.round(safeNum(spec.buildCost, 0)));
@@ -431,6 +495,7 @@ export function getStaffMoveTargets(state, data, staffId) {
   return getAllSlots(state)
     .filter((x) => x.slot.slotId !== member.slotId && role.assignedRoomTypes.includes(x.slot.roomType))
     .map((x) => ({
+      buildingId: x.buildingId,
       floor: x.floor,
       slotId: x.slot.slotId,
       roomType: x.slot.roomType,
@@ -525,14 +590,16 @@ function getUnlockedAltModes(client, unlockedModes) {
   return (Array.isArray(client?.altModes) ? client.altModes : []).filter((m) => unlockedModes.includes(m));
 }
 
-/** How many walk-in clients come today: a good name brings more people, an angry page sends some away. */
+/** How many walk-in clients come today: a good name and the agency booth bring more people, an angry page sends some away. */
 export function getClientFlow(state) {
   const reputation = clamp(safeNum(state?.reputation, 3.8), 1, 5);
   const pageRisk = clamp(safeNum(state?.pageRisk, 0), 0, 100);
   const lostToPage = pageRisk >= 75 ? 2 : (pageRisk >= PAGE_WARN_RISK ? 1 : 0);
-  const limit = Math.max(3, 2 + Math.floor(reputation) - lostToPage);
+  const { extraClients } = getBoothPerk(state, 'unit_3_agency');
+  const walkIns = Math.max(3, 2 + Math.floor(reputation) - lostToPage);
+  const limit = walkIns + extraClients;
   const seen = Math.max(0, Math.floor(safeNum(state?.clientsToday, 0)));
-  return { limit, seen, left: Math.max(0, limit - seen), lostToPage };
+  return { limit, seen, left: Math.max(0, limit - seen), lostToPage, extraClients, walkIns };
 }
 
 /** Points added to the chance that a client says yes. Zero around the starting reputation with a quiet page. */
@@ -1720,7 +1787,8 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
   const fixBonus = isFixJob && stars >= 4 ? 800 : 0;
   const vipTip = client?.tier === 'vip' && stars >= 4 ? 1200 : (stars === 5 ? 450 : 0);
   const matchTip = !isFixJob && stars >= 4 ? getMatchTip(activeCase.agreedPrice, loadout.gradeNum, activeCase.expectedGrade) : 0;
-  const revenue = activeCase.agreedPrice + vipTip + fixBonus + matchTip;
+  const boothTip = !isFixJob && stars >= 4 ? Math.round((activeCase.agreedPrice * getBoothPerk(state, 'unit_2_vip').tipPct) / 100) : 0;
+  const revenue = activeCase.agreedPrice + vipTip + fixBonus + matchTip + boothTip;
   const effectiveCost = Math.max(80, Math.round(safeNum(loadout.effectiveCost, defaultUnitCost)));
   const flatFees = Math.max(0, Math.round(safeNum(loadout.flatFees, 0)));
   const profit = revenue - effectiveCost;
@@ -1903,6 +1971,7 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
     vipTip,
     fixBonus,
     matchTip,
+    boothTip,
     revenue,
     cashDelta: revenue,
     profit,

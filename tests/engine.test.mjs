@@ -137,7 +137,7 @@ test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () 
   const a = createInitialState(20261225, data);
   const b = createInitialState(20261225, data);
   assert.deepEqual(a, b);
-  assert.equal(a.gameVersion, '0.4.5');
+  assert.equal(a.gameVersion, '0.4.6');
   assert.equal(GAME_TITLE, 'หมอ....ทำหน้าให้มันส์หน่อย');
   assert.equal(GAME_TITLE_EN, 'Doc, Make It Wild!');
   assert.ok(Number.isFinite(a.cash) && a.cash > 0);
@@ -453,15 +453,15 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   const sw = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
-  assert.equal(pkg.version, '0.4.5');
-  assert.equal(ver.version, '0.4.5');
-  assert.equal(wn.version, '0.4.5');
-  assert.equal(GAME_VERSION, '0.4.5');
-  assert.ok(html.includes('content="0.4.5"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.4.5'"));
-  assert.equal(ver.cache, 'dmiw-v0.4.5');
-  assert.equal(wn.cache, 'dmiw-v0.4.5');
-  assert.ok(html.includes('?v=0.4.5'));
+  assert.equal(pkg.version, '0.4.6');
+  assert.equal(ver.version, '0.4.6');
+  assert.equal(wn.version, '0.4.6');
+  assert.equal(GAME_VERSION, '0.4.6');
+  assert.ok(html.includes('content="0.4.6"'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.4.6'"));
+  assert.equal(ver.cache, 'dmiw-v0.4.6');
+  assert.equal(wn.cache, 'dmiw-v0.4.6');
+  assert.ok(html.includes('?v=0.4.6'));
   assert.ok(sw.includes('./src/clinic-svg.js'));
   assert.ok(sw.includes('./src/dialogue.js'));
   assert.ok(sw.includes('./src/character-gen.js'));
@@ -567,7 +567,7 @@ test('13. v0.1.4-r3 bottom-up F1 row labels above each row, OPEN door clearance,
   assert.ok(uiSrc.includes("'data-f1-row': isStreetRow && activeFloorNum === 1 ? 'true' : 'false'"));
   assert.ok(uiSrc.includes('room-row-head'));
   assert.ok(uiSrc.includes('room-foundation-beam'));
-  assert.ok(uiSrc.includes('if (floorNum === 1) return `ต่อเติม ${rowIdx}`;'));
+  assert.ok(uiSrc.includes('if (floorNum === 1 && !booth) return `ต่อเติม ${rowIdx}`;'));
   assert.equal(uiSrc.includes('room-slab-street'), false);
   assert.equal(uiSrc.includes("h('div', { class: 'clinic-lintel-bar' }"), false);
 
@@ -2113,18 +2113,20 @@ test('42. a save with every list full, new fields included, stays under 60,000 b
   s.delayedReviews = Array.from({ length: 30 }, (_, i) => ({ id: `dly_${1000 + i}`, dueDay: 100, ...who, gradeName: 'ของแท้คลินิกมาตรฐาน', courseName: 'มาตรฐาน (ผ่าตัด)', severity: 'medium', mode: 'incision' }));
   s.pendingReviews = Array.from({ length: 12 }, (_, i) => ({ ...makePending({ id: `pnd_${1000 + i}`, staffExcuse: longestExcuse }), ...who }));
   s.clinicName = 'ก'.repeat(MAX_CLINIC_NAME_LENGTH);
-  // Every slot on all three floors taken, and a deep stock
-  s.buildings[0].floors.forEach((f) => { f.unlocked = true; f.slots.forEach((x) => { if (!x.roomType) Object.assign(x, { roomType: 'incision_room', level: 3 }); }); });
+  // Every slot of all three buildings taken, and a deep stock
+  s.buildings.forEach((b) => { b.unlocked = true; });
+  s.buildings.flatMap((b) => b.floors).forEach((f) => { f.unlocked = true; f.slots.forEach((x) => { if (!x.roomType) Object.assign(x, { roomType: 'incision_room', level: 3 }); }); });
   Object.values(s.stock).forEach((box) => Object.keys(box).forEach((g) => { box[g] = 999; }));
   s.cash = 999999999;
   s.story = { intro: true, goals: [...GOAL_IDS], five: 99999, asked: data.goals.requests.map((r) => r.id).filter((id) => id !== 'incision_room'), last: 9999, ask: { id: 'incision_room', day: 9999, nudge: 9999 } };
   s.activeConsult.askId = 'incision_room';
   s.lastResult.askId = 'incision_room';
-  s.staff = Array.from({ length: 20 }, (_, i) => ({ id: `stf_${1000 + i}`, name: 'หมอแชมป์', roleId: 'clinic_sales', roleName: data.staff.roles.map((r) => r.name).sort((a, b) => b.length - a.length)[0], slotId: 'f1_s1', roomType: 'incision_room', traitId: 'cheap_swapper', traitName: 'แอบสับของถูก', weeklyWage: 9999 }));
+  s.staff = Array.from({ length: 20 }, (_, i) => ({ id: `stf_${1000 + i}`, name: 'หมอแชมป์', roleId: 'clinic_sales', roleName: data.staff.roles.map((r) => r.name).sort((a, b) => b.length - a.length)[0], slotId: 'u3_f1_s1', roomType: 'incision_room', traitId: 'cheap_swapper', traitName: 'แอบสับของถูก', weeklyWage: 9999 }));
   const out = normalizeState(JSON.parse(JSON.stringify(s)), data);
   assert.deepEqual([out.album.length, out.reviews.length, out.delayedReviews.length, out.pendingReviews.length, out.staff.length], [24, 30, 20, 12, 16]);
   // Names are written once and come back on load
   const loaded = importSaveCode(exportSaveCode(s), data).state;
+  for (const rec of out.pendingReviews) delete rec.staffExcuse; // worded again from the trait on screen
   for (const list of ['album', 'delayedReviews', 'pendingReviews', 'reviews']) assert.deepEqual(loaded[list], out[list], list);
   const bytes = getSaveByteLength(s);
   t.diagnostic(`full-cap save ${bytes} bytes`);
@@ -2742,4 +2744,74 @@ test('69. room limit: count, full and maxed match what buildRoom allows', () => 
   assert.deepEqual(engine.getRoomLimit(s, data, 'photo_studio'), { count: 1, max: 1, full: true, maxed: false });
   free.level = 3;
   assert.equal(engine.getRoomLimit(s, data, 'photo_studio').maxed, true);
+});
+
+test('70. booths: bought once with real money, 12 slots each, own room limits, no stairs or counter', () => {
+  const s = createInitialState(70, data);
+  s.cash = 149999;
+  assert.equal(engine.unlockBuilding(s, data, 'unit_2_vip').error, 'INSUFFICIENT_CASH');
+  assert.equal(engine.unlockBuilding(s, data, 'main_clinic').ok, false);
+  assert.equal(s.activeBuildingId, 'main_clinic');
+  s.cash = 2000000;
+  assert.equal(engine.unlockBuilding(s, data, 'unit_2_vip').cost, 150000);
+  assert.equal(engine.unlockBuilding(s, data, 'unit_3_agency').cost, 300000);
+  assert.equal(engine.unlockBuilding(s, data, 'unit_3_agency').error, 'ALREADY_OPEN');
+  assert.equal(s.cash, 1550000);
+  const ids = s.buildings.flatMap((b) => b.floors).flatMap((f) => f.slots).map((x) => x.slotId);
+  assert.equal(new Set(ids).size, 18 + 12 + 12);
+  s.activeBuildingId = 'unit_2_vip';
+  for (const id of ['stairs_f2', 'pr_office', 'photo_studio', 'counter']) assert.equal(buildRoom(s, data, 1, 'u2_f1_s0', id).ok, false, id);
+  // The main clinic already has one injection room; the booth has its own limit of two
+  assert.equal(buildRoom(s, data, 1, 'u2_f1_s0', 'inject_room').ok, true);
+  assert.equal(buildRoom(s, data, 2, 'u2_f2_s0', 'inject_room').ok, true);
+  assert.equal(buildRoom(s, data, 2, 'u2_f2_s1', 'inject_room').error, 'MAX_ROOM_COUNT_REACHED');
+  s.activeBuildingId = 'main_clinic';
+  assert.equal(engine.getRoomLimit(s, data, 'inject_room').count, 1);
+  s.activeBuildingId = 'unit_3_agency';
+  assert.equal(buildRoom(s, data, 1, 'u3_f1_s0', 'pr_office').ok, true);
+  // A treatment room, its doctor and the goal text work from a booth as well
+  assert.equal(hireStaff(s, data, 'junior_doc', 'u2_f1_s0').member.slotId, 'u2_f1_s0');
+  assert.equal(engine.getRoomOccupancy(s).u2_f1_s0.staff.roleId, 'junior_doc');
+  assert.ok(engine.getStaffMoveTargets(s, data, s.staff[0].id).some((t) => t.buildingId === 'main_clinic'));
+});
+
+test('71. booth perks: tip and extra clients follow the room levels and are nothing before the booth is bought', () => {
+  const s = createInitialState(71, data);
+  const before = engine.getClientFlow(s).limit;
+  assert.deepEqual([engine.getBoothPerk(s, 'unit_2_vip').tipPct, engine.getBoothPerk(s, 'unit_3_agency').extraClients], [0, 0]);
+  s.cash = 1000000;
+  engine.unlockBuilding(s, data, 'unit_2_vip');
+  engine.unlockBuilding(s, data, 'unit_3_agency');
+  assert.equal(engine.getBoothPerk(s, 'unit_2_vip').tipPct, 5);
+  assert.equal(engine.getClientFlow(s).limit, before + 1);
+  for (const b of s.buildings.slice(1)) for (const x of b.floors.flatMap((f) => f.slots)) Object.assign(x, { roomType: 'laser_room', level: 3 });
+  assert.equal(engine.getBoothPerk(s, 'unit_2_vip').tipPct, 41);
+  assert.equal(engine.getClientFlow(s).limit, before + 7);
+  // The tip is paid on a good case, never on a bad one
+  const good = playCase(s, 'cli_office_bride', 'inject', 5, 'clinic_std', []);
+  const last = s.lastResult;
+  assert.equal(last.boothTip, last.stars >= 4 ? Math.round(last.agreedPrice * 0.41) : 0);
+  assert.equal(last.revenue, last.agreedPrice + last.vipTip + last.fixBonus + last.matchTip + last.boothTip);
+  playCase(s, 'cli_office_bride', 'inject', 1, 'clinic_std', []);
+  assert.equal(s.lastResult.boothTip, 0);
+  assert.ok(good !== null);
+});
+
+test('72. saves from before the booths: they arrive closed with 12 slots, bought ones come back complete', () => {
+  const s = createAllModesState(72);
+  const old = JSON.parse(JSON.stringify(s));
+  for (const b of old.buildings.slice(1)) Object.assign(b, { unlocked: false, comingSoon: true, subtitle: 'เร็ว ๆ นี้', floors: [] });
+  old.activeBuildingId = 'unit_2_vip';
+  const loaded = normalizeState(old, data);
+  assert.equal(loaded.activeBuildingId, 'main_clinic');
+  assert.deepEqual(loaded.buildings, s.buildings);
+  assert.deepEqual(loaded.buildings[0], old.buildings[0]);
+  loaded.cash = 900000;
+  engine.unlockBuilding(loaded, data, 'unit_3_agency');
+  loaded.activeFloor = 2;
+  buildRoom(loaded, data, 2, 'u3_f2_s3', 'whiten_room');
+  for (const again of [importSaveCode(exportSaveCode(loaded), data).state, importSaveCode(exportSaveCode(loaded)).state]) {
+    assert.deepEqual(again.buildings.map((b) => [b.id, b.unlocked, b.floors]), loaded.buildings.map((b) => [b.id, b.unlocked, b.floors]));
+    assert.deepEqual([again.activeBuildingId, again.activeFloor], ['unit_3_agency', 2]);
+  }
 });
