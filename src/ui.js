@@ -327,7 +327,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
           type: 'button',
           class: 'icon-btn paper-press',
           'aria-label': audio.isMuted() ? 'เปิดเสียง' : 'ปิดเสียง',
-          onClick: () => { audio.toggleMute(); renderHud(); },
+          onClick: () => { audio.toggleMute(); audio.play('click'); renderHud(); },
         }, [createIcon(audio.isMuted() ? 'soundOff' : 'soundOn', 18)]),
         h('button', {
           type: 'button',
@@ -414,6 +414,18 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
             openSettingsModal();
           },
         }, [createIcon('settings', 18), h('span', { text: 'ตั้งค่า/เซฟ' })]),
+        h('button', {
+          type: 'button',
+          class: 'header-menu-item paper-press',
+          role: 'menuitem',
+          'data-menu-item': 'support',
+          onClick: () => {
+            audio.play('click');
+            headerMenuOpen = false;
+            renderHud();
+            openSupportModal();
+          },
+        }, [createIcon('coffee', 18), h('span', { text: 'เลี้ยงกาแฟผู้พัฒนา' })]),
       ]);
       hudEl.append(backdrop, popover);
     }
@@ -816,7 +828,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
         class: 'btn btn-primary paper-press clinic-main-cta',
         'data-act': dayIsFull ? 'next-day' : (unfinished ? 'resume-case' : 'start-consult'),
         onClick: () => {
-          audio.play('click');
+          if (!dayIsFull) audio.play('click');
           if (dayIsFull) startNextDay();
           else enterConsultScene();
         },
@@ -850,6 +862,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
 
   function startNextDay() {
     const res = advanceDay(state, data);
+    audio.play('newDay');
     nextClientWalksIn = true;
     tapGuard.arm();
     persist();
@@ -1596,6 +1609,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
         showToast('วันนี้รับลูกค้าครบแล้ว กดขึ้นวันใหม่เพื่อรับเพิ่ม');
         return;
       }
+      audio.play('doorbell');
     }
     consultPitchOpen = false;
     const mode = state.activeConsult?.mode || 'inject';
@@ -1682,7 +1696,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
         onClick: () => {
           const res = inspectClue(state, data, p.clueId);
           if (res.ok) {
-            audio.play('tap');
+            audio.play('clue');
             persist();
             showToast(`จับพิรุธได้: ${res.clue.label}`);
             render();
@@ -1788,7 +1802,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
           'data-topic-secret': t.secretOnly ? 'true' : 'false',
           onClick: () => {
             const res = askConsultTopic(state, data, t.id);
-            audio.play(res.walkedOut ? 'oops' : 'click');
+            audio.play(res.walkedOut ? 'oops' : 'talk', { seed: state.activeConsult?.lookSeed });
             persist();
             render();
           },
@@ -2151,7 +2165,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
           'data-act': 'emergency-buy',
           onClick: () => {
             const r = buySupply(state, data, mode, 'clinic_std', 1, true);
-            if (!r.ok) { showToast('เงินสดไม่พอสั่งของด่วน'); return; }
+            if (!r.ok) { audio.play('deny'); showToast('เงินสดไม่พอสั่งของด่วน'); return; }
             audio.play('coin');
             selectedGradeId = 'clinic_std';
             useMysteryCrate = false;
@@ -2302,6 +2316,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
             useMystery: useMysteryCrate,
           });
           if (!r.ok) {
+            audio.play('deny');
             showToast('ของเกรดนี้หมดสต็อก กด "สั่งแท้ด่วน +1" หรือเลือกเกรดอื่น');
             return;
           }
@@ -2309,7 +2324,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
           if (r.loadout.boxCaught) {
             audio.play('boxCheck');
           } else {
-            audio.play('click');
+            audio.play('glove');
           }
           scene = 'minigame';
           persist();
@@ -2443,7 +2458,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
       onComplete: (scoreObj) => {
         const res = completeProcedure(state, data, scoreObj);
         if (res.ok) {
-          audio.play(res.result.stars >= 4 ? 'fanfare' : 'oops');
+          audio.play({ 5: 'fanfare', 4: 'good', 3: 'meh' }[res.result.stars] || 'fail');
           scene = 'result';
           persist();
           render();
@@ -2702,7 +2717,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
             'data-excuse-id': ex.id,
             onClick: () => {
               const out = applyExcuse(state, data, ex.id);
-              audio.play(out.outcome?.success ? 'click' : 'oops');
+              audio.play(out.outcome?.success ? 'good' : 'oops');
               persist();
               render();
             },
@@ -2827,10 +2842,11 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
         onClick: () => {
           const res = buildRoom(state, data, floorNum, slot.slotId, r.id);
           if (!res.ok) {
+            audio.play('deny');
             showToast(res.error === 'INSUFFICIENT_CASH' ? 'เงินร้านไม่พอสร้างห้องนี้' : 'สร้างห้องนี้ไม่ได้ (อาจครบจำนวนสูงสุดแล้ว)');
             return;
           }
-          audio.play('coin');
+          audio.play('build');
           persist();
           modalEl.close();
           showToast(res.unlockedFloor ? `สร้าง ${r.name} และเปิดชั้น ${res.unlockedFloor} แล้ว!` : `สร้าง ${r.name} เรียบร้อย!`);
@@ -2859,8 +2875,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
           text: `อัปเกรดเป็น Lv.${slot.level + 1} (${fmtMoney(upCost)})`,
           onClick: () => {
             const res = upgradeRoom(state, data, floorNum, slot.slotId);
-            if (!res.ok) { showToast('เงินร้านไม่พออัปเกรด'); return; }
-            audio.play('fanfare');
+            if (!res.ok) { audio.play('deny'); showToast('เงินร้านไม่พออัปเกรด'); return; }
+            audio.play('build');
             persist();
             modalEl.close();
             showToast(res.unlockedSecretLab ? 'อัปเกรด Lv.3 สำเร็จ! ปลดล็อกสูตรลับโหมดนี้แล้ว!' : `อัปเกรดเป็น Lv.${res.slot.level} เรียบร้อย!`);
@@ -2945,7 +2961,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
               const res = demolishRoom(state, data, floorNum, slot.slotId);
               modalEl.close();
               if (!res.ok) { showToast(res.message || 'รื้อห้องนี้ไม่ได้'); return; }
-              audio.play('coin');
+              audio.play('demolish');
               persist();
               showToast(`รื้อ${spec.name}แล้ว ได้เงินคืน ${fmtMoney(res.refund)}`);
               render();
@@ -3208,8 +3224,6 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
           cloud?.forget();
         },
       }),
-      h('h3', { class: 'section-title', text: 'สนับสนุนผู้พัฒนา (Bothklon)' }),
-      h('img', { src: './donate-qr.jpg', alt: 'QR สนับสนุนผู้พัฒนา Bothklon', class: 'donate-img' }),
     ];
     openModal('บัญชี & เซฟออนไลน์', body.filter(Boolean));
     askAboutCloud();
@@ -3281,17 +3295,40 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
         type: 'button',
         class: 'btn btn-secondary paper-press',
         style: 'width:100%;margin:8px 0;',
-        text: audio.isMuted() ? 'เสียงเอฟเฟกต์: ปิดอยู่ (แตะเพื่อเปิด)' : 'เสียงเอฟเฟกต์: เปิดอยู่ (แตะเพื่อปิด)',
+        'data-act': 'toggle-sound',
+        text: audio.isMuted() ? 'เสียงทั้งหมด: ปิดอยู่ (แตะเพื่อเปิด)' : 'เสียงทั้งหมด: เปิดอยู่ (แตะเพื่อปิด)',
         onClick: () => {
           audio.toggleMute();
+          audio.play('click');
           openSettingsModal();
           renderHud();
+        },
+      }),
+      audio.isMuted() ? null : h('button', {
+        type: 'button',
+        class: 'btn btn-secondary paper-press',
+        style: 'width:100%;margin:0 0 8px;',
+        'data-act': 'toggle-music',
+        text: audio.isMusicOff() ? 'เพลงพื้นหลัง: ปิดอยู่ (แตะเพื่อเปิด)' : 'เพลงพื้นหลัง: เปิดอยู่ (แตะเพื่อปิด)',
+        onClick: () => {
+          audio.toggleMusic();
+          audio.play('click');
+          openSettingsModal();
         },
       }),
       h('div', { class: 'paper-card', style: 'margin:8px 0;' }, [
         h('div', { class: 'card-top', text: whatsNew.title || `อัปเดต v${GAME_VERSION}` }),
         ...(whatsNew.highlights || []).map((line) => h('div', { class: 'card-sub', text: `• ${line}` })),
       ]),
+      h('button', {
+        type: 'button',
+        class: 'btn btn-secondary paper-press support-open',
+        'data-act': 'open-support',
+        onClick: () => {
+          audio.play('click');
+          openSupportModal();
+        },
+      }, [createIcon('coffee', 18), h('span', { text: 'เลี้ยงกาแฟผู้พัฒนา' })]),
       h('button', {
         type: 'button',
         class: 'btn btn-coral paper-press',
@@ -3304,7 +3341,18 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
         },
       }),
     ];
-    openModal('ตั้งค่า & บันทึกรุ่น', body);
+    openModal('ตั้งค่า & บันทึกรุ่น', body.filter(Boolean));
+  }
+
+  /** Voluntary tip for the developer. Same PromptPay QR as Nosy Landlord: Full House, nothing in the game depends on it. */
+  function openSupportModal() {
+    openModal('เลี้ยงกาแฟผู้พัฒนา', [
+      h('p', { class: 'support-text', text: 'เกมนี้เล่นฟรีทุกส่วน ถ้าชอบ เลี้ยงกาแฟ Bothklon สักแก้วได้ตามสะดวก' }),
+      h('img', { src: './donate-qr.jpg', alt: 'QR พร้อมเพย์ เลี้ยงกาแฟผู้พัฒนา Bothklon', class: 'donate-img', width: 2360, height: 2328 }),
+      h('p', { class: 'support-text', text: 'เล่นบนมือถือ: บันทึกรูป QR หรือกดค้างที่รูป แล้วเปิดแอปธนาคารสแกนจากอัลบั้ม' }),
+      h('a', { class: 'btn btn-primary paper-press support-save', href: './donate-qr.jpg', download: 'bothklon-promptpay-qr.jpg', 'data-act': 'save-support-qr', text: 'บันทึกรูป QR' }),
+      h('p', { class: 'support-text support-note', text: 'นี่คือการโอนเงินจริงและสมัครใจ ไม่มีผลกับเงินหรือของในเกม เช็กชื่อผู้รับในแอปธนาคารก่อนโอนทุกครั้ง' }),
+    ]);
   }
 
   function openGuideModal() {
@@ -3341,6 +3389,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     const view = `${scene}:${consultPitchOpen}:${state.activeConsult?.lookSeed ?? ''}`;
     if (shownView && view !== shownView) tapGuard.arm();
     shownView = view;
+    audio.setScene(scene);
     cleanupVisitors();
     renderHud();
     renderDock();

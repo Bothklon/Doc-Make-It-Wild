@@ -148,7 +148,7 @@ body {
   top: 52px;
   right: 10px;
   z-index: 40;
-  width: 184px;
+  width: 208px;
   background: var(--card-paper);
   border: 2px solid var(--border-ink);
   border-radius: 12px;
@@ -3241,6 +3241,24 @@ body {
   border: 2px solid var(--border-ink);
   display: block;
   margin: 8px auto;
+  -webkit-touch-callout: default;
+}
+
+.support-text {
+  margin: 8px 0;
+  font-size: 15px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.support-note { font-size: 14px; }
+
+.support-open,
+.support-save {
+  width: 100%;
+  margin: 8px 0;
+  text-decoration: none;
+  box-sizing: border-box;
 }
 
 .section-title {

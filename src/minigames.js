@@ -657,7 +657,7 @@ export function mountMinigame(container, {
         curTarget.side
       );
 
-      if (onSound) onSound(tier === 'miss' ? 'oops' : 'tap');
+      if (onSound) onSound(tier === 'miss' ? 'oops' : tier === 'perfect' ? 'perfect' : 'tap');
       setExpr(pose.expression);
       if (exprResetTimer) clearTimeout(exprResetTimer);
       exprResetTimer = setTimeout(() => {
@@ -837,6 +837,7 @@ export function mountMinigame(container, {
       stylusGroup.setAttribute('transform', `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`);
 
       const offLane = minDistToWaypoints(pt) > corridorWidth * 0.95;
+      if (onSound) onSound('trace');
       tracePath.setAttribute('stroke', offLane ? '#E89B54' : '#3E8A79');
       if (!offLane && samples.length - lastSparkIdx >= 6) {
         lastSparkIdx = samples.length;
@@ -919,6 +920,7 @@ export function mountMinigame(container, {
       zone = next;
       setStatus(HINTS[next]);
       setExpr(next === 'hot' ? 'awkward' : 'neutral');
+      if (next === 'hot' && onSound) onSound('hot');
     };
     const clearedCount = () => spots.filter((s) => s.rubbed >= 1).length;
     const averageCleared = () => spots.reduce((sum, s) => sum + s.rubbed, 0) / total;
@@ -960,6 +962,7 @@ export function mountMinigame(container, {
       placeHandpiece(bx, by);
 
       if (firing && isOnFace(pt)) {
+        if (onSound) onSound('laser');
         // Standing still heats about five times faster than a steady rub
         const still = 1 - clamp(speed / 65, 0, 1);
         heat += (0.13 + still * 0.49) * heatMult * dt;
@@ -984,6 +987,7 @@ export function mountMinigame(container, {
       if (heat >= 1) {
         setStatus('ร้อนเกิน! หน้าแดงเป็นกุ้งแล้ว');
         setExpr('annoyed');
+        if (onSound) onSound('sizzle');
         endWith(true, 700);
         return false;
       }
@@ -1086,6 +1090,7 @@ export function mountMinigame(container, {
     let lastNow = 0;
     let ending = false;
     let shownStatus = '';
+    let greenRung = false;
 
     const say = (text) => {
       if (text === shownStatus) return;
@@ -1109,6 +1114,7 @@ export function mountMinigame(container, {
       const result = scoreMaskSpread({ covered: averageCovered(), peelDelta: outside / 0.16, browOff }, { scoreBonus });
       liftSheet(-46);
       sheet.setAttribute('opacity', '0.9');
+      if (onSound) onSound(browOff ? 'browOff' : 'peel');
       if (browOff) {
         svg.appendChild(createMaskBrowScrap(166, 74, gradeId, -10));
         say('แห้งเกิน! คิ้วติดมากับมาสก์แล้ว');
@@ -1155,6 +1161,8 @@ export function mountMinigame(container, {
       } else {
         dry = Math.min(1, dry + (dt / 3.6) * (1 - LOCK));
         if (isGreen()) {
+          if (!greenRung && onSound) onSound('ready');
+          greenRung = true;
           say('เขียวแล้ว! แตะแล้วลากขึ้นเพื่อลอก');
           setExpr('happy');
         } else if (dry < green[0]) {
@@ -1181,6 +1189,7 @@ export function mountMinigame(container, {
       for (const p of patches) {
         if (p.done >= 1 || !near(p)) continue;
         p.done = Math.min(1, p.done + moved / SPREAD_DISTANCE);
+        if (onSound) onSound('smear');
         p.node.setAttribute('opacity', (0.14 + p.done * 0.86).toFixed(2));
         if (p.done >= 1 && onSound) onSound('tap');
       }

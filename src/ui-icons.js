@@ -93,6 +93,13 @@ const ICONS = {
       sEl('path', { d: 'M7.5 17.5 C8.5 14.5 15.5 14.5 16.5 17.5', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round' })
     );
   },
+  coffee: (g) => {
+    g.append(
+      sEl('path', { d: 'M16.5 10.5 H18 C21.2 10.5 21.2 16 18 16 H16', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round' }),
+      sEl('path', { d: 'M4.5 9 H17 V15.5 C17 18 15.5 19.5 13 19.5 H8.5 C6 19.5 4.5 18 4.5 15.5 Z', fill: '#E8B04B', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linejoin': 'round' }),
+      sEl('path', { d: 'M8.5 6.5 V4 M13 6.5 V4', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round' })
+    );
+  },
   sparkle: (g) => {
     g.append(
       sEl('path', { d: 'M12 2.5 L14.4 9.6 L21.5 12 L14.4 14.4 L12 21.5 L9.6 14.4 L2.5 12 L9.6 9.6 Z', fill: '#E8B04B' }),
