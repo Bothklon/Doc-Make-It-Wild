@@ -17,10 +17,11 @@ import {
   formatDialogue,
   inferModeFromCourseName,
 } from './dialogue.js';
+import { createStory, takeReturningRequest } from './goals.js';
 
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
-export const GAME_VERSION = '0.4.2';
+export const GAME_VERSION = '0.4.3';
 export const SAVE_VERSION = 1;
 export const DEFAULT_CLINIC_NAME = 'คลินิกความงาม';
 export const MAX_CLINIC_NAME_LENGTH = 30;
@@ -244,6 +245,7 @@ export function createInitialState(seed = 20261225, data = null) {
     dailyRepDeal: null,
     seenRepDealDay: 0,
     clientsToday: 0,
+    story: createStory(),
     stats: {
       casesDone: 0,
       perfectCases: 0,
@@ -550,7 +552,9 @@ export function startConsult(state, data, preferredClientId = null, { gender = n
   }
 
   const unlockedModes = getUnlockedModes(state);
-  let chosen = preferredClientId ? getClientById(data, preferredClientId) : null;
+  // Someone who asked for a room comes first once it is ready. No dice, so other clinics play out as before.
+  const returning = preferredClientId ? null : takeReturningRequest(state, data);
+  let chosen = preferredClientId ? getClientById(data, preferredClientId) : (returning?.client || null);
 
   if (!chosen) {
     // Prioritize eligible clients whose mode is unlocked; fallback to all clients
@@ -568,12 +572,14 @@ export function startConsult(state, data, preferredClientId = null, { gender = n
   const altModes = getUnlockedAltModes(chosen, unlockedModes);
   const preferredOpen = unlockedModes.includes(chosen.preferredMode);
   // The dice only roll when both rooms exist, so clinics without a laser or mask room play out exactly as before
-  const takesAlt = altModes.length > 0 && (!preferredOpen || (!preferredClientId && nextRng(state) < ALT_MODE_CHANCE));
+  const rolls = !preferredClientId && !returning;
+  const takesAlt = altModes.length > 0 && (!preferredOpen || (rolls && nextRng(state) < ALT_MODE_CHANCE));
   // One more roll only when the guest can pick between several
-  const altMode = takesAlt && altModes.length > 1 && !preferredClientId ? altModes[nextInt(state, 0, altModes.length - 1)] : altModes[0];
-  const effectiveMode = takesAlt
+  const altMode = takesAlt && altModes.length > 1 && rolls ? altModes[nextInt(state, 0, altModes.length - 1)] : altModes[0];
+  const askedMode = MODES.find((m) => returning?.request.id === `${m}_room`);
+  const effectiveMode = askedMode || (takesAlt
     ? altMode
-    : (preferredOpen ? chosen.preferredMode : (unlockedModes[0] || 'inject'));
+    : (preferredOpen ? chosen.preferredMode : (unlockedModes[0] || 'inject')));
 
   const revealedSecrets = [];
   const salesStaff = (state.staff || []).filter((s) => s.roleId === 'clinic_sales');
@@ -584,8 +590,13 @@ export function startConsult(state, data, preferredClientId = null, { gender = n
     }
   }
 
-  const spawnSeed = deriveSeed(nextInt(state, 1, 0x7fffffff), `consult:${chosen.id}`);
-  const appearance = pickClientAppearance(chosen, data?.archetypes, spawnSeed, state.recentSpawnKeys, { gender });
+  const appearance = returning?.appearance || pickClientAppearance(
+    chosen,
+    data?.archetypes,
+    deriveSeed(nextInt(state, 1, 0x7fffffff), `consult:${chosen.id}`),
+    state.recentSpawnKeys,
+    { gender }
+  );
   if (!appearance.isFixedHero) {
     state.recentSpawnKeys = pushRecentSpawnKeys(
       state.recentSpawnKeys,
@@ -613,8 +624,10 @@ export function startConsult(state, data, preferredClientId = null, { gender = n
     consultExpression: 'neutral',
     walkedOut: false,
     ...(appearance.isFixedHero ? {} : genderField({ gender })),
+    ...(returning ? { askId: returning.request.id } : {}),
   };
   const client = localizeClient(data, state.activeConsult, chosen);
+  if (returning) client.openingLine = formatClientLine(data, state.activeConsult, returning.request.back);
   state.activeConsult.lastReply = client.openingLine;
   state.activeConsult.lastDialogue = client.openingLine;
   state.activeCase = null;
@@ -811,6 +824,7 @@ export function pitchCourse(state, data, courseId, pitchStyleId = 'direct') {
     loadout: null,
     fixingPendingId: null,
     ...genderField(consult),
+    ...(consult.askId ? { askId: consult.askId } : {}),
   };
   state.activeConsult = null;
 
@@ -1653,6 +1667,10 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
   state.stats.casesDone += 1;
   state.stats.totalRevenue += revenue;
   state.stats.totalProfit += profit;
+  if (stars >= 5) {
+    state.story ||= createStory();
+    state.story.five += 1;
+  }
   if (stars >= 4) state.stats.perfectCases += 1;
   if (stars <= 2) state.stats.funnyFails += 1;
   if (isFixJob && stars >= 4) state.stats.staffFixedCases += 1;
@@ -1848,6 +1866,7 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
     christmasJustUnlocked,
     isFixJob,
     ...genderField(activeCase),
+    ...(activeCase.askId ? { askId: activeCase.askId } : {}),
   };
 
   state.lastResult = result;

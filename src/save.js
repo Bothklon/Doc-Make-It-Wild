@@ -17,6 +17,7 @@ import {
   safeNum,
   clamp,
 } from './engine.js';
+import { normalizeStory } from './goals.js';
 
 export const STORAGE_PREFIX = 'dmiw_';
 export const SAVE_KEY = `${STORAGE_PREFIX}save_v1`;
@@ -257,6 +258,7 @@ export function normalizeState(raw, data = null) {
       staffFixedCases: Math.max(0, Math.floor(safeNum(raw.stats?.staffFixedCases, 0))),
     },
   };
+  out.story = normalizeStory(raw.story, out);
 
   return out;
 }

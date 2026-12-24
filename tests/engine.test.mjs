@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 import * as engine from '../src/engine.js';
 import { serializeState } from '../src/save.js';
+import { GOAL_IDS } from '../src/goals.js';
 import { createTapRule } from '../src/tap-guard.js';
 import { loadDataInNode } from '../src/data-store.js';
 import {
@@ -135,7 +136,7 @@ test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () 
   const a = createInitialState(20261225, data);
   const b = createInitialState(20261225, data);
   assert.deepEqual(a, b);
-  assert.equal(a.gameVersion, '0.4.2');
+  assert.equal(a.gameVersion, '0.4.3');
   assert.equal(GAME_TITLE, 'หมอ....ทำหน้าให้มันส์หน่อย');
   assert.equal(GAME_TITLE_EN, 'Doc, Make It Wild!');
   assert.ok(Number.isFinite(a.cash) && a.cash > 0);
@@ -451,15 +452,15 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   const sw = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
-  assert.equal(pkg.version, '0.4.2');
-  assert.equal(ver.version, '0.4.2');
-  assert.equal(wn.version, '0.4.2');
-  assert.equal(GAME_VERSION, '0.4.2');
-  assert.ok(html.includes('content="0.4.2"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.4.2'"));
-  assert.equal(ver.cache, 'dmiw-v0.4.2');
-  assert.equal(wn.cache, 'dmiw-v0.4.2');
-  assert.ok(html.includes('?v=0.4.2'));
+  assert.equal(pkg.version, '0.4.3');
+  assert.equal(ver.version, '0.4.3');
+  assert.equal(wn.version, '0.4.3');
+  assert.equal(GAME_VERSION, '0.4.3');
+  assert.ok(html.includes('content="0.4.3"'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.4.3'"));
+  assert.equal(ver.cache, 'dmiw-v0.4.3');
+  assert.equal(wn.cache, 'dmiw-v0.4.3');
+  assert.ok(html.includes('?v=0.4.3'));
   assert.ok(sw.includes('./src/clinic-svg.js'));
   assert.ok(sw.includes('./src/dialogue.js'));
   assert.ok(sw.includes('./src/character-gen.js'));
@@ -2115,6 +2116,9 @@ test('42. a save with every list full, new fields included, stays under 60,000 b
   s.buildings[0].floors.forEach((f) => { f.unlocked = true; f.slots.forEach((x) => { if (!x.roomType) Object.assign(x, { roomType: 'incision_room', level: 3 }); }); });
   Object.values(s.stock).forEach((box) => Object.keys(box).forEach((g) => { box[g] = 999; }));
   s.cash = 999999999;
+  s.story = { intro: true, goals: [...GOAL_IDS], five: 99999, asked: data.goals.requests.map((r) => r.id).filter((id) => id !== 'incision_room'), last: 9999, ask: { id: 'incision_room', day: 9999, nudge: 9999 } };
+  s.activeConsult.askId = 'incision_room';
+  s.lastResult.askId = 'incision_room';
   s.staff = Array.from({ length: 20 }, (_, i) => ({ id: `stf_${1000 + i}`, name: 'หมอแชมป์', roleId: 'clinic_sales', roleName: data.staff.roles.map((r) => r.name).sort((a, b) => b.length - a.length)[0], slotId: 'f1_s1', roomType: 'incision_room', traitId: 'cheap_swapper', traitName: 'แอบสับของถูก', weeklyWage: 9999 }));
   const out = normalizeState(JSON.parse(JSON.stringify(s)), data);
   assert.deepEqual([out.album.length, out.reviews.length, out.delayedReviews.length, out.pendingReviews.length, out.staff.length], [24, 30, 20, 12, 16]);

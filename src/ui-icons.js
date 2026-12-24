@@ -121,6 +121,9 @@ const ICONS = {
       sEl('path', { d: 'M8.5 11 V8 C8.5 6 10 4.5 12 4.5 C14 4.5 15.5 6 15.5 8 V11', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8 })
     );
   },
+  check: (g) => {
+    g.appendChild(sEl('path', { d: 'M5 12.5 L10 17.5 L19 7', fill: 'none', stroke: 'currentColor', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+  },
   back: (g) => {
     g.appendChild(sEl('path', { d: 'M15 5 L8 12 L15 19', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
   },

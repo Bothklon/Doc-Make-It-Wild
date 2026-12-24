@@ -107,6 +107,19 @@ import { LASER_SPOTS, createLaserSpot, createLaserResultFaceSvg, createLaserHead
 import { createMaskResultFaceSvg, createMaskIconSvg } from './mask-svg.js';
 import { mountMinigame, getActiveRafCount } from './minigames.js';
 import { GUIDE_SECTIONS } from './guide.js';
+import {
+  acceptRequest,
+  getCurrentGoal,
+  getGoals,
+  getGoalText,
+  getLastSlotHint, getStairsPlan,
+  getPendingRequest,
+  getRequestReaction,
+  getRequester,
+  getVisitor,
+  remindRequest,
+  settleGoals,
+} from './goals.js';
 
 /** Stock icon of one grade. The laser room uses laser heads and the mask room jars instead of boxes. */
 function createSupplyIcon(gradeId, opts, mode) {
@@ -214,9 +227,11 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     onEnd: (how) => {
       if (how === 'skip') showToast('ดูบทสอนอีกครั้งได้ที่ เมนู > คู่มือการเล่น');
       onCoachEnd?.(how);
+      if (scene === 'hub') render(); // people may come and ask for rooms now
     },
   });
   modalEl?.addEventListener('close', () => {
+    if (!modalEl.open) modalEl.classList.remove('staff-modal'); // a new sheet may already be open
     tapGuard.arm();
     askAboutCloud();
   });
@@ -525,6 +540,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
         activeTab = 'clinic';
         render();
         sceneRoot.scrollTop = 0;
+        openOpeningSheet();
         askAboutCloud();
       },
     }, [
@@ -640,21 +656,22 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
 
     // 3. Floor switcher + next day button
     const floors = building?.floors || [];
+    const nextFloor = floors.find((f) => !f.unlocked)?.floor;
     const floorBar = h('div', { class: 'floor-bar' }, [
       h('div', { class: 'floor-tabs' }, floors.map((f) => h('button', {
         type: 'button',
-        class: `floor-btn paper-press ${state.activeFloor === f.floor ? 'active' : ''} ${f.unlocked ? '' : 'is-locked'}`,
-        'aria-label': f.unlocked ? f.label : `${f.label} (ล็อก)`,
+        class: `floor-btn paper-press ${state.activeFloor === f.floor ? 'active' : ''} ${f.unlocked ? '' : 'is-locked'} ${f.floor === nextFloor ? 'is-next' : ''}`,
+        'aria-label': f.unlocked ? f.label : `${f.label} (ยังไม่เปิด แตะเพื่อสร้างบันได)`,
         onClick: () => {
           audio.play('click');
           if (!f.unlocked) {
-            showToast(`สร้าง "บันไดชั้น ${f.floor}" บนชั้น ${f.floor - 1} ก่อนเพื่อเปิดชั้น ${f.floor}`);
+            openStairsSheet(f.floor);
             return;
           }
           state.activeFloor = f.floor;
           render();
         },
-      }, [h('span', { text: f.label }), f.unlocked ? null : createLockIcon()]))),
+      }, [h('span', { text: f.floor === nextFloor ? `+ ${f.label}` : f.label }), f.unlocked || f.floor === nextFloor ? null : createLockIcon()]))),
       h('button', {
         type: 'button',
         class: 'btn btn-secondary paper-press',
@@ -852,6 +869,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     const hubStack = h('div', { class: 'clinic-hub-stack' }, [
       districtBar,
       xmasBanner,
+      createGoalCard(),
       floorBar,
       buildingShell,
       ctaRow,
@@ -860,8 +878,165 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     playVisitors(buildingShell, occupancy, lookOfClient, nextLook);
   }
 
+  /* ==================== GOALS & ROOM REQUESTS ==================== */
+
+  // Goals and requests that are about stairs, and the floor they open
+  const STAIRS_TO = Object.freeze({ floor_2: 2, floor_3: 3, stairs_f2: 2, stairs_f3: 3 });
+
+  const shortOf = (amount) => String(data?.goals?.short || '').replace('{amount}', amount.toLocaleString('th-TH'));
+
+  /** What to do next, and under it the person who asks or waits for a room. */
+  function createGoalCard() {
+    const goal = getCurrentGoal(state, data);
+    const pending = getPendingRequest(state, data);
+    const visitor = coach.isDone() ? getVisitor(state, data) : null;
+    if (!goal && !pending && !visitor) return null;
+
+    const goalRow = goal ? h('button', {
+      type: 'button',
+      class: 'goal-row paper-press',
+      'data-goal': goal.id,
+      onClick: () => { audio.play('click'); openGoalsSheet(); },
+    }, [
+      createIcon('star', 16),
+      h('span', { class: 'goal-copy' }, [
+        h('span', { class: 'goal-label', text: goal.label }),
+        goal.short || goal.why ? h('span', { class: `goal-why ${goal.short ? 'is-short' : ''}`, text: goal.short ? shortOf(goal.short) : goal.why }) : null,
+      ]),
+      h('span', { class: 'goal-step', text: goal.why ? `เป้าหมาย ${goal.step}/${goal.steps}` : `${goal.now}/${goal.target}` }),
+    ]) : null;
+
+    let askRow = null;
+    const request = visitor || pending?.request;
+    if (request) {
+      const { record } = getRequester(state, data, request);
+      let line = 'มีลูกค้าแวะมาขอห้อง';
+      let sub = shortNameOf(record);
+      if (pending) {
+        line = pending.built ? request.built : request.label;
+        sub = pending.short ? shortOf(pending.short) : '';
+        if (pending.nudging && !pending.built) sub = `“${formatClientLine(data, record, request.nudge)}”`;
+      }
+      const body = [
+        h('span', { class: 'goal-face' }, [createFaceSvg(resolveClientLook(record, data?.clients, data?.archetypes), { mode: 'consult', expression: 'neutral', compact: true })]),
+        h('span', { class: 'goal-copy' }, [
+          h('span', { class: 'goal-label', text: line }),
+          sub ? h('span', { class: `goal-why ${pending?.short && !pending.nudging ? 'is-short' : ''}`, text: sub }) : null,
+        ]),
+      ];
+      askRow = visitor
+        ? h('button', {
+          type: 'button',
+          class: 'goal-row goal-ask is-new paper-press',
+          'data-act': 'open-request',
+          'data-request': request.id,
+          onClick: () => { audio.play('talk', { seed: record.lookSeed }); openRequestSheet(request, record); },
+        }, [...body, h('span', { class: 'goal-talk', text: 'คุย' })])
+        : STAIRS_TO[request.id] && !pending.built
+          ? h('button', {
+            type: 'button',
+            class: 'goal-row goal-ask paper-press',
+            'data-request': request.id,
+            onClick: () => { audio.play('click'); openStairsSheet(STAIRS_TO[request.id]); },
+          }, [...body, h('span', { class: 'goal-talk is-build', text: 'สร้าง' })])
+          : h('div', { class: `goal-row goal-ask ${pending.built ? 'is-built' : ''}`, 'data-request': request.id }, body);
+    }
+    return h('section', { class: 'goal-card', 'aria-label': 'เป้าหมายของร้าน' }, [goalRow, askRow]);
+  }
+
+  /** Ticks what the player just reached. The third floor gets its own sheet, the rest a short line. */
+  function announceGoals() {
+    const fresh = settleGoals(state);
+    if (!fresh.length) return;
+    persist();
+    showToast(getGoalText(data, fresh[fresh.length - 1]));
+    if (!fresh.includes('floor_3')) return;
+    const { title, text, button } = data.goals.finale;
+    audio.play('fanfare');
+    openStaffSheet(title, [storySheet([h('p', { class: 'story-text', text })], button)]);
+  }
+
+  function storySheet(nodes, button) {
+    return h('div', { class: 'story-sheet' }, [
+      ...nodes,
+      h('button', {
+        type: 'button',
+        class: 'btn btn-primary paper-press story-go',
+        'data-act': 'story-go',
+        text: button,
+        onClick: () => { audio.play('click'); modalEl.close(); },
+      }),
+    ]);
+  }
+
+  function openOpeningSheet() {
+    if (!data?.goals || state.story.intro || state.stats.casesDone > 0) return;
+    state.story.intro = true;
+    persist();
+    const { title, text, goal, button } = data.goals.opening;
+    openStaffSheet(title, [storySheet([
+      h('p', { class: 'story-text', text }),
+      h('div', { class: 'story-goal' }, [createIcon('star', 18), h('span', { text: goal })]),
+    ], button)]);
+  }
+
+  function openGoalsSheet() {
+    openStaffSheet('เป้าหมายของร้าน', [h('div', { class: 'story-sheet' }, getGoals(state, data).map((g) => h('div', { class: `goal-item ${g.done ? 'is-done' : ''}` }, [
+      h('span', { class: 'goal-tick' }, [g.done ? createIcon('check', 14) : null]),
+      h('span', { class: 'goal-copy' }, [
+        h('span', { class: 'goal-label', text: g.label }),
+        g.done || g.why ? h('span', { class: 'goal-why', text: g.done ? g.doneText : g.why }) : null,
+      ]),
+      g.done || g.target < 2 ? null : h('span', { class: 'goal-step', text: `${g.now}/${g.target}` }),
+      !g.done && STAIRS_TO[g.id] ? h('button', {
+        type: 'button',
+        class: 'btn btn-secondary goal-build paper-press',
+        'data-goal-build': g.id,
+        text: 'ไปสร้าง',
+        onClick: () => { audio.play('click'); openStairsSheet(STAIRS_TO[g.id]); },
+      }) : null,
+    ])))]);
+  }
+
+  /** Someone asks for a room. Both answers lead to the same request, they only change the reply. */
+  function openRequestSheet(request, record) {
+    const room = data?.buildings?.roomTypes?.[request.id];
+    const face = h('div', { class: 'request-top' }, [
+      h('div', { class: 'request-face' }, [createFaceSvg(resolveClientLook(record, data?.clients, data?.archetypes), { mode: 'consult', expression: 'neutral' })]),
+      h('div', { class: 'request-who' }, [
+        h('div', { class: 'staff-name', text: shortNameOf(record) }),
+        h('div', { class: 'staff-desc', text: record.roleLabel }),
+      ]),
+    ]);
+    const says = (line) => h('div', { class: 'result-speech-bubble', 'data-request-line': '', text: `“${formatClientLine(data, record, line)}”` });
+    openStaffSheet('ลูกค้าแวะมาขอห้อง', [h('div', { class: 'story-sheet' }, [
+      face,
+      says(request.ask),
+      ...request.choices.map((c, i) => h('button', {
+        type: 'button',
+        class: 'btn btn-secondary paper-press request-choice',
+        'data-request-choice': String(i),
+        text: c.say,
+        onClick: () => {
+          if (!acceptRequest(state, data, request.id)) { modalEl.close(); return; }
+          audio.play('talk', { seed: record.lookSeed });
+          tapGuard.arm();
+          persist();
+          render();
+          openStaffSheet('ลูกค้าแวะมาขอห้อง', [storySheet([
+            face,
+            h('div', { class: 'request-said', text: c.say }),
+            says(c.reply),
+            h('div', { class: 'story-goal' }, [createIcon('clinic', 18), h('span', { text: `${request.label} · ${fmtMoney(room?.buildCost)}` })]),
+          ], 'รับทราบ')]);
+        },
+      })),
+    ])]);
+  }
+
   function startNextDay() {
     const res = advanceDay(state, data);
+    remindRequest(state);
     audio.play('newDay');
     nextClientWalksIn = true;
     tapGuard.arm();
@@ -2727,7 +2902,9 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
           ]);
         });
 
+        const badLine = res.stars <= 2 ? getRequestReaction(data, res) : null;
         lowerSection = h('section', { class: 'result-bluff-card' }, [
+          badLine ? h('div', { class: 'result-speech-bubble is-bluff', text: `“${formatClientLine(data, res, badLine)}”` }) : null,
           h('div', { class: 'result-bluff-head' }, [
             h('h3', { class: 'result-bluff-title', text: 'งานต่ำกว่าที่ลูกค้าหวัง! เลือกมุกแถแก้สถานการณ์' }),
           ]),
@@ -2736,7 +2913,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
       }
     } else {
       // Always rebuilt from the record so results stored by older versions also speak with the right voice.
-      const firstReaction = getClientFirstReaction(safeMode, res.stars, {
+      const askedLine = getRequestReaction(data, res);
+      const firstReaction = askedLine ? formatClientLine(data, res, askedLine) : getClientFirstReaction(safeMode, res.stars, {
         isFestive: Boolean(res.isFestive || client?.festive),
         isVip: Boolean(res.clientTier === 'vip' || client?.tier === 'vip'),
         speaker: resolveRecordSpeaker(data, res),
@@ -2830,7 +3008,10 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     const roomTypes = Object.values(data?.buildings?.roomTypes || {}).filter(
       (r) => r.buildCost > 0 && (!r.allowedFloors || r.allowedFloors.includes(floorNum))
     );
-    const list = h('div', { class: 'build-modal-list' }, roomTypes.map((r) => h('div', { class: 'build-row', 'data-build-room': r.id }, [
+    // Stairs that are still missing go on top, stairs that stand already leave the list
+    const stairs = getStairsPlan(state, data, floorNum + 1);
+    const rows = [...roomTypes.filter((r) => r.id === stairs?.id), ...roomTypes.filter((r) => !r.unlocksFloor)];
+    const list = h('div', { class: 'build-modal-list' }, rows.map((r) => h('div', { class: `build-row ${r.unlocksFloor ? 'is-stairs' : ''}`, 'data-build-room': r.id }, [
       h('div', { class: 'build-row-thumb' }, [createRoomInteriorSvg(r.id, 1)]),
       h('div', { class: 'build-row-info' }, [
         h('div', { class: 'build-row-name', text: r.name }),
@@ -2839,25 +3020,75 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
       h('button', {
         type: 'button',
         class: 'btn btn-primary build-row-btn paper-press',
-        onClick: () => {
-          const res = buildRoom(state, data, floorNum, slot.slotId, r.id);
-          if (!res.ok) {
-            audio.play('deny');
-            showToast(res.error === 'INSUFFICIENT_CASH' ? 'เงินร้านไม่พอสร้างห้องนี้' : 'สร้างห้องนี้ไม่ได้ (อาจครบจำนวนสูงสุดแล้ว)');
-            return;
-          }
-          audio.play('build');
-          persist();
-          modalEl.close();
-          showToast(res.unlockedFloor ? `สร้าง ${r.name} และเปิดชั้น ${res.unlockedFloor} แล้ว!` : `สร้าง ${r.name} เรียบร้อย!`);
-          render();
-        },
+        onClick: () => buildInSlot(floorNum, slot.slotId, r),
       }, [
         h('span', { class: 'build-btn-verb', text: 'สร้าง' }),
         h('span', { class: 'build-btn-price', text: fmtMoney(r.buildCost) }),
       ]),
     ])));
-    openModal(`ขยายห้อง · ชั้น ${floorNum}`, [list]);
+    const hint = getLastSlotHint(state, data, floorNum);
+    openModal(`ขยายห้อง · ชั้น ${floorNum}`, [hint ? h('div', { class: 'build-last-slot' }, [createIcon('alert', 16), h('span', { text: hint })]) : null, list].filter(Boolean));
+  }
+
+  /** Builds, saves and tells the player. Used by the room list and by the stairs sheet. */
+  function buildInSlot(floorNum, slotId, r) {
+    const res = buildRoom(state, data, floorNum, slotId, r.id);
+    if (!res.ok) {
+      audio.play('deny');
+      showToast(res.error === 'INSUFFICIENT_CASH' ? 'เงินร้านไม่พอสร้างห้องนี้' : 'สร้างห้องนี้ไม่ได้ (อาจครบจำนวนสูงสุดแล้ว)');
+      return;
+    }
+    audio.play('build');
+    persist();
+    modalEl.close();
+    const waiting = getPendingRequest(state, data);
+    const requested = waiting?.request.id === r.id && waiting.request.built;
+    showToast(requested || (res.unlockedFloor ? `สร้าง ${r.name} และเปิดชั้น ${res.unlockedFloor} แล้ว!` : `สร้าง ${r.name} เรียบร้อย!`));
+    render();
+  }
+
+  /** Tapping a floor that is not open yet lands here: what it costs, and one button that builds the stairs. */
+  function openStairsSheet(floor) {
+    const plan = getStairsPlan(state, data, floor);
+    if (!plan) return;
+    const { spec, from } = plan;
+    const slots = (state.buildings?.[0]?.floors || []).find((f) => f.floor === from)?.slots || [];
+    // No free slot: offer the rooms whose refund still leaves enough money for the stairs
+    const swaps = plan.slotId ? [] : slots
+      .map((slot) => ({ slot, room: data.buildings.roomTypes[slot.roomType], check: canDemolishRoom(state, data, from, slot.slotId) }))
+      .filter(({ check }) => (check.ok || check.error === 'STAFF_IN_ROOM') && state.cash + (check.refund || 0) >= plan.cost);
+    const note = (text) => h('div', { class: 'staff-desc', text });
+    const needCash = plan.slotId ? plan.short > 0 : !swaps.length;
+    openStaffSheet(`เปิดชั้น ${plan.opens}`, [h('div', { class: 'story-sheet', 'data-stairs-sheet': plan.id }, [
+      h('div', { class: 'stairs-pic' }, [createRoomInteriorSvg(plan.id, 1)]),
+      plan.first ? note(`ชั้น ${floor} ต้องเปิดชั้น ${plan.opens} ก่อน`) : null,
+      h('div', { class: 'story-goal' }, [createIcon('star', 18), h('span', { text: `${spec.name} เพิ่ม 6 ช่องห้อง` })]),
+      plan.slotId
+        ? note(`ใช้ช่องว่าง 1 ช่องบนชั้น ${from} สร้างแล้วรื้อไม่ได้`)
+        : note(`ชั้น ${from} เต็มแล้ว ต้องเปลี่ยนห้องหนึ่งเป็นบันได`),
+      needCash ? h('div', { class: 'stairs-short', text: plan.short ? shortOf(plan.short) : 'ตอนนี้ยังไม่มีห้องที่เปลี่ยนได้ ปิดเคสที่ค้างก่อน' }) : null,
+      plan.slotId ? h('button', {
+        type: 'button',
+        class: 'btn btn-primary paper-press story-go',
+        'data-act': 'build-stairs',
+        disabled: needCash,
+        text: `สร้างเลย ${fmtMoney(plan.cost)}`,
+        onClick: () => { state.activeFloor = from; buildInSlot(from, plan.slotId, spec); },
+      }) : null,
+      ...swaps.map(({ slot, room, check }) => h('button', {
+        type: 'button',
+        class: 'btn btn-secondary paper-press stairs-swap',
+        'data-stairs-swap': slot.slotId,
+        text: `เปลี่ยน${room.shortName || room.name} Lv.${slot.level} · คืน ${fmtMoney(check.refund)}`,
+        onClick: () => {
+          audio.play('click');
+          state.activeFloor = from;
+          render();
+          if (check.ok) openDemolishModal(from, slot, room, true);
+          else openRoomDetailModal(from, slot, room);
+        },
+      })),
+    ].filter(Boolean))]);
   }
 
   function openRoomDetailModal(floorNum, slot, spec) {
@@ -3026,7 +3257,6 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
   function openStaffSheet(title, bodyNodes) {
     if (!modalEl) return;
     modalEl.classList.add('staff-modal');
-    modalEl.addEventListener('close', () => modalEl.classList.remove('staff-modal'), { once: true });
     openModal(title, bodyNodes);
     modalEl.scrollTop = 0;
   }
@@ -3434,7 +3664,10 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
       if (activeTab === 'cabinet') renderCabinetTab();
       else if (activeTab === 'staff') renderStaffTab();
       else if (activeTab === 'reviews') renderReviewsTab();
-      else renderClinicTab();
+      else {
+        announceGoals();
+        renderClinicTab();
+      }
     }
     updateCoach();
   }

@@ -12,6 +12,7 @@ const FILES = {
   consultTopics: 'data/consult-topics.json',
   staff: 'data/staff.json',
   reviews: 'data/reviews.json',
+  goals: 'data/goals.json',
   whatsNew: 'data/whatsNew.json',
   version: 'version.json',
 };

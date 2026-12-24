@@ -269,6 +269,7 @@ export function createCoach({ shell, hud, storage = getStorage(), onTap, onEnd }
       ready = true;
       run();
     },
+    isDone: () => Boolean(memory.done),
     /** Teach again from the next case. */
     replay(state) {
       memory = { done: false, base: Math.max(0, Math.floor(Number(state?.stats?.casesDone) || 0)) };

@@ -847,9 +847,229 @@ body {
   margin-top: 0;
 }
 
+/* Goal card on the hub, room requests, story sheets */
+.goal-card {
+  background: var(--card-paper);
+  border-radius: 10px;
+  box-shadow: 0 2px 0 #D8C7AE;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.goal-row {
+  width: 100%;
+  min-height: 44px;
+  padding: 3px 9px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.goal-row > svg {
+  flex-shrink: 0;
+  color: #B9821F;
+}
+
+.goal-row + .goal-row {
+  border-top: 1.5px dashed #E3D5BD;
+}
+
+.goal-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.goal-label {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.55;
+}
+
+.goal-why {
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.55;
+  color: var(--ink-muted);
+}
+
+.goal-why.is-short {
+  color: #A8472F;
+}
+
+.goal-step {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.55;
+  background: var(--gold-soft);
+  border-radius: 8px;
+  padding: 2px 7px;
+}
+
+.goal-ask.is-new {
+  background: var(--coral-soft);
+}
+
+.goal-ask.is-built {
+  background: var(--sage-soft);
+}
+
+.goal-face {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #F3E8D3;
+}
+
+.goal-face svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.goal-talk {
+  flex-shrink: 0;
+  background: #A8472F;
+  color: #FFFDF8;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.55;
+  border-radius: 9px;
+  padding: 4px 13px;
+}
+
+.story-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.story-text {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.story-goal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--gold-soft);
+  border-radius: 11px;
+  padding: 9px 11px;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.55;
+}
+
+.story-goal span {
+  text-wrap: balance;
+}
+
+.story-goal svg {
+  flex-shrink: 0;
+  color: #B9821F;
+}
+
+.story-go,
+.request-choice {
+  width: 100%;
+  min-height: 46px;
+}
+
+.goal-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: #F8F0E1;
+  border-radius: 11px;
+  padding: 7px 10px;
+}
+
+.goal-item.is-done {
+  background: var(--sage-soft);
+}
+
+.goal-tick {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #FFFDF8;
+  color: var(--sage-dark);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.request-top {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.request-face {
+  flex-shrink: 0;
+  width: 104px;
+  height: 110px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #F3E8D3;
+}
+
+.request-face svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.request-who {
+  min-width: 0;
+}
+
+.request-said {
+  align-self: flex-end;
+  background: var(--sage-soft);
+  border-radius: 10px;
+  padding: 7px 11px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.build-last-slot {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--gold-soft);
+  border-radius: 10px;
+  padding: 7px 10px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.55;
+}
+
 .clinic-cta-row {
   margin-top: 2px;
   flex-shrink: 0;
+  position: sticky; /* always in reach, however tall the hub gets */
+  bottom: -4px;
+  z-index: 4;
+}
+
+.scene-root:has(.clinic-hub-stack) {
+  scroll-padding-bottom: 62px;
 }
 
 .clinic-cta-row .btn {
@@ -4309,6 +4529,56 @@ body {
 
 .floor-btn.is-locked {
   color: var(--ink-muted);
+}
+
+.floor-btn.is-next {
+  color: #2F6B57;
+  border: 1.5px dashed #4A7C6F;
+  background: var(--sage-soft);
+}
+
+.build-row.is-stairs {
+  background: var(--gold-soft);
+  border-color: #C7962E;
+}
+
+.stairs-pic {
+  position: relative; /* room art is absolutely placed */
+  flex-shrink: 0;
+  width: 204px;
+  height: 118px;
+  align-self: center;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.stairs-pic svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.stairs-short {
+  color: #A8412F;
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1.55;
+}
+
+.stairs-swap {
+  width: 100%;
+  min-height: 44px;
+}
+
+.goal-build {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 4px 12px;
+  font-size: 13px;
+}
+
+.goal-talk.is-build {
+  background: #4A7C6F;
 }
 
 .floor-lock {
