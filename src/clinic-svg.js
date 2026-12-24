@@ -191,18 +191,36 @@ function drawLayeredBushPot(parent, cx, baseY, scale = 1, festive = false) {
   parent.appendChild(g);
 }
 
+/** Sign wording and size that stay inside the 174-unit clear area right of the cross. Wide letters count for more. */
+export function fitSignText(name, floorNum = 1) {
+  const widthOf = (text) => [...text].reduce((sum, ch) => {
+    if (/\p{M}/u.test(ch)) return sum;
+    if (/[๗๛๚]/.test(ch)) return sum + 1.5;
+    if (/[MWmw@#%&+=^~๐-๙]/.test(ch)) return sum + 1.22;
+    if (/[ฃชซทฌฒณญฬฉฆฑฐฎฏผฝพฟฅ]/.test(ch)) return sum + 1;
+    if (/[^\u0000-\u024F\u0E00-\u0E7F]/u.test(ch)) return sum + 1.05;
+    if (/[A-Z]/.test(ch)) return sum + 0.84;
+    return sum + (ch === ' ' ? 0.36 : 0.72);
+  }, 0);
+  const sizeFor = (text) => Math.min(13.5, Math.floor((174 / Math.max(1, widthOf(text))) * 10) / 10);
+  const withFloor = `${name} · ชั้น ${floorNum}`;
+  // A long name drops the floor suffix, which the floor buttons already show
+  return sizeFor(withFloor) >= 11 ? { text: withFloor, size: sizeFor(withFloor) } : { text: name, size: sizeFor(name) };
+}
+
 /**
  * Full-Bleed 390px Clinic Roof + Pastel Gradient Sky + 2-Depth Skyline + Rooftop Props + Awning + Vivid Fairy Lights
  * viewBox="0 0 390 116"
  */
-export function createClinicRoofSvg({ floorNum = 1, lightsUnlocked = false, xmasCount = 0 } = {}) {
+export function createClinicRoofSvg({ floorNum = 1, lightsUnlocked = false, xmasCount = 0, clinicName = 'คลินิกความงาม' } = {}) {
+  const sign = fitSignText(clinicName, floorNum);
   const isFullLit = Boolean(lightsUnlocked) || xmasCount >= 3;
   const svg = el('svg', {
     class: 'clinic-roof-svg',
     viewBox: '0 0 390 116',
     preserveAspectRatio: 'xMidYMid slice',
     role: 'img',
-    'aria-label': `หลังคาคลินิก ชั้น ${floorNum}`,
+    'aria-label': `ป้ายคลินิก ${sign.text}`,
   });
 
   const defs = el('defs');
@@ -321,13 +339,14 @@ export function createClinicRoofSvg({ floorNum = 1, lightsUnlocked = false, xmas
     el('rect', { x: 104.7, y: 27.5, width: 2.6, height: 9, rx: 1.2, fill: PAL.coral, stroke: 'none' }),
     el('rect', { x: 101.5, y: 30.7, width: 9, height: 2.6, rx: 1.2, fill: PAL.coral, stroke: 'none' }),
     el('text', {
-      x: 203,
+      x: 206,
       y: 36.5,
       'text-anchor': 'middle',
       fill: PAL.frame,
-      'font-size': 13.5,
+      'font-size': sign.size,
+      'text-rendering': 'geometricPrecision',
       'font-weight': 800,
-    }, `คลินิกความงาม · ชั้น ${floorNum}`),
+    }, sign.text),
   );
 
   // Festive pine wreath & red satin bow on top of signboard when 3/3

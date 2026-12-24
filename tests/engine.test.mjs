@@ -13,6 +13,10 @@ import {
   MAX_STAFF,
   CHRISTMAS_BONUS_CASH,
   createInitialState,
+  normalizeClinicName,
+  getClinicName,
+  DEFAULT_CLINIC_NAME,
+  MAX_CLINIC_NAME_LENGTH,
   buildRoom,
   upgradeRoom,
   getMaxRoomLevelForMode,
@@ -118,7 +122,7 @@ test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () 
   const a = createInitialState(20261225, data);
   const b = createInitialState(20261225, data);
   assert.deepEqual(a, b);
-  assert.equal(a.gameVersion, '0.2.4');
+  assert.equal(a.gameVersion, '0.2.5');
   assert.equal(GAME_TITLE, 'หมอ....ทำหน้าให้มันส์หน่อย');
   assert.equal(GAME_TITLE_EN, 'Doc, Make It Wild!');
   assert.ok(Number.isFinite(a.cash) && a.cash > 0);
@@ -435,15 +439,15 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   const sw = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
-  assert.equal(pkg.version, '0.2.4');
-  assert.equal(ver.version, '0.2.4');
-  assert.equal(wn.version, '0.2.4');
-  assert.equal(GAME_VERSION, '0.2.4');
-  assert.ok(html.includes('content="0.2.4"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.2.4-r2'"));
-  assert.equal(ver.cache, 'dmiw-v0.2.4-r2');
-  assert.equal(wn.cache, 'dmiw-v0.2.4-r2');
-  assert.ok(html.includes('?v=0.2.4-r2'));
+  assert.equal(pkg.version, '0.2.5');
+  assert.equal(ver.version, '0.2.5');
+  assert.equal(wn.version, '0.2.5');
+  assert.equal(GAME_VERSION, '0.2.5');
+  assert.ok(html.includes('content="0.2.5"'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.2.5'"));
+  assert.equal(ver.cache, 'dmiw-v0.2.5');
+  assert.equal(wn.cache, 'dmiw-v0.2.5');
+  assert.ok(html.includes('?v=0.2.5'));
   assert.ok(sw.includes('./src/clinic-svg.js'));
   assert.ok(sw.includes('./src/dialogue.js'));
   assert.ok(sw.includes('./src/character-gen.js'));
@@ -2093,6 +2097,7 @@ test('42. a save with every list full, new fields included, stays under 60,000 b
   s.reviews = Array.from({ length: 40 }, (_, i) => ({ id: `rev_${1000 + i}`, day: 100, profile: 'delayed_backlash', clientName: who.displayName, stars: 1, text: longestText, resolved: false, pinned: false, clientId: who.clientId, archetypeId: who.archetypeId, lookSeed: who.lookSeed, mode: 'incision', gender: 'f' }));
   s.delayedReviews = Array.from({ length: 30 }, (_, i) => ({ id: `dly_${1000 + i}`, dueDay: 100, ...who, gradeName: 'ของแท้คลินิกมาตรฐาน', courseName: 'มาตรฐาน (ผ่าตัด)', severity: 'medium', mode: 'incision' }));
   s.pendingReviews = Array.from({ length: 12 }, (_, i) => ({ ...makePending({ id: `pnd_${1000 + i}`, staffExcuse: longestExcuse }), ...who }));
+  s.clinicName = 'ก'.repeat(MAX_CLINIC_NAME_LENGTH);
   s.staff = Array.from({ length: 20 }, (_, i) => ({ id: `stf_${1000 + i}`, name: 'หมอแชมป์', roleId: 'clinic_sales', roleName: data.staff.roles.map((r) => r.name).sort((a, b) => b.length - a.length)[0], slotId: 'f1_s1', roomType: 'incision_room', traitId: 'cheap_swapper', traitName: 'แอบสับของถูก', weeklyWage: 9999 }));
   const out = normalizeState(JSON.parse(JSON.stringify(s)), data);
   assert.deepEqual([out.album.length, out.reviews.length, out.delayedReviews.length, out.pendingReviews.length, out.staff.length], [24, 30, 20, 12, 16]);
@@ -2133,4 +2138,29 @@ test('43. copy lint: no real district name in data, src, index.html or README', 
     assert.equal(loaded.album.length, 1);
     assert.ok(RESULT_TITLES_BY_MODE[mode].perfect.includes(getAlbumView(loaded, data, loaded.album[0]).title));
   }
+});
+
+test('44. clinic name: cleaned, capped, saved, and old saves stay unnamed', async () => {
+  assert.equal(normalizeClinicName('  หน้าเด้ง \n  คลินิก  '), 'หน้าเด้ง คลินิก');
+  assert.equal(normalizeClinicName('ปัง\u{1F389}{name}<b>\u200B'), 'ปังnameb');
+  for (const bad of [null, undefined, 12, {}, '', '   ', '...', '\u{1F389}']) assert.equal(normalizeClinicName(bad), '');
+  assert.equal([...normalizeClinicName('ก'.repeat(90))].length, MAX_CLINIC_NAME_LENGTH);
+  assert.equal(normalizeClinicName(`ก${'\u0E49'.repeat(20)}`), `ก${'\u0E49'.repeat(3)}`);
+
+  const s = createInitialState(44, data);
+  assert.equal(getClinicName(s), DEFAULT_CLINIC_NAME);
+  s.clinicName = 'คลินิกเป๊ะเวอร์';
+  assert.equal(importSaveCode(exportSaveCode(s), data).state.clinicName, 'คลินิกเป๊ะเวอร์');
+  const old = JSON.parse(JSON.stringify(s));
+  delete old.clinicName;
+  assert.equal(normalizeState(old, data).clinicName, '');
+  assert.equal(normalizeState(old, data).cash, s.cash);
+
+  const ideas = data.buildings.clinicNameIdeas;
+  assert.ok(ideas.length >= 5 && new Set(ideas).size === ideas.length);
+  for (const idea of ideas) assert.equal(normalizeClinicName(idea), idea);
+
+  const { fitSignText } = await import('../src/clinic-svg.js');
+  assert.deepEqual(fitSignText(DEFAULT_CLINIC_NAME, 1), { text: 'คลินิกความงาม · ชั้น 1', size: 13.5 });
+  assert.equal(fitSignText('ก'.repeat(MAX_CLINIC_NAME_LENGTH), 2).text, 'ก'.repeat(MAX_CLINIC_NAME_LENGTH));
 });

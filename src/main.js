@@ -27,6 +27,7 @@ async function boot() {
       state: loaded.state,
       data,
       audio,
+      hasSave: loaded.ok,
       onPersist: (st) => saveGame(st),
     });
 

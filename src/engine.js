@@ -20,8 +20,10 @@ import {
 
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
-export const GAME_VERSION = '0.2.4';
+export const GAME_VERSION = '0.2.5';
 export const SAVE_VERSION = 1;
+export const DEFAULT_CLINIC_NAME = 'คลินิกความงาม';
+export const MAX_CLINIC_NAME_LENGTH = 30;
 
 export const GRADE_IDS = Object.freeze([
   'counterfeit',
@@ -148,6 +150,25 @@ function cloneBuildings(buildingsData) {
   }));
 }
 
+/** Player-typed name: one line, no emoji, control or template characters, no stacks of Thai marks. Empty means unnamed. */
+export function normalizeClinicName(raw) {
+  if (typeof raw !== 'string') return '';
+  const clean = raw
+    .slice(0, 400)
+    .normalize('NFC')
+    .replace(/\s+/gu, ' ')
+    .replace(/[\p{C}\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\uFE0F\u20E3{}<>]/gu, '')
+    .replace(/(\p{M}{3})\p{M}+/gu, '$1')
+    .replace(/ +/g, ' ')
+    .trim();
+  const cut = [...clean].slice(0, MAX_CLINIC_NAME_LENGTH).join('').trim();
+  return /[\p{L}\p{N}]/u.test(cut) ? cut : '';
+}
+
+export function getClinicName(state) {
+  return normalizeClinicName(state?.clinicName) || DEFAULT_CLINIC_NAME;
+}
+
 export function createEmptyStock() {
   const stock = {};
   for (const mode of MODES) {
@@ -174,6 +195,7 @@ export function createInitialState(seed = 20261225, data = null) {
   const state = {
     v: SAVE_VERSION,
     gameVersion: GAME_VERSION,
+    clinicName: '',
     seed: safeSeed,
     rngState: safeSeed,
     seq: 100,

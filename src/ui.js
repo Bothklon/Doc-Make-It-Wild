@@ -7,6 +7,10 @@ import {
   GAME_TITLE,
   GAME_TITLE_EN,
   GAME_VERSION,
+  DEFAULT_CLINIC_NAME,
+  MAX_CLINIC_NAME_LENGTH,
+  normalizeClinicName,
+  getClinicName,
   MODES,
   CHRISTMAS_TARGET_COUNT,
   MAX_STAFF,
@@ -119,10 +123,11 @@ function fmtMoney(n) {
   return `${Math.round(Number(n) || 0).toLocaleString('th-TH')} บ.`;
 }
 
-export function createAppUI({ state: initialState, data, audio, onPersist }) {
+export function createAppUI({ state: initialState, data, audio, onPersist, hasSave: initialHasSave = false }) {
   let state = initialState;
   let activeTab = 'clinic'; // 'clinic' | 'cabinet' | 'staff' | 'reviews'
-  let scene = 'hub'; // 'hub' | 'consult' | 'cabinet_prep' | 'minigame' | 'result'
+  let hasSave = initialHasSave;
+  let scene = 'start'; // 'start' | 'hub' | 'consult' | 'cabinet_prep' | 'minigame' | 'result'
   let consultPitchOpen = false;
   let selectedCourseId = null;
   let selectedPitchId = 'direct';
@@ -196,11 +201,10 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
 
   function renderHud() {
     clearNode(hudEl);
+    hudEl.hidden = scene === 'start';
+    if (hudEl.hidden) return;
     const topRow = h('div', { class: 'hud-top-row' }, [
-      h('div', { class: 'hud-brand' }, [
-        h('div', { class: 'hud-title', text: GAME_TITLE }),
-        h('div', { class: 'hud-sub', text: `${GAME_TITLE_EN} · วัน ${state.day} · ส.${state.week}` }),
-      ]),
+      h('div', { class: 'hud-title', text: `วันที่ ${state.day} · สัปดาห์ที่ ${state.week}` }),
       h('div', { class: 'hud-actions' }, [
         h('button', {
           type: 'button',
@@ -341,6 +345,97 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       ]);
       dockEl.appendChild(btn);
     }
+  }
+
+  /* ==================== START SCREEN ==================== */
+
+  function applyClinicName(raw) {
+    state.clinicName = normalizeClinicName(raw);
+    persist();
+  }
+
+  function createClinicNameInput(id) {
+    const input = h('input', {
+      id,
+      class: 'clinic-name-input',
+      type: 'text',
+      maxlength: String(MAX_CLINIC_NAME_LENGTH),
+      placeholder: DEFAULT_CLINIC_NAME,
+      autocomplete: 'off',
+      autocapitalize: 'off',
+      spellcheck: 'false',
+      enterkeyhint: 'done',
+    });
+    input.value = state.clinicName || '';
+    return input;
+  }
+
+  function renderStartScene() {
+    const ideas = data?.buildings?.clinicNameIdeas || [];
+    const lightsUnlocked = Boolean(state.lightsUnlocked);
+    const input = createClinicNameInput('clinic-name');
+    const roofWrap = h('div', { class: 'clinic-roof-wrap' });
+    const drawSign = () => {
+      clearNode(roofWrap);
+      roofWrap.appendChild(createClinicRoofSvg({
+        lightsUnlocked,
+        clinicName: normalizeClinicName(input.value) || DEFAULT_CLINIC_NAME,
+      }));
+    };
+    input.addEventListener('input', drawSign);
+    drawSign();
+
+    const form = h('form', {
+      class: 'start-form',
+      onSubmit: (ev) => {
+        ev.preventDefault();
+        audio.play('click');
+        applyClinicName(input.value);
+        hasSave = true;
+        scene = 'hub';
+        activeTab = 'clinic';
+        render();
+        sceneRoot.scrollTop = 0;
+      },
+    }, [
+      h('label', { class: 'start-label', for: 'clinic-name', text: hasSave ? 'ชื่อคลินิกของหมอ' : 'ตั้งชื่อคลินิกของหมอ' }),
+      h('div', { class: 'start-name-row' }, [
+        input,
+        ideas.length ? h('button', {
+          type: 'button',
+          class: 'btn btn-secondary paper-press',
+          'data-act': 'suggest-clinic-name',
+          text: 'คิดชื่อให้',
+          onClick: () => {
+            audio.play('click');
+            input.value = ideas[(ideas.indexOf(input.value) + 1) % ideas.length];
+            drawSign();
+          },
+        }) : null,
+      ]),
+      h('div', { class: 'start-hint', text: 'ชื่อนี้จะขึ้นป้ายหน้าตึก เปลี่ยนทีหลังได้ในตั้งค่า' }),
+      h('button', {
+        type: 'submit',
+        class: 'btn btn-primary paper-press start-submit',
+        'data-act': 'start-game',
+        text: hasSave ? `เล่นต่อ · วันที่ ${state.day}` : 'เปิดคลินิก',
+      }),
+    ]);
+
+    sceneRoot.appendChild(h('div', { class: 'start-stage' }, [
+      h('div', { class: `start-title-block ${lightsUnlocked ? 'lit' : ''}` }, [
+        h('h1', { class: 'start-title', text: GAME_TITLE }),
+        h('div', { class: 'start-title-en', text: GAME_TITLE_EN }),
+      ]),
+      h('div', { class: 'start-building' }, [
+        roofWrap,
+        h('div', { class: 'start-rooms', 'aria-hidden': 'true' }, ['counter', 'inject_room'].map((room) => h('div', { class: 'start-room' }, [
+          createRoomInteriorSvg(room, 1, { entrance: room === 'counter' }),
+        ]))),
+        h('div', { class: 'clinic-street-wrap' }, [createClinicStreetSvg({ lightsUnlocked, entrance: true })]),
+      ]),
+      form,
+    ]));
   }
 
   /* ==================== SCENE 1: HUB TABS ==================== */
@@ -571,7 +666,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       'aria-label': `ตึกคลินิก ชั้น ${activeFloorNum}`,
     }, [
       h('div', { class: 'clinic-roof-wrap' }, [
-        createClinicRoofSvg({ floorNum: activeFloorNum, lightsUnlocked: xmasLit, xmasCount }),
+        createClinicRoofSvg({ floorNum: activeFloorNum, lightsUnlocked: xmasLit, xmasCount, clinicName: getClinicName(state) }),
       ]),
       h('div', { class: 'clinic-facade-body' }, [
         grid,
@@ -2767,9 +2862,62 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
     openModal('บัญชี & ย้ายเครื่อง', body);
   }
 
+  function openResetConfirmModal() {
+    openModal('ล้างเซฟจริงไหม', [
+      h('p', { class: 'reset-warning', text: `${getClinicName(state)} เล่นมาถึงวันที่ ${state.day} มีเงิน ${Math.round(Number(state.cash) || 0).toLocaleString('th-TH')} บาท` }),
+      h('p', { class: 'reset-warning', text: 'ถ้าล้างแล้ว ห้อง พนักงาน ของในคลัง และผลงานจะหายหมด กู้คืนไม่ได้' }),
+      h('div', { class: 'reset-actions' }, [
+        h('button', {
+          type: 'button',
+          class: 'btn btn-coral paper-press',
+          'data-act': 'confirm-reset',
+          text: 'ล้างเซฟ เริ่มใหม่',
+          onClick: () => {
+            clearSave();
+            state = createInitialState(20261225, data);
+            hasSave = false;
+            scene = 'start';
+            activeTab = 'clinic';
+            modalEl.close();
+            showToast('ล้างเซฟแล้ว ตั้งชื่อคลินิกใหม่ได้เลย');
+            render();
+          },
+        }),
+        h('button', {
+          type: 'button',
+          class: 'btn btn-secondary paper-press',
+          'data-act': 'cancel-reset',
+          text: 'ไม่ล้าง เล่นต่อ',
+          onClick: () => {
+            audio.play('click');
+            modalEl.close();
+          },
+        }),
+      ]),
+    ]);
+  }
+
   function openSettingsModal() {
     const whatsNew = data?.whatsNew || {};
+    const nameInput = createClinicNameInput('clinic-name-settings');
     const body = [
+      h('form', {
+        class: 'start-form settings-name-form',
+        onSubmit: (ev) => {
+          ev.preventDefault();
+          audio.play('click');
+          applyClinicName(nameInput.value);
+          modalEl.close();
+          render();
+          showToast(`ป้ายใหม่ขึ้นแล้ว: ${getClinicName(state)}`);
+        },
+      }, [
+        h('label', { class: 'start-label', for: 'clinic-name-settings', text: 'ชื่อคลินิก' }),
+        h('div', { class: 'start-name-row' }, [
+          nameInput,
+          h('button', { type: 'submit', class: 'btn btn-primary paper-press', 'data-act': 'rename-clinic', text: 'เปลี่ยนชื่อ' }),
+        ]),
+      ]),
       h('div', { class: 'card-sub', text: `${GAME_TITLE} (${GAME_TITLE_EN}) v${GAME_VERSION}` }),
       h('button', {
         type: 'button',
@@ -2791,15 +2939,10 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
         class: 'btn btn-coral paper-press',
         style: 'width:100%;margin-top:8px;',
         text: 'เริ่มเล่นใหม่ตั้งแต่ต้น (ล้างเซฟ)',
+        'data-act': 'ask-reset',
         onClick: () => {
-          clearSave();
-          state = createInitialState(20261225, data);
-          scene = 'hub';
-          activeTab = 'clinic';
-          persist();
-          modalEl.close();
-          showToast('รีเซ็ตคลินิกเริ่มวันแรกใหม่แล้ว');
-          render();
+          audio.play('click');
+          openResetConfirmModal();
         },
       }),
     ];
@@ -2841,6 +2984,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
         albumGroup = 'all';
       }
       sceneRoot.classList.toggle('reviews-mode', isReviewsTab);
+      sceneRoot.classList.toggle('start-mode', scene === 'start');
       sceneRoot.classList.toggle('consult-mode', isConsultRoom);
       sceneRoot.classList.toggle('pitch-mode', isPitchView);
       sceneRoot.classList.toggle('cabinet-prep-mode', isCabinetPrep);
@@ -2849,7 +2993,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
     }
     if (toastEl) toastEl.classList.toggle('in-consult', isConsultRoom);
 
-    if (isPitchView) renderCoursePitchScene();
+    if (scene === 'start') renderStartScene();
+    else if (isPitchView) renderCoursePitchScene();
     else if (scene === 'consult') renderConsultScene();
     else if (isCabinetPrep) renderCabinetPrepScene();
     else if (scene === 'minigame') renderMinigameScene();

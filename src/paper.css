@@ -102,27 +102,12 @@ body {
   min-height: 44px;
 }
 
-.hud-brand {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-}
-
 .hud-title {
   font-size: 15px;
   font-weight: 800;
   color: var(--sage-dark);
   line-height: 1.55;
   white-space: nowrap;
-}
-
-.hud-sub {
-  font-size: 11px;
-  color: var(--ink-muted);
-  line-height: 1.55;
-  white-space: nowrap;
-  margin-top: -3px;
 }
 
 .hud-actions {
@@ -3252,6 +3237,146 @@ body {
   font-weight: 800;
   color: var(--sage-dark);
   line-height: 1.5;
+}
+
+/* Start screen and clinic name (v0.2.5) */
+.scene-root.start-mode {
+  padding: 0;
+  gap: 0;
+}
+
+.start-stage {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.start-title-block {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 20px 12px 16px;
+  background: #A4CCD4;
+  text-align: center;
+}
+
+.start-title-block.lit {
+  background: #8FB9C9;
+}
+
+.start-title {
+  margin: 0;
+  font-size: clamp(20px, 6.4vw, 27px);
+  font-weight: 800;
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+.start-title-en {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.start-building {
+  flex-shrink: 0;
+  overflow: hidden;
+  background: #223544;
+}
+
+.start-building .clinic-roof-svg {
+  height: auto;
+  aspect-ratio: 390 / 116;
+}
+
+.start-rooms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  padding: 0 5px;
+}
+
+.start-room {
+  position: relative;
+  aspect-ratio: 180 / 108;
+  overflow: hidden;
+}
+
+.start-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.start-stage .start-form {
+  padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+}
+
+.settings-name-form {
+  margin-bottom: 14px;
+}
+
+.reset-warning {
+  margin: 0 0 8px;
+  font-size: 15px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.reset-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.start-label {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.55;
+}
+
+.start-name-row {
+  display: flex;
+  gap: 8px;
+}
+
+.start-name-row .btn {
+  flex-shrink: 0;
+}
+
+.clinic-name-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 2px solid var(--border-ink);
+  border-radius: 10px;
+  background: var(--card-paper);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.clinic-name-input::placeholder {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+.start-hint {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-muted);
+}
+
+.start-submit {
+  min-height: 52px;
+  margin-top: 4px;
+  font-size: 17px;
 }
 
 /* Tab: Stock & Ordering (v0.2.1) — borderless flat papercut cards */

@@ -13,6 +13,7 @@ import {
   MAX_ALBUM,
   createInitialState,
   createEmptyStock,
+  normalizeClinicName,
   safeNum,
   clamp,
 } from './engine.js';
@@ -166,6 +167,7 @@ export function normalizeState(raw, data = null) {
     ...base,
     v: SAVE_VERSION,
     gameVersion: typeof raw.gameVersion === 'string' ? raw.gameVersion : GAME_VERSION,
+    clinicName: normalizeClinicName(raw.clinicName),
     seed: (safeNum(raw.seed, base.seed) >>> 0) || base.seed,
     rngState: (safeNum(raw.rngState, base.rngState) >>> 0) || base.rngState,
     seq: Math.max(10, Math.floor(safeNum(raw.seq, base.seq))),
