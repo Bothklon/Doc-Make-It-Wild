@@ -14,7 +14,7 @@ const BRAND_FROM_DAY = 3;
 const MODE_ROOMS = ['inject_room', 'incision_room', 'surgery_room', 'laser_room', 'mask_room', 'whiten_room', 'lift_room'];
 export const GOAL_IDS = Object.freeze(['first_case', 'second_room', 'first_hire', 'floor_2', 'floor_3', 'all_rooms', 'room_lv3', 'ten_perfect', 'booth_2', 'booth_3']);
 export const BOOTH_GOALS = Object.freeze({ booth_2: 'unit_2_vip', booth_3: 'unit_3_agency' });
-const REQUEST_IDS = ['mask_room', 'incision_room', 'laser_room', 'stairs_f2', 'surgery_room', 'whiten_room', 'lift_room', 'photo_studio', 'stairs_f3', 'pr_office'];
+const REQUEST_IDS = ['mask_room', 'incision_room', 'laser_room', 'stairs_f2', 'surgery_room', 'whiten_room', 'lift_room', 'photo_studio', 'vip_lounge', 'stairs_f3', 'recovery_ward', 'pr_office'];
 const STAIRS_FLOOR = { stairs_f2: 1, stairs_f3: 2 };
 
 const whole = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.floor(Number(v))) : 0);

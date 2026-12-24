@@ -61,7 +61,7 @@
       "signName": "ศูนย์สกิน VIP",
       "theme": "vip",
       "perk": "เคส 4 ดาวขึ้นไปได้ทิปเพิ่ม 5% ทันที และเพิ่มอีก 1% ต่อระดับห้องในคูหานี้",
-      "rooms": ["inject_room", "incision_room", "surgery_room", "laser_room", "mask_room", "whiten_room", "lift_room"],
+      "rooms": ["inject_room", "incision_room", "surgery_room", "laser_room", "mask_room", "whiten_room", "lift_room", "vip_lounge", "recovery_ward"],
       "floors": [
         {
           "floor": 1,
@@ -102,7 +102,7 @@
       "signName": "สตูฯ & เอเจนซี่",
       "theme": "agency",
       "perk": "ลูกค้ามาเพิ่มวันละ 1 คนทันที และเพิ่มอีก 1 คนทุก 6 ระดับห้องในคูหานี้",
-      "rooms": ["inject_room", "incision_room", "surgery_room", "laser_room", "mask_room", "whiten_room", "lift_room", "pr_office", "photo_studio"],
+      "rooms": ["inject_room", "incision_room", "surgery_room", "laser_room", "mask_room", "whiten_room", "lift_room", "pr_office", "photo_studio", "vip_lounge", "recovery_ward"],
       "floors": [
         {
           "floor": 1,
@@ -291,6 +291,32 @@
       "mode": null,
       "staffRole": "nurse_assist",
       "effect": "เพิ่มดาวและชื่อเสียงหลังจบเคส"
+    },
+    "vip_lounge": {
+      "id": "vip_lounge",
+      "name": "เลานจ์รอคิว",
+      "shortName": "เลานจ์",
+      "buildCost": 5000,
+      "upgradeCosts": [0, 3800, 7600],
+      "maxLevel": 3,
+      "maxCount": 1,
+      "allowedFloors": [1, 2, 3],
+      "mode": null,
+      "staffRole": "clinic_sales",
+      "effect": "ลูกค้านั่งรอสบาย ความอดทนเพิ่ม 10 ต่อระดับ · Lv.3 รับลูกค้าเพิ่มวันละ 1 คน"
+    },
+    "recovery_ward": {
+      "id": "recovery_ward",
+      "name": "ห้องพักฟื้น",
+      "shortName": "ห้องพักฟื้น",
+      "buildCost": 5800,
+      "upgradeCosts": [0, 4000, 8000],
+      "maxLevel": 3,
+      "maxCount": 1,
+      "allowedFloors": [1, 2, 3],
+      "mode": null,
+      "staffRole": "nurse_assist",
+      "effect": "เคส 1-2 ดาว เสียชื่อเสียงและโดนเพจแฉน้อยลง 20% ต่อระดับ โอกาสโดนแฉทีหลังก็ลดลงเท่ากัน"
     }
   }
 }

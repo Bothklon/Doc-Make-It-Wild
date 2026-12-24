@@ -87,6 +87,8 @@ import {
   getReviewView,
   getRiskGauges,
   getRoomLimit,
+  getRoomLevel,
+  getRecoveryCut,
   getBoothPerk,
   isRoomAllowedIn,
   unlockBuilding,
@@ -719,6 +721,9 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     const nextLook = lookOfClient(peekNextClient(state, data));
     const flow = getClientFlow(state);
     const unfinished = getResumableCase(state);
+    // Someone sits in the lounge while more clients are due today; the last client treated today rests in the recovery room
+    const lastCase = (state.album || [])[0];
+    const restingGuest = (type) => (type === 'vip_lounge' ? flow.left > 1 : (type === 'recovery_ward' && lastCase?.day === state.day ? lookOfClient(lastCase) : null));
     const slotRows = [];
     for (let i = 0; i < floorSlots.length; i += 2) slotRows.push(floorSlots.slice(i, i + 2));
     const rowTargets = slotRows.map((_, rowIdx) => {
@@ -763,7 +768,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
           ? { staff: lookOfStaff(assignedStaff) || true, patient: nextLook }
           : (slot.roomType.endsWith('_room')
             ? { staff: lookOfStaff(room?.staff), patient: lookOfClient(room?.item) }
-            : { staff: lookOfStaff(assignedStaff), patient: null });
+            : { staff: lookOfStaff(assignedStaff), patient: restingGuest(slot.roomType) });
         const interiorSvg = createRoomInteriorSvg(slot.roomType, slot.level, {
           hasQueue: isCounter,
           entrance: isCounter,
@@ -1205,6 +1210,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
   function createClientFlowLine(flow, short) {
     let why = '';
     if (flow.lostToPage > 0) why = `เพจแฉไล่ไป ${flow.lostToPage}`;
+    else if (flow.loungeClients > 0 && flow.extraClients > 0) why = `เอเจนซี่ ${flow.extraClients} เลานจ์ ${flow.loungeClients}`;
+    else if (flow.loungeClients > 0) why = `เลานจ์รับเพิ่ม ${flow.loungeClients}`;
     else if (flow.extraClients > 0) why = `เอเจนซี่พามา ${flow.extraClients}`;
     else if (flow.walkIns < 7) why = 'ชื่อเสียงขึ้น คนมาเพิ่ม';
     const count = flow.left > 0 ? `เหลือ ${flow.left} จาก ${flow.limit} คน` : `วันนี้ครบ ${flow.limit} คน`;
@@ -2050,7 +2057,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     const statusStrip = h('div', { class: 'consult-status-strip' }, [
       h('div', { class: 'patience-wrap' }, [
         h('div', { class: 'patience-head' }, [
-          h('span', { text: 'ความอดทนลูกค้า' }),
+          h('span', { text: consult.lounge ? `ความอดทนลูกค้า · เลานจ์ +${consult.lounge}` : 'ความอดทนลูกค้า' }),
           h('span', { class: 'patience-val', text: `${consult.patience}/${consult.maxPatience}` }),
         ]),
         h('div', { class: 'patience-bar' }, [
@@ -2439,6 +2446,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
       gradeId: selectedGradeId,
       tricks: activeTricksArr,
       useMystery: useMysteryCrate,
+      recoveryCut: getRecoveryCut(state),
     });
 
     // 1. Fixed Top Contract Bar (flex-shrink: 0)
@@ -2990,6 +2998,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
 
     // 3) Lower Half Content: Client Reaction (3-5★) OR Bluff Block (1-2★ / below expectation)
     let lowerSection = null;
+    // About the case itself, so it sits above the excuses and not beside the numbers an excuse causes
+    const recoveryNote = res.recoveryPct ? h('div', { class: 'result-followup-line', 'data-recovery-note': String(res.recoveryPct), text: `ได้นอนห้องพักฟื้น เคสนี้เลยเสียหายน้อยลง ${res.recoveryPct}%` }) : null;
     const isSpecialClient = Boolean(res.isFestive || client?.festive || res.clientTier === 'vip' || client?.tier === 'vip');
 
     if (res.needsExcuse) {
@@ -3053,6 +3063,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
           h('div', { class: 'result-bluff-head' }, [
             h('h3', { class: 'result-bluff-title', text: 'งานต่ำกว่าที่ลูกค้าหวัง! เลือกมุกแถแก้สถานการณ์' }),
           ]),
+          recoveryNote,
           h('div', { class: 'result-bluff-list' }, excuseBtns),
         ]);
       }
@@ -3149,6 +3160,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     stairs_f3: 'เปิดชั้น 3 เพิ่มอีก 6 ช่องห้อง',
     pr_office: 'ลดเพจแฉรายวัน · จ้างแอดมิน PR',
     photo_studio: 'เพิ่มดาวและชื่อเสียงหลังจบเคส',
+    vip_lounge: 'ลูกค้าอดทนขึ้น · Lv.3 รับเพิ่มวันละคน',
+    recovery_ward: 'เคสพัง เสียชื่อเสียงและโดนแฉน้อยลง',
   });
 
   function openBuildModal(floorNum, slot) {
@@ -3166,7 +3179,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
       h('div', { class: 'build-row-thumb' }, [createRoomInteriorSvg(r.id, 1)]),
       h('div', { class: 'build-row-info' }, [
         h('div', { class: 'build-row-name', text: r.name.replace('/', '/\u200B') }),
-        h('div', { class: 'build-row-desc', text: limit.full ? describeFullRoom(limit) : (BUILD_ROW_SHORT_DESC[r.id] || r.effect) }),
+        h('div', { class: 'build-row-desc', text: limit.full ? describeFullRoom(limit) : !r.mode && !r.unlocksFloor && getRoomLevel(state, r.id) ? SPARE_ROOM_NOTE : (BUILD_ROW_SHORT_DESC[r.id] || r.effect) }),
       ]),
       h('button', {
         type: 'button',
@@ -3182,6 +3195,10 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     const hint = inMain ? getLastSlotHint(state, data, floorNum) : '';
     openModal(`ขยายห้อง · ${floorLabel(buildingId, floorNum)}`, [hint ? h('div', { class: 'build-last-slot' }, [createIcon('alert', 16), h('span', { text: hint })]) : null, list].filter(Boolean));
   }
+
+  // Rooms that help the whole clinic count once, at their best level
+  const SPARE_ROOM_NOTE = 'มีในตึกอื่นแล้ว ผลไม่ทบกัน ใช้ห้องที่ระดับสูงสุด';
+  const isSpareRoom = (type) => type !== 'counter' && !type.endsWith('_room') && getAllSlots(state).filter((x) => x.slot.roomType === type).length > 1;
 
   function describeFullRoom(limit) {
     return limit.maxed ? 'ห้องนี้ครบและเต็ม Lv.3 แล้ว' : 'มีห้องนี้ครบแล้ว อัปเกรดห้องเดิมแทนได้';
@@ -3262,6 +3279,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     const body = [
       h('div', { class: 'card-sub', text: `${spec.name} (ระดับปัจจุบัน Lv.${slot.level}/${maxLv})` }),
       h('div', { class: 'card-sub', style: 'margin:6px 0 10px;', text: spec.effect }),
+      isSpareRoom(slot.roomType) ? h('div', { class: 'room-manage-note', 'data-spare-room': '', text: SPARE_ROOM_NOTE }) : null,
       canUp
         ? h('button', {
           type: 'button',

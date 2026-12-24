@@ -23,7 +23,7 @@ import { BRAG_PATIENCE, createStory, isBragDay, takeReturningRequest } from './g
 
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
-export const GAME_VERSION = '0.5.1';
+export const GAME_VERSION = '0.5.2';
 export const SAVE_VERSION = 1;
 export const DEFAULT_CLINIC_NAME = 'คลินิกความงาม';
 export const MAX_CLINIC_NAME_LENGTH = 30;
@@ -380,6 +380,20 @@ export function getRoomLevel(state, roomType) {
   return maxLv;
 }
 
+/** Extra patience every client brings along after waiting in the lounge. */
+export const LOUNGE_PATIENCE = 10;
+/** Share of the damage of a 1 or 2 star case that each level of the recovery room takes away. */
+export const RECOVERY_CUT = 0.2;
+
+export const getLoungePatience = (state) => getRoomLevel(state, 'vip_lounge') * LOUNGE_PATIENCE;
+export const getRecoveryCut = (state) => Number((getRoomLevel(state, 'recovery_ward') * RECOVERY_CUT).toFixed(2));
+
+/** Loss of reputation (negative) and rise of the page risk after a bad case, with the recovery room counted in. */
+function softenBadCase(state, stars, rep, page) {
+  const keep = stars <= 2 ? 1 - getRecoveryCut(state) : 1;
+  return { rep: Number((rep * keep).toFixed(2)), page: Math.round(page * keep) };
+}
+
 /** How many rooms of a type stand in this building, its limit, and whether all of them are at Lv.3. */
 export function getRoomLimit(state, data, roomType, buildingId = getActiveBuilding(state)?.id) {
   const max = safeNum(data?.buildings?.roomTypes?.[roomType]?.maxCount, 1);
@@ -599,9 +613,10 @@ export function getClientFlow(state) {
   const lostToPage = pageRisk >= 75 ? 2 : (pageRisk >= PAGE_WARN_RISK ? 1 : 0);
   const { extraClients } = getBoothPerk(state, 'unit_3_agency');
   const walkIns = Math.max(3, 2 + Math.floor(reputation) - lostToPage);
-  const limit = walkIns + extraClients;
+  const loungeClients = getRoomLevel(state, 'vip_lounge') >= 3 ? 1 : 0;
+  const limit = walkIns + extraClients + loungeClients;
   const seen = Math.max(0, Math.floor(safeNum(state?.clientsToday, 0)));
-  return { limit, seen, left: Math.max(0, limit - seen), lostToPage, extraClients, walkIns };
+  return { limit, seen, left: Math.max(0, limit - seen), lostToPage, extraClients, loungeClients, walkIns };
 }
 
 /** Points added to the chance that a client says yes. Zero around the starting reputation with a quiet page. */
@@ -682,6 +697,8 @@ export function startConsult(state, data, preferredClientId = null, { gender = n
     );
   }
 
+  const lounge = getLoungePatience(state);
+  const patience = clamp(safeNum(chosen.patience, 90), 20, 100) + lounge;
   state.activeConsult = {
     consultId: nextId(state, 'con'),
     clientId: chosen.id,
@@ -690,8 +707,9 @@ export function startConsult(state, data, preferredClientId = null, { gender = n
     displayName: appearance.displayName,
     roleLabel: appearance.roleLabel,
     mode: effectiveMode,
-    patience: clamp(safeNum(chosen.patience, 90), 20, 100),
-    maxPatience: clamp(safeNum(chosen.patience, 90), 20, 100),
+    patience,
+    maxPatience: patience,
+    ...(lounge ? { lounge } : {}),
     inspectedClueIds: [],
     unlockedTopicIds: [],
     askedTopicIds: [],
@@ -958,7 +976,7 @@ export function computeCoursePitchQuote(course, pitchStyle) {
 }
 
 /** Pure read-only helper: previews exact cabinet cost, projected profit, and swap risk (matches selectCabinetLoadout formula). */
-export function computeCabinetEstimate(data, activeCase, { gradeId = 'clinic_std', tricks = [], useMystery = false } = {}) {
+export function computeCabinetEstimate(data, activeCase, { gradeId = 'clinic_std', tricks = [], useMystery = false, recoveryCut = 0 } = {}) {
   const mode = activeCase?.mode || 'inject';
   const agreedPrice = Math.max(0, Math.round(safeNum(activeCase?.agreedPrice, 0)));
   const expectedGrade = safeNum(activeCase?.expectedGrade, 4);
@@ -1010,7 +1028,7 @@ export function computeCabinetEstimate(data, activeCase, { gradeId = 'clinic_std
     isGradeLower,
     isSwappedDown,
     knowsBoxWatch,
-    lateRiskPct: Math.round(lateRisk * 100),
+    lateRiskPct: Math.round(lateRisk * (1 - recoveryCut) * 100),
     matchTip,
     riskLevel,
     riskLabel,
@@ -1867,8 +1885,10 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
   const pageBefore = state.pageRisk;
   const inspectBefore = state.inspectRisk;
   const repDeltaRaw = stars >= 5 ? 0.16 : stars === 4 ? 0.08 : stars === 3 ? 0 : stars === 2 ? -0.18 : -0.32;
-  state.reputation = Number(clamp(state.reputation + repDeltaRaw, 1.0, 5.0).toFixed(2));
-  state.pageRisk = clamp(state.pageRisk + Math.max(-6, loadout.pageRisk) + (stars <= 2 ? 8 : stars === 5 ? -3 : 0), 0, 100);
+  const recoveryCut = getRecoveryCut(state);
+  const step = softenBadCase(state, stars, repDeltaRaw, stars <= 2 ? 8 : stars === 5 ? -3 : 0);
+  state.reputation = Number(clamp(state.reputation + step.rep, 1.0, 5.0).toFixed(2));
+  state.pageRisk = clamp(state.pageRisk + Math.max(-6, loadout.pageRisk) + step.page, 0, 100);
   state.inspectRisk = clamp(state.inspectRisk + Math.max(-5, loadout.inspectRisk), 0, 100);
 
   const repDelta = Number((state.reputation - repBefore).toFixed(2));
@@ -1947,7 +1967,7 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
 
   // Schedule delayed backlash (3-7 days later) when low-grade or grey tricks used
   let delayedScheduled = false;
-  if (loadout.delayedChance > 0 && nextRng(state) < loadout.delayedChance) {
+  if (loadout.delayedChance > 0 && nextRng(state) < loadout.delayedChance * (1 - recoveryCut)) {
     const dueDay = state.day + nextInt(state, 3, 7);
     state.delayedReviews.push({
       id: nextId(state, 'dly'),
@@ -2046,6 +2066,7 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
     boxCaught: loadout.boxCaught,
     boxCheckMessage: loadout.boxCheckMessage,
     delayedScheduled,
+    ...(stars <= 2 && recoveryCut ? { recoveryPct: Math.round(recoveryCut * 100) } : {}),
     christmasJustUnlocked,
     isFixJob,
     ...genderField(activeCase),
@@ -2203,13 +2224,14 @@ export function getPendingReviewPreview(state, item) {
   const risk = safeNum(state?.pageRisk, 0);
   const repStep = item?.stars >= 4 ? 0.06 : item?.stars === 3 ? 0 : -0.15;
   const riskStep = item?.swappedByStaff ? 7 : (item?.stars <= 2 ? 5 : 0);
+  const step = softenBadCase(state, item?.stars, repStep, riskStep);
   const riskDelta = (step) => clamp(risk + step, 0, 100) - risk;
   const refund = Math.round(price * 0.35);
   return {
     approve: {
       cash: Math.max(0, price - cost),
-      repDelta: Number((Number(clamp(rep + repStep, 1.0, 5.0).toFixed(2)) - rep).toFixed(2)),
-      pageRiskDelta: riskDelta(riskStep),
+      repDelta: Number((Number(clamp(rep + step.rep, 1.0, 5.0).toFixed(2)) - rep).toFixed(2)),
+      pageRiskDelta: riskDelta(step.page),
       delayedBacklash: Boolean(item?.swappedByStaff),
     },
     fix: { cash: price, bonus: 800 },
@@ -2418,9 +2440,10 @@ export function approvePendingReview(state, data, pendingId) {
   state.stats.totalProfit += profit;
 
   const repDelta = item.stars >= 4 ? 0.06 : item.stars === 3 ? 0 : -0.15;
-  state.reputation = Number(clamp(state.reputation + repDelta, 1.0, 5.0).toFixed(2));
+  const step = softenBadCase(state, item.stars, repDelta, item.swappedByStaff ? 7 : 5);
+  state.reputation = Number(clamp(state.reputation + step.rep, 1.0, 5.0).toFixed(2));
   if (item.stars <= 2 || item.swappedByStaff) {
-    state.pageRisk = clamp(state.pageRisk + (item.swappedByStaff ? 7 : 5), 0, 100);
+    state.pageRisk = clamp(state.pageRisk + step.page, 0, 100);
   }
   if (item.swappedByStaff) {
     state.delayedReviews.push({

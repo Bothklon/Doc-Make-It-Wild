@@ -138,7 +138,7 @@ test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () 
   const a = createInitialState(20261225, data);
   const b = createInitialState(20261225, data);
   assert.deepEqual(a, b);
-  assert.equal(a.gameVersion, '0.5.1');
+  assert.equal(a.gameVersion, '0.5.2');
   assert.equal(GAME_TITLE, 'หมอ....ทำหน้าให้มันส์หน่อย');
   assert.equal(GAME_TITLE_EN, 'Doc, Make It Wild!');
   assert.ok(Number.isFinite(a.cash) && a.cash > 0);
@@ -454,15 +454,15 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   const sw = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
-  assert.equal(pkg.version, '0.5.1');
-  assert.equal(ver.version, '0.5.1');
-  assert.equal(wn.version, '0.5.1');
-  assert.equal(GAME_VERSION, '0.5.1');
-  assert.ok(html.includes('content="0.5.1"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.5.1'"));
-  assert.equal(ver.cache, 'dmiw-v0.5.1');
-  assert.equal(wn.cache, 'dmiw-v0.5.1');
-  assert.ok(html.includes('?v=0.5.1'));
+  assert.equal(pkg.version, '0.5.2');
+  assert.equal(ver.version, '0.5.2');
+  assert.equal(wn.version, '0.5.2');
+  assert.equal(GAME_VERSION, '0.5.2');
+  assert.ok(html.includes('content="0.5.2"'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.5.2'"));
+  assert.equal(ver.cache, 'dmiw-v0.5.2');
+  assert.equal(wn.cache, 'dmiw-v0.5.2');
+  assert.ok(html.includes('?v=0.5.2'));
   assert.ok(sw.includes('./src/clinic-svg.js'));
   assert.ok(sw.includes('./src/dialogue.js'));
   assert.ok(sw.includes('./src/character-gen.js'));
@@ -581,7 +581,7 @@ test('13. v0.1.4-r3 bottom-up F1 row labels above each row, OPEN door clearance,
 
   // All 9 build modal descriptions have zero '...' and zero '…'
   const buildRoomTypes = Object.values(buildings.roomTypes).filter((r) => r.buildCost > 0);
-  assert.equal(buildRoomTypes.length, 11);
+  assert.equal(buildRoomTypes.length, 13);
   for (const r of buildRoomTypes) {
     assert.equal(r.effect.includes('...'), false, `ellipsis in buildings.json ${r.id}`);
     assert.equal(r.effect.includes('…'), false, `unicode ellipsis in buildings.json ${r.id}`);
@@ -2939,4 +2939,77 @@ test('50. the 16 new guests: every line is safe in all 7 rooms, and nobody walks
     last = item.clientId;
   }
   assert.deepEqual(normalizeState(JSON.parse(JSON.stringify(s)), data).recentSpawnKeys, s.recentSpawnKeys);
+});
+
+test('51. waiting lounge: more patience per level, one more client a day at Lv.3, once per clinic', () => {
+  const s = createInitialState(51, data);
+  s.cash = 999999;
+  const base = engine.getClientFlow(s).limit;
+  const patience = () => { s.activeConsult = null; return startConsult(s, data, 'cli_smile_sales').consult; };
+  const plain = patience();
+  assert.deepEqual([plain.patience, plain.maxPatience, 'lounge' in plain], [90, 90, false]);
+  assert.equal(buildRoom(s, data, 1, 'f1_s2', 'vip_lounge').ok, true);
+  assert.equal(buildRoom(s, data, 1, 'f1_s3', 'vip_lounge').error, 'MAX_ROOM_COUNT_REACHED');
+  for (const lv of [1, 2, 3]) {
+    if (lv > 1) assert.equal(upgradeRoom(s, data, 1, 'f1_s2').unlockedSecretLab, false);
+    const c = patience();
+    assert.deepEqual([c.patience, c.maxPatience, c.lounge], [90 + lv * 10, 90 + lv * 10, lv * 10]);
+    assert.equal(engine.getClientFlow(s).limit, base + (lv === 3 ? 1 : 0));
+  }
+  assert.equal(importSaveCode(exportSaveCode(s), data).state.activeConsult.maxPatience, 120);
+  // A second one in a booth adds nothing on top
+  s.buildings.forEach((b) => { b.unlocked = true; });
+  s.activeBuildingId = 'unit_2_vip';
+  assert.equal(buildRoom(s, data, 1, 'u2_f1_s0', 'vip_lounge').ok, true);
+  assert.equal(patience().lounge, 30);
+  assert.equal(engine.getClientFlow(s).loungeClients, 1);
+});
+
+test('52. recovery room: bad cases cost less, good cases and the dice stay the same', () => {
+  const run = (level, score, gradeId = 'clinic_std') => {
+    const s = createAllModesState(52);
+    if (level) Object.assign(s.buildings[0].floors[0].slots.find((x) => !x.roomType) || s.buildings[0].floors[1].slots.find((x) => !x.roomType), { roomType: 'recovery_ward', level });
+    s.reputation = 4;
+    s.pageRisk = 20;
+    s.stock.inject[gradeId] = 5;
+    startConsult(s, data, 'cli_office_bride');
+    for (let i = 0; i < 40 && !s.activeCase; i += 1) { s.activeConsult.patience = 90; s.activeConsult.walkedOut = false; pitchCourse(s, data, 'inj_std', 'direct'); }
+    assert.ok(s.activeCase);
+    s.pageRisk = 20;
+    selectCabinetLoadout(s, data, { gradeId, tricks: [] });
+    const { result } = completeProcedure(s, data, { score });
+    return { s, result };
+  };
+  const bad = [0, 1, 2, 3].map((lv) => run(lv, 5).result);
+  assert.ok(bad.every((r) => r.stars === bad[0].stars && r.stars <= 2));
+  for (const lv of [1, 2, 3]) {
+    assert.ok(bad[lv].repDelta > bad[lv - 1].repDelta && bad[lv].repDelta < 0);
+    assert.ok(bad[lv].pageRiskDelta < bad[lv - 1].pageRiskDelta);
+    assert.equal(bad[lv].recoveryPct, lv * 20);
+  }
+  const good = [run(0, 98), run(3, 98)];
+  assert.equal(good[0].result.repDelta, good[1].result.repDelta);
+  assert.equal(good[0].result.pageRiskDelta, good[1].result.pageRiskDelta);
+  assert.equal('recoveryPct' in good[1].result, false);
+
+  // The cabinet shows the lowered chance, and the tray preview matches what approving really does
+  const est = (cut) => computeCabinetEstimate(data, { mode: 'inject', agreedPrice: 5000, expectedGrade: 4 }, { gradeId: 'counterfeit', recoveryCut: cut }).lateRiskPct;
+  assert.equal(est(0.6), Math.round(est(0) * 0.4));
+  for (const lv of [0, 1, 2, 3]) for (const item of [{ stars: 1 }, { stars: 2, swappedByStaff: true }, { stars: 4 }, { stars: 4, swappedByStaff: true }]) {
+    const { s } = run(lv, 98);
+    s.reputation = 4; s.pageRisk = 30;
+    s.pendingReviews = [makePending({ id: 'p1', swappedByStaff: false, ...item })];
+    const p = getPendingReviewPreview(s, s.pendingReviews[0]).approve;
+    approvePendingReview(s, data, 'p1');
+    assert.deepEqual([Number((s.reputation - 4).toFixed(2)), s.pageRisk - 30], [p.repDelta, p.pageRiskDelta]);
+  }
+});
+
+test('53. both support rooms: booths, staff, art and words are all there', () => {
+  for (const id of ['vip_lounge', 'recovery_ward']) {
+    const spec = data.buildings.roomTypes[id];
+    for (const b of data.buildings.buildings) assert.equal(engine.isRoomAllowedIn(data, b.id, id), true, b.id);
+    assert.ok(data.staff.roles.find((r) => r.id === spec.staffRole).assignedRoomTypes.includes(id));
+    assert.ok(data.goals.requests.some((r) => r.id === id));
+  }
 });

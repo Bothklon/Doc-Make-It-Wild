@@ -35,6 +35,8 @@ export const EVENTS = Object.freeze({
   'build-lift_room': 'สร้างห้องยกกระชับ',
   'build-pr_office': 'สร้างห้องประชาสัมพันธ์',
   'build-photo_studio': 'สร้างสตูดิโอถ่ายภาพ',
+  'build-vip_lounge': 'สร้างเลานจ์รอคิว',
+  'build-recovery_ward': 'สร้างห้องพักฟื้น',
   'build-stairs_f2': 'เปิดชั้น 2',
   'build-stairs_f3': 'เปิดชั้น 3',
   'booth-2': 'เปิดคูหา 2',

@@ -11,7 +11,7 @@
     {
       "id": "clinic_sales",
       "name": "เซลล์ประจำร้าน",
-      "assignedRoomTypes": ["counter"],
+      "assignedRoomTypes": ["counter", "vip_lounge"],
       "hireCost": 2200,
       "weeklyWage": 900,
       "effect": "เปิดเผยความลับลูกค้าให้ 1-2 ข้อก่อนเข้าห้องสัมภาษณ์"
@@ -19,7 +19,7 @@
     {
       "id": "nurse_assist",
       "name": "ผู้ช่วย/พยาบาล",
-      "assignedRoomTypes": ["inject_room", "incision_room", "surgery_room", "laser_room", "mask_room", "whiten_room", "lift_room", "photo_studio"],
+      "assignedRoomTypes": ["inject_room", "incision_room", "surgery_room", "laser_room", "mask_room", "whiten_room", "lift_room", "photo_studio", "recovery_ward"],
       "hireCost": 2000,
       "weeklyWage": 850,
       "effect": "ช่วยจับมือตอนเล่นมินิเกม เป้าช้าลงและแนวเส้นกว้างขึ้น"

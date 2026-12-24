@@ -695,6 +695,16 @@ const ROOM_THEMES = Object.freeze({
     stripe: '#F0BE68', panel: '#DDA148', rail: '#F6D08C', floor: '#C9A06A', base: '#85561F', line: '#9A7038', rug: '#FBE0AC',
     trim: '#FBE0AC', deep: '#4A2E10',
   },
+  vip_lounge: {
+    walls: [['#73717C', '#54525D'], ['#615F6B', '#444250'], ['#4B4956', '#302E3A']],
+    stripe: '#B9B2C0', panel: '#8B8894', rail: '#D9D2DC', floor: '#B3A595', base: '#3A3843', line: '#8A7D70', rug: '#F1DDBB',
+    trim: '#F1DDBB', tint: '#F1DDBB', mid: '#CFA877', deep: '#2A2833',
+  },
+  recovery_ward: {
+    walls: [['#E3D3A6', '#C9B47C'], ['#DCC994', '#BDA568'], ['#D2BB7E', '#AC9152']],
+    stripe: '#FFF6D8', panel: '#F0E2B8', rail: '#FFF6DC', floor: '#BFA98A', base: '#8D7650', line: '#97825F', rug: '#C9C3EA',
+    trim: '#FFF3D2', tint: '#DAD5F3', mid: '#A9A1D8', deep: '#4C4478',
+  },
   stairs_f2: {
     walls: [['#5B7488', '#3F5568'], ['#5B7488', '#3F5568'], ['#5B7488', '#3F5568']],
     floor: '#8FA3B0', base: '#3A4F60', line: '#647A89',
@@ -820,6 +830,10 @@ export function createRoomInteriorSvg(roomType, level = 1, opts = {}) {
     drawWhitenRoomInterior(svg, lv);
   } else if (roomType === 'lift_room') {
     drawLiftRoomInterior(svg, lv);
+  } else if (roomType === 'vip_lounge') {
+    drawVipLoungeInterior(svg, lv);
+  } else if (roomType === 'recovery_ward') {
+    drawRecoveryWardInterior(svg, lv);
   } else if (/^stairs_f\d$/.test(roomType)) {
     drawStairsInterior(svg, roomType);
   }
@@ -1904,6 +1918,425 @@ function paperMolar(cx, y, w, fill = '#FFFDF8', shade = '#D9E8EC') {
     el('path', { d, fill, stroke: 'none' }),
     el('path', { d: 'M6.3 -1Q8.2 -0.4 9 1.5Q11.5 8 8 14Q8 22 5.5 24Q4.6 24.2 4 23Q6 20 5.6 14Q9 7 6.3 -1Z', fill: shade, stroke: 'none' }),
     el('path', { d: 'M-7.4 2.6Q-5.6 0.7 -4.3 1.9Q-6.8 5 -6 10Q-9 6 -7.4 2.6Z', fill: PAL.cream, opacity: 0.8, stroke: 'none' }),
+  );
+}
+
+/** Waiting lounge: the queue board has barely moved, the guest is holding number 99 */
+function drawVipLoungeInterior(svg, lv) {
+  const t = ROOM_THEMES.vip_lounge;
+  const vip = lv >= 3;
+  const flat = (d, fill, opacity) => el('path', { d, fill, opacity, stroke: 'none' });
+  const digits = (x, y, size, fill, s) => el('text', { x, y, 'font-size': size, 'font-weight': 800, 'font-family': 'Arial, sans-serif', textLength: size * 1.1, lengthAdjust: 'spacingAndGlyphs', 'text-anchor': 'middle', fill }, s);
+  const floorShade = (cx, rx) => el('ellipse', { cx, cy: 96.5, rx, ry: 2.8, fill: PAL.shadow, opacity: 0.26, stroke: 'none' });
+
+  if (vip) drawBorderlessChandelier(svg, 72);
+
+  // Queue board
+  append(
+    svg,
+    el('rect', { x: 99, y: 0, width: 1.4, height: 24, fill: t.deep, stroke: 'none' }),
+    el('rect', { x: 113, y: 0, width: 1.4, height: 24, fill: t.deep, stroke: 'none' }),
+    softRect(93, 22, 28, 17, vip ? PAL.gold : lv === 2 ? t.trim : '#A9A5B2', { rx: 2.4, shadowOpacity: 0.26 }),
+    el('rect', { x: 95.4, y: 24.4, width: 23.2, height: 12.2, rx: 1.2, fill: '#24222D', stroke: 'none' }),
+    digits(107, 34.7, 11.5, PAL.goldBright, '03'),
+  );
+  if (lv === 1) {
+    // Been waiting so long that a spider moved in
+    append(
+      svg,
+      el('rect', { x: 117, y: 38, width: 0.6, height: 7, fill: '#E6E2EA', stroke: 'none' }),
+      flat('M113.5 46.5L115 45.8L117.3 47L119.6 45.8L121.1 46.5L119.6 47.4L121 49.4L119 48.8H115.6L113.6 49.4L115 47.4Z', t.deep),
+      el('circle', { cx: 117.3, cy: 47.2, r: 2.5, fill: t.deep, stroke: 'none' }),
+      [116.4, 118.2].map((x) => el('circle', { cx: x, cy: 46.9, r: 0.7, fill: PAL.cream, stroke: 'none' })),
+    );
+  }
+
+  // Left corner
+  if (lv === 1) {
+    append(
+      svg,
+      floorShade(20, 13),
+      paperLimb(13, 80, 10.5, 94, 2, '#8C8996'),
+      paperLimb(27, 80, 29.5, 94, 2, '#8C8996'),
+      softRect(8, 77, 24, 4, '#4F9FC4', { rx: 2, shadowOpacity: 0.22 }),
+      [['#E8C25A', 10, 73.6], ['#7FC0A8', 12, 70.2], ['#EE8F7C', 9.5, 66.8], ['#F6EBD2', 11.5, 63.4]].map(([c, x, y]) => [
+        softRect(x, y, 18, 3.4, c, { rx: 0.6, dx: 0.7, dy: 0.8, shadowOpacity: 0.2 }),
+        el('rect', { x: x + 14.5, y: y + 0.8, width: 3.5, height: 1.8, fill: PAL.cream, stroke: 'none' }),
+      ]),
+    );
+  } else if (lv === 2) {
+    append(
+      svg,
+      floorShade(20, 15),
+      softRect(8, 74, 24, 21, PAL.wood, { rx: 1.4, shadowOpacity: 0.24 }),
+      flat('M8 84H32V93.6Q32 95 30.6 95H9.4Q8 95 8 93.6Z', PAL.woodDark, 0.45),
+      softRect(6, 50, 28, 24, '#BFE6EE', { rx: 2, shadowOpacity: 0.24 }),
+      flat('M6 55Q13 53.5 20 55T34 55V72Q34 74 32 74H8Q6 74 6 72Z', '#6DBFD2'),
+      flat('M6 70H34V72Q34 74 32 74H8Q6 74 6 72Z', '#E7C98F'),
+      flat('M28 70Q25 66 28 63T27.5 57Q32 61 29.8 64T30.5 70Z', PAL.leafDark),
+      flat('M10 62.5Q14.5 57.5 19.5 62L23 59V66.5L19.5 63.5Q14.5 67.5 10 62.5Z', '#F28A4B'),
+      el('circle', { cx: 13.2, cy: 61.8, r: 0.9, fill: t.deep, stroke: 'none' }),
+      el('circle', { cx: 10.5, cy: 57.6, r: 1, fill: PAL.cream, stroke: 'none' }),
+      el('rect', { x: 5, y: 48.6, width: 30, height: 2.6, rx: 1, fill: PAL.woodDark, stroke: 'none' }),
+    );
+  } else {
+    drawTallLuxuryPlant(svg, 20, 96);
+  }
+
+  // Seats
+  append(svg, floorShade(74, 42));
+  if (lv === 1) {
+    append(
+      svg,
+      [44, 74, 104].map((x) => [paperLimb(x, 82, x, 94, 2.4, '#8C8996'), paperLimb(x - 5, 95, x + 5, 95, 2, '#8C8996')]),
+      el('rect', { x: 36, y: 84.5, width: 76, height: 2.6, rx: 1.3, fill: '#B7B4C0', stroke: 'none' }),
+      [36, 62, 88].map((x) => [
+        softPath(`M${x + 1} 59Q${x + 1} 55.5 ${x + 5} 55.5H${x + 19}Q${x + 23} 55.5 ${x + 23} 59L${x + 21.5} 78H${x + 2.5}Z`, '#E9683F', { shadowOpacity: 0.2 }),
+        el('rect', { x: x + 7, y: 59, width: 10, height: 2.4, rx: 1.2, fill: '#A9401F', stroke: 'none' }),
+        softRect(x, 77, 24, 7.5, '#F58A5C', { rx: 3, shadowOpacity: 0.2 }),
+      ]),
+      // Tape over a crack: nobody ordered a new one
+      flat('M92 66L103 71.5L101.8 74L90.8 68.5Z', '#F6EBD2'),
+    );
+  } else {
+    const back = vip ? '#B5304A' : '#3C9C93';
+    const front = vip ? '#D2465E' : '#58B8AD';
+    const dark = vip ? '#84203A' : '#2A756F';
+    append(
+      svg,
+      [42, 106].map((x) => el('rect', { x: x - 2.5, y: 90, width: 5, height: 5.6, rx: 1, fill: vip ? PAL.goldDark : PAL.woodDark, stroke: 'none' })),
+    );
+    if (vip) {
+      append(
+        svg,
+        softPath('M38 84V55Q38 48 46 48Q54 48 57 42Q62 35 74 35T91 42Q94 48 102 48Q110 48 110 55V84Z', PAL.gold, { shadowOpacity: 0.26 }),
+        flat('M41 84V56Q41 51 47 51Q56 51 59.5 44Q63.5 38 74 38T88.5 44Q92 51 101 51Q107 51 107 56V84Z', back),
+        [48, 57, 91, 100].map((x) => el('circle', { cx: x, cy: 60, r: 1.3, fill: PAL.goldBright, stroke: 'none' })),
+        [52.5, 95.5].map((x) => el('circle', { cx: x, cy: 67.5, r: 1.3, fill: PAL.goldBright, stroke: 'none' })),
+        // The sofa wears the crown, right above whoever sits down
+        softPath('M65.5 36.5L64 27L69.5 31.2L74 25L78.5 31.2L84 27L82.5 36.5Z', PAL.goldBright, { shadowOpacity: 0.24 }),
+        flat('M65.5 36.5L65 33.6H83L82.5 36.5Z', PAL.goldDark, 0.6),
+        el('circle', { cx: 74, cy: 32.4, r: 1.5, fill: PAL.coral, stroke: 'none' }),
+      );
+    } else {
+      append(
+        svg,
+        softRect(40, 54, 68, 30, back, { rx: 7, shadowOpacity: 0.24 }),
+        el('rect', { x: 73.4, y: 56, width: 1.2, height: 22, fill: dark, opacity: 0.6, stroke: 'none' }),
+        softPath('M46 63L58 60.5L61 73L49 76Z', '#F2C14E', { shadowOpacity: 0.2 }),
+      );
+    }
+    append(
+      svg,
+      softRect(40, 76, 68, 9, front, { rx: 3.5, shadowOpacity: 0.2 }),
+      el('rect', { x: 40, y: 83, width: 68, height: 8, rx: 2, fill: dark, stroke: 'none' }),
+      [33.5, 103.5].map((x) => [
+        softRect(x, 65, 11, 26, back, { rx: 5, shadowOpacity: 0.22 }),
+        el('rect', { x: x + 1.2, y: 66.2, width: 8.6, height: 6.4, rx: 3.2, fill: vip ? PAL.gold : front, stroke: 'none' }),
+      ]),
+    );
+  }
+
+  // Guest with ticket 99
+  append(
+    who(svg, 'patient'),
+    paperLongHair(74, 51, 0.88, '#7A3F2E'),
+    paperTorso(74, 63, '#E0607E', '#FFD3DC'),
+    paperHead(74, 51, 0.88, { style: 'long', hair: '#7A3F2E' }),
+    softPath('M63 80Q63 75.5 68 75.5H80Q85 75.5 85 80V92H75.8V84H72.2V92H63Z', '#46507A', { shadowOpacity: 0.16 }),
+    flat('M72.2 84H75.8V80Q74 78.5 72.2 80Z', '#333B5E'),
+    flat('M61 95.5Q61 91 66 91H72.2V95.5ZM87 95.5Q87 91 82 91H75.8V95.5Z', PAL.cream),
+    paperLimb(84, 73, 88.5, 67.5, 4.4, '#D9A233'),
+    el('circle', { cx: 89.6, cy: 66, r: 2.5, fill: '#F1C9A8', stroke: 'none' }),
+    softPath('M83.5 54H97.5V66L95.2 64.6L92.8 66L90.5 64.6L88.2 66L85.8 64.6L83.5 66Z', PAL.cream, { shadowOpacity: 0.22 }),
+    digits(90.5, 62.6, 8.6, '#C33F2B', '99'),
+  );
+
+  if (lv === 2) {
+    // A cat that got the best seat
+    append(
+      svg,
+      flat('M99 65.5Q97 58 104 57Q113 55.5 117 60Q119.5 63 117 66.5Q121 68 119.5 74.5Q118.5 77 117 75Q117.5 70 113 67.5H101Q99.5 67 99 65.5Z', '#F0A65A'),
+      flat('M97 64Q95.8 59.5 96.5 55L99.6 57.2H102.8L105.8 55Q106.5 60 105 64Q101 67.5 97 64Z', '#F6BC78'),
+      flat('M98 60.8Q99.2 62.2 100.4 60.8V61.6Q99.2 63 98 61.6ZM102 60.8Q103.2 62.2 104.4 60.8V61.6Q103.2 63 102 61.6Z', t.deep),
+      flat('M108 57L110 62L111.5 56.6ZM113 57.3L113.6 62.5L116 59Z', '#C97A34'),
+    );
+  }
+
+  // Clinic sales keeps the snacks coming
+  append(
+    who(svg, 'staff'),
+    paperTorso(134, 62, '#2F8580', PAL.cream),
+    paperHead(134, 50, 0.86, { style: 'short', hair: '#33253C' }),
+  );
+
+  // Snack corner
+  append(svg, floorShade(144, 28));
+  if (lv === 1) {
+    append(
+      svg,
+      paperLimb(123, 80, 121, 94, 2.2, '#8C8996'),
+      paperLimb(165, 80, 167, 94, 2.2, '#8C8996'),
+      softRect(118, 75, 52, 13, '#F6EBD2', { rx: 1, shadowOpacity: 0.24 }),
+      [0, 1, 2, 3, 4].map((i) => el('rect', { x: 121 + i * 10, y: 75, width: 5, height: 13, fill: '#E58A78', stroke: 'none' })),
+      el('rect', { x: 118, y: 79, width: 52, height: 4, fill: '#D9604C', opacity: 0.45, stroke: 'none' }),
+      // Hot-water flask, one shared biscuit
+      softRect(153, 55, 12, 20, '#4F9FC4', { rx: 2.4, shadowOpacity: 0.24 }),
+      el('rect', { x: 153, y: 64, width: 12, height: 3, fill: PAL.cream, stroke: 'none' }),
+      softPath('M154.5 55Q154.5 50.5 159 50.5T163.5 55Z', PAL.cream, { shadowOpacity: 0.16 }),
+      flat('M153 57.5H149.5V60H153Z', PAL.cream),
+      softRect(142.5, 68.5, 6.5, 6.5, PAL.coral, { rx: 1.2, shadowOpacity: 0.18 }),
+      flat('M149 70H151.2V73.4H149V72.3H150V71.1H149Z', PAL.coral),
+      el('ellipse', { cx: 128, cy: 74.4, rx: 7, ry: 1.5, fill: PAL.cream, stroke: 'none' }),
+      el('circle', { cx: 128, cy: 71.6, r: 2.8, fill: '#D59A55', stroke: 'none' }),
+      [[127, 70.8], [129.1, 71.2], [127.8, 72.8]].map(([cx, cy]) => el('circle', { cx, cy, r: 0.6, fill: PAL.woodDark, stroke: 'none' })),
+    );
+  } else {
+    append(
+      svg,
+      softRect(118, 76, 52, 19, vip ? '#3B2A4A' : PAL.woodLight, { rx: 1.6, shadowOpacity: 0.26 }),
+      [121, 145.5].map((x) => el('rect', { x, y: 80, width: 21.5, height: 12, rx: 1, fill: vip ? '#57406B' : PAL.wood, stroke: 'none' })),
+      [139, 148].map((x) => el('circle', { cx: x, cy: 86, r: 1.2, fill: PAL.goldBright, stroke: 'none' })),
+      softRect(115.5, 73, 57, 4, vip ? PAL.gold : PAL.cream, { rx: 1.4, shadowOpacity: 0.22 }),
+    );
+    if (vip) {
+      // Chocolate fountain, because one coffee machine was not enough
+      const choc = '#7B4330';
+      append(
+        svg,
+        softPath('M146 73Q143.5 73 143.5 69.5H169.5Q169.5 73 167 73Z', PAL.gold, { shadowOpacity: 0.24 }),
+        el('rect', { x: 154.7, y: 44, width: 3.6, height: 26, fill: PAL.goldDark, stroke: 'none' }),
+        flat('M147 60H166V69.5H147Z', choc),
+        flat('M150 60H151.8V69.5H150ZM156 60H157.8V69.5H156ZM161.5 60H163.3V69.5H161.5Z', '#A5654A'),
+        flat('M151 51H162V59H151Z', choc),
+        flat('M153.5 51H155.2V59H153.5ZM158.5 51H160.2V59H158.5Z', '#A5654A'),
+        softPath('M145 58H168Q166.5 62 162 62H151Q146.5 62 145 58Z', PAL.goldBright, { shadowOpacity: 0.18 }),
+        softPath('M149 49.5H164Q163 53 160 53H153Q150 53 149 49.5Z', PAL.goldBright, { shadowOpacity: 0.18 }),
+        flat('M151.5 49.5Q152 43 156.5 41.5Q161 43 161.5 49.5Z', choc),
+        // Strawberry tower
+        el('ellipse', { cx: 125, cy: 72.6, rx: 8, ry: 1.6, fill: PAL.cream, stroke: 'none' }),
+        [[120.4, 69.5], [125, 69.5], [129.6, 69.5], [122.7, 65.6], [127.3, 65.6]].map(([x, y]) => [
+          flat(`M${x - 2.6} ${y - 1.2}Q${x} ${y - 3} ${x + 2.6} ${y - 1.2}Q${x + 2.2} ${y + 2} ${x} ${y + 3}Q${x - 2.2} ${y + 2} ${x - 2.6} ${y - 1.2}Z`, '#E8485A'),
+          flat(`M${x - 1.8} ${y - 1.8}L${x} ${y - 3.2}L${x + 1.8} ${y - 1.8}L${x} ${y - 0.8}Z`, PAL.leafMid),
+        ]),
+        sparkleStar(168, 47, 2.6),
+      );
+    } else {
+      append(
+        svg,
+        // Coffee machine
+        softRect(149.5, 50, 20, 23, '#D9604C', { rx: 2.4, shadowOpacity: 0.26 }),
+        el('rect', { x: 152, y: 58, width: 15, height: 12, rx: 1, fill: t.deep, stroke: 'none' }),
+        el('rect', { x: 157.5, y: 58, width: 4, height: 3, fill: PAL.steelLight, stroke: 'none' }),
+        flat('M156 64H163V68.5Q163 70 161.5 70H157.5Q156 70 156 68.5Z', PAL.cream),
+        [154.5, 159.5].map((x) => el('circle', { cx: x, cy: 54, r: 1.4, fill: PAL.goldBright, stroke: 'none' })),
+        // Biscuit jar
+        softRect(119, 63.5, 13, 9.5, '#DDF0F2', { rx: 3, shadowOpacity: 0.2 }),
+        [[122.6, 70], [128.2, 70.1], [125.6, 67]].map(([cx, cy]) => el('circle', { cx, cy, r: 2.4, fill: '#C98A48', stroke: 'none' })),
+        softRect(120.5, 61.4, 10, 2.8, PAL.coral, { rx: 1.2, shadowOpacity: 0.16 }),
+      );
+    }
+  }
+}
+
+/** Recovery ward: a nap, a patched-up teddy and socks that refuse to stay under the blanket */
+function drawRecoveryWardInterior(svg, lv) {
+  const t = ROOM_THEMES.recovery_ward;
+  const vip = lv >= 3;
+  const flat = (d, fill, opacity) => el('path', { d, fill, opacity, stroke: 'none' });
+  const dot = (cx, cy, r, fill) => el('circle', { cx, cy, r, fill, stroke: 'none' });
+  const floorShade = (cx, rx) => el('ellipse', { cx, cy: 96.5, rx, ry: 2.8, fill: PAL.shadow, opacity: 0.22, stroke: 'none' });
+  // Bear with the clinic's star plaster on its forehead; (x, y) is the middle of its bottom
+  const teddy = (x, y, s, fur, light) => {
+    const g = el('g', { transform: `translate(${x} ${y}) scale(${s})` });
+    append(
+      g,
+      dot(-6.4, -22.5, 3.4, fur), dot(6.4, -22.5, 3.4, fur), dot(-6.4, -22.5, 1.7, light), dot(6.4, -22.5, 1.7, light),
+      softPath('M-7.5 -11Q0 -14 7.5 -11Q10 -1 6 0H-6Q-10 -1 -7.5 -11Z', fur, { shadowOpacity: 0.18 }),
+      el('ellipse', { cx: 0, cy: -5.2, rx: 4.6, ry: 4.8, fill: light, stroke: 'none' }),
+      dot(-6.6, -1.6, 3, fur), dot(6.6, -1.6, 3, fur), dot(-6.6, -1.6, 1.5, light), dot(6.6, -1.6, 1.5, light),
+      el('ellipse', { cx: 0, cy: -17, rx: 9, ry: 7.8, fill: fur, stroke: 'none' }),
+      el('ellipse', { cx: 0, cy: -14.4, rx: 4.2, ry: 3.2, fill: light, stroke: 'none' }),
+      dot(-3.8, -18.2, 1.1, t.deep), dot(3.8, -18.2, 1.1, t.deep),
+      flat('M-1.5 -16H1.5L0 -14.2Z', t.deep),
+      el('rect', { x: -1.5, y: -24.2, width: 9, height: 4, rx: 1.6, fill: '#F7B9A4', transform: 'rotate(18 3 -22)', stroke: 'none' }),
+      sparkleStar(3, -22.1, 1.8, PAL.coral),
+    );
+    return g;
+  };
+
+  // Wall
+  if (vip) {
+    append(
+      svg,
+      // Moon and stars mobile
+      el('rect', { x: 118, y: 21, width: 24, height: 1.8, rx: 0.9, fill: PAL.goldDark, stroke: 'none' }),
+      el('rect', { x: 129.4, y: 0, width: 1.2, height: 21, fill: PAL.goldDark, stroke: 'none' }),
+      [[120, 7], [130, 4], [140, 9]].map(([x, h]) => el('rect', { x: x - 0.4, y: 22, width: 0.8, height: h, fill: PAL.goldDark, stroke: 'none' })),
+      sparkleStar(120, 31.5, 3.6, t.mid),
+      flat('M131.5 25.5A5 5 0 1 0 134.5 33.5A5.5 5.5 0 0 1 131.5 25.5Z', PAL.cream),
+      sparkleStar(140, 34, 3.4, PAL.coral),
+    );
+  } else {
+    // Bedtime window
+    append(
+      svg,
+      softRect(78, 22, 32, 27, lv === 1 ? PAL.woodLight : PAL.cream, { rx: 1.6, shadowOpacity: 0.2 }),
+      el('rect', { x: 80.6, y: 24.6, width: 26.8, height: 21.8, fill: '#4B5A93', stroke: 'none' }),
+      flat('M97 28A5.2 5.2 0 1 0 101.5 36.5A6 6 0 0 1 97 28Z', '#FFE9A8'),
+      sparkleStar(86, 31, 1.8, PAL.cream),
+      sparkleStar(103, 42, 1.4, PAL.cream),
+      el('rect', { x: 93.3, y: 24.6, width: 1.4, height: 21.8, fill: lv === 1 ? PAL.woodLight : PAL.cream, stroke: 'none' }),
+    );
+    if (lv === 2) {
+      append(
+        svg,
+        softPath('M75 22H87Q87 36 79 48H75Z', t.mid, { shadowOpacity: 0.18 }),
+        softPath('M113 22H101Q101 36 109 48H113Z', t.mid, { shadowOpacity: 0.18 }),
+        softRect(72, 20, 44, 2.8, PAL.wood, { rx: 1.4, shadowOpacity: 0.18 }),
+      );
+    }
+  }
+
+  // Bed
+  append(svg, floorShade(64, 50));
+  if (vip) {
+    append(
+      svg,
+      softRect(14, 38, 100, 46, t.mid, { rx: 2, shadowOpacity: 0.16 }),
+      [26, 42, 58, 74, 90].map((x) => el('rect', { x, y: 42, width: 6, height: 38, fill: '#958CC8', stroke: 'none' })),
+    );
+  }
+  if (lv === 1) {
+    append(
+      svg,
+      // Folding camp bed
+      paperLimb(26, 82, 40, 95, 2.4, '#8D8A84'), paperLimb(40, 82, 26, 95, 2.4, '#A9A69E'),
+      paperLimb(90, 82, 104, 95, 2.4, '#8D8A84'), paperLimb(104, 82, 90, 95, 2.4, '#A9A69E'),
+      softRect(16, 78, 98, 5, '#4E9A86', { rx: 2.5, shadowOpacity: 0.24 }),
+      softRect(18, 74, 94, 5, '#F2E6CC', { rx: 2.4, shadowOpacity: 0.12 }),
+      softRect(20, 64, 27, 11, PAL.cream, { rx: 5, shadowOpacity: 0.16 }),
+      flat('M25 65H27V74H25ZM31 64.2H33V74.6H31ZM37 64.2H39V74.6H37Z', '#9CC7D8'),
+    );
+  } else if (lv === 2) {
+    append(
+      svg,
+      softRect(13, 50, 7, 45, PAL.wood, { rx: 3, shadowOpacity: 0.24 }),
+      softRect(109, 64, 6, 31, PAL.wood, { rx: 3, shadowOpacity: 0.24 }),
+      softRect(17, 82, 95, 8, PAL.woodLight, { rx: 1.4, shadowOpacity: 0.22 }),
+      softRect(19, 73, 91, 10, PAL.cream, { rx: 4, shadowOpacity: 0.14 }),
+      softRect(21, 57, 24, 17, t.tint, { rx: 7, shadowOpacity: 0.16 }),
+      softRect(24, 64, 26, 10.5, PAL.cream, { rx: 5, shadowOpacity: 0.16 }),
+    );
+  } else {
+    append(
+      svg,
+      // A cloud with a price tag
+      softPath('M17 94Q9 93 11 85Q8 76 17 74H110Q119 75 117 84Q120 93 111 94Q105 98 98 94.5Q91 98 84 94.5Q77 98 70 94.5Q63 98 56 94.5Q49 98 42 94.5Q35 98 28 94.5Q22 97 17 94Z', PAL.cream, { shadowOpacity: 0.24 }),
+      flat('M11.5 86Q30 90 64 88T117 85Q119.5 93 111 94Q105 98 98 94.5Q91 98 84 94.5Q77 98 70 94.5Q63 98 56 94.5Q49 98 42 94.5Q35 98 28 94.5Q22 97 17 94Q10 93 11.5 86Z', t.tint),
+      softPath('M18 74Q14 64 23 61Q25 53 34 56Q43 51 48 59Q56 62 52 74Z', PAL.cream, { shadowOpacity: 0.16 }),
+      flat('M18 74Q16.5 70 18.5 66.5Q26 72 35 70.5T53 68Q53.5 71 52 74Z', t.tint),
+    );
+  }
+  // Spare blanket folded at the foot, so an empty bed still looks ready
+  const quilt = lv === 1 ? ['#D9705C', '#F2B26B'] : lv === 2 ? ['#6E9FC2', '#A8CBE0'] : ['#7C6FC0', '#FFD662'];
+  append(
+    svg,
+    softRect(82, 68.5, 25, 6.5, quilt[0], { rx: 2.6, shadowOpacity: 0.18 }),
+    el('rect', { x: 82, y: 70.8, width: 25, height: 1.8, fill: quilt[1], stroke: 'none' }),
+  );
+
+  // Sleeping client
+  const nap = who(svg, 'patient');
+  const head = paperHead(38, 58, 0.88, { eyes: 'closed', rot: -16, hair: '#5A3A2C' });
+  append(
+    head,
+    el('rect', { x: 1, y: -11.4, width: 11, height: 4.8, rx: 2, fill: '#F7B9A4', transform: 'rotate(16 6 -9)', stroke: 'none' }),
+    sparkleStar(6.5, -9, 2.2, PAL.coral),
+  );
+  append(
+    nap,
+    head,
+    // Striped socks
+    [[100, 6], [106.5, 12]].map(([x, deg]) => {
+      const g = el('g', { transform: `translate(${x} 74) rotate(${deg})` });
+      append(
+        g,
+        softPath('M-3 0V-10Q-3 -14 0.5 -14T4 -10V0Z', '#F28A4B', { shadowOpacity: 0.16 }),
+        flat('M-3 -8.5H4V-6.3H-3ZM-3 -4.3H4V-2.1H-3Z', PAL.cream),
+      );
+      return g;
+    }),
+    softPath('M45 82Q42 68 53 65Q66 59 78 64.5Q90 61 98 66Q103 69 102 82Q97 84 92 82T82 82T72 82T62 82T52 82Q48 84 45 82Z', quilt[0], { shadowOpacity: 0.2 }),
+    flat('M46 71Q48 66.5 53 65Q66 59 78 64.5Q90 61 98 66Q100 67 101 69.5Q91 65 78 69Q64 63.5 54 69.5Q49 70 46.5 73.5Z', quilt[1]),
+    lv === 1
+      ? [flat('M60 71L68 70L69 78L61 79Z', '#F2E6CC'), flat('M84 72L91 73L90 80L83 79Z', '#7FB79F')]
+      : (vip ? [[58, 75], [71, 74], [84, 75], [94, 74]] : [[60, 75], [76, 75], [91, 75]]).map(([x, y]) => (vip ? sparkleStar(x, y, 3, PAL.goldBright) : heartShape(x, y, 2.6, PAL.cream))),
+    // Snore bubbles
+    dot(55, 53, 1.3, PAL.cream),
+    dot(59.5, vip ? 50.5 : 49, 2, PAL.cream),
+    softPath(vip ? 'M65 46H75V48.2L69.2 54H75V56.4H64.8V54.2L70.6 48.4H65Z' : 'M64 38H74V40.2L68.2 46H74V48.4H63.8V46.2L69.6 40.4H64Z', PAL.cream, { shadowOpacity: 0.2, dx: 0.8, dy: 1 }),
+  );
+
+  if (vip) {
+    // Four-poster canopy
+    append(
+      svg,
+      [13, 111].map((x) => [softRect(x, 36, 4, 58, PAL.gold, { rx: 1.6, shadowOpacity: 0.2 }), dot(x + 2, 33.5, 2.8, PAL.goldBright)]),
+      softPath('M12 35H116V39.5Q109.5 45 103 39.5Q96.5 45 90 39.5Q83.5 45 77 39.5Q70.5 45 64 39.5Q57.5 45 51 39.5Q44.5 45 38 39.5Q31.5 45 25 39.5Q18.5 45 12 39.5Z', '#7C6FC0', { shadowOpacity: 0.2 }),
+      el('rect', { x: 11, y: 33.6, width: 106, height: 2.6, rx: 1.3, fill: PAL.goldBright, stroke: 'none' }),
+    );
+  }
+
+  // Nurse assistant with a warm bowl
+  append(
+    who(svg, 'staff'),
+    paperTorso(134, 61, '#8FCBBE', PAL.cream),
+    paperHead(134, 49, 0.86, { style: 'bun', hair: '#3A2A2A' }),
+  );
+
+  // Aftercare corner
+  append(svg, floorShade(146, 26));
+  if (lv === 1) {
+    append(
+      svg,
+      // Parcel box doing the job of a cabinet
+      softRect(122, 76, 46, 19, PAL.kraftTop, { rx: 1, shadowOpacity: 0.24 }),
+      el('rect', { x: 122, y: 76, width: 46, height: 4, fill: PAL.kraftBot, stroke: 'none' }),
+      el('rect', { x: 141, y: 76, width: 8, height: 19, fill: '#F2E6CC', opacity: 0.8, stroke: 'none' }),
+      heartShape(158, 87.5, 3, PAL.coral),
+      teddy(157, 76, 0.82, '#B77E54', '#E9C79C'),
+    );
+  } else {
+    append(
+      svg,
+      softRect(120, 76, 50, 19, vip ? '#FFF8E6' : PAL.woodLight, { rx: 1.6, shadowOpacity: 0.24 }),
+      [123, 146.5].map((x) => el('rect', { x, y: 80, width: 20.5, height: 12, rx: 1, fill: vip ? t.tint : PAL.wood, stroke: 'none' })),
+      [140, 149.5].map((x) => dot(x, 86, 1.2, PAL.goldBright)),
+      softRect(117.5, 73, 55, 4, vip ? PAL.gold : PAL.cream, { rx: 1.4, shadowOpacity: 0.2 }),
+    );
+    if (vip) {
+      append(svg, teddy(160, 73, 1.12, '#C98F5E', '#F3D8AE'), softPath('M154.5 45.5L153.5 39.5L157 42L160 38L163 42L166.5 39.5L165.5 45.5Z', PAL.goldBright, { shadowOpacity: 0.2 }));
+    } else {
+      append(
+        svg,
+        teddy(149.5, 73, 0.74, '#B77E54', '#E9C79C'),
+        // Bedside lamp
+        el('rect', { x: 162.6, y: 60, width: 1.8, height: 11, fill: PAL.goldDark, stroke: 'none' }),
+        el('rect', { x: 159, y: 70.6, width: 9, height: 2.4, rx: 1.2, fill: PAL.goldDark, stroke: 'none' }),
+        softPath('M159.5 48H167.5L171 61H156Z', '#F28F7C', { shadowOpacity: 0.22 }),
+        flat('M156 61L156.8 58H170.2L171 61Z', '#FFE9A8'),
+      );
+    }
+  }
+  // Rice soup, always hot
+  const top = lv === 1 ? 76 : 73;
+  append(
+    svg,
+    softPath(`M124 ${top - 7}H138Q137.5 ${top} 133.5 ${top}H128.5Q124.5 ${top} 124 ${top - 7}Z`, vip ? PAL.goldBright : '#5E9FC0', { shadowOpacity: 0.2 }),
+    el('ellipse', { cx: 131, cy: top - 7, rx: 7, ry: 1.7, fill: PAL.cream, stroke: 'none' }),
+    dot(129, top - 7.2, 0.9, PAL.leafMid),
+    dot(133, top - 7, 0.9, PAL.coral),
   );
 }
 
