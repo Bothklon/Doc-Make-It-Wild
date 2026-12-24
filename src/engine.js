@@ -20,7 +20,7 @@ import {
 
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
-export const GAME_VERSION = '0.4.0';
+export const GAME_VERSION = '0.4.1';
 export const SAVE_VERSION = 1;
 export const DEFAULT_CLINIC_NAME = 'คลินิกความงาม';
 export const MAX_CLINIC_NAME_LENGTH = 30;

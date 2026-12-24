@@ -4,6 +4,7 @@
  */
 
 import { mountTapGuard } from './tap-guard.js';
+import { createCoach } from './coach.js';
 import {
   GAME_TITLE,
   GAME_TITLE_EN,
@@ -87,7 +88,7 @@ import {
   getRiskGauges,
 } from './engine.js';
 import { exportSaveCode, importSaveCode, clearSave } from './save.js';
-import { CLOUD_NOT_ENABLED_MSG } from './cloud-save.js';
+import { createCloudPanel, cloudStatusText } from './cloud-ui.js';
 import { createIcon } from './ui-icons.js';
 import { createSupplyBoxSvg, createTrickIconSvg } from './supply-svg.js';
 import { createFaceSvg, resolveDefectType } from './face-svg.js';
@@ -175,7 +176,7 @@ function fmtMoney(n) {
   return `${Math.round(Number(n) || 0).toLocaleString('th-TH')} บ.`;
 }
 
-export function createAppUI({ state: initialState, data, audio, onPersist, hasSave: initialHasSave = false }) {
+export function createAppUI({ state: initialState, data, audio, onPersist, onCoachEnd, hasSave: initialHasSave = false }) {
   let state = initialState;
   let activeTab = 'clinic'; // 'clinic' | 'cabinet' | 'staff' | 'reviews'
   let hasSave = initialHasSave;
@@ -197,16 +198,65 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
   let headerMenuOpen = false;
   let reviewsView = 'feed'; // 'feed' | 'album'
   let albumGroup = 'all';
+  let cloud = null; // set by attachCloud
+  let cloudPanel = null;
+  let askedCloud = ''; // version of the cloud save the player was already asked about
 
   const hudEl = document.getElementById('hud');
   const sceneRoot = document.getElementById('scene-root');
   const dockEl = document.getElementById('dock');
   const toastEl = document.getElementById('toast');
   const modalEl = document.getElementById('modal-sheet');
-  modalEl?.addEventListener('close', () => tapGuard.arm());
+  const coach = createCoach({
+    shell: document.getElementById('app'),
+    hud: hudEl,
+    onTap: () => audio.play('click'),
+    onEnd: (how) => {
+      if (how === 'skip') showToast('ดูบทสอนอีกครั้งได้ที่ เมนู > คู่มือการเล่น');
+      onCoachEnd?.(how);
+    },
+  });
+  modalEl?.addEventListener('close', () => {
+    tapGuard.arm();
+    askAboutCloud();
+  });
 
-  function persist() {
-    if (typeof onPersist === 'function') onPersist(state);
+  function persist(info) {
+    if (typeof onPersist === 'function') onPersist(state, info);
+    cloud?.touch();
+  }
+
+  /** The cloud module changed: refresh what shows it, and ask once when two saves differ. */
+  function onCloudChange() {
+    cloudPanel?.update();
+    const line = document.getElementById('start-cloud');
+    if (line && cloud) line.textContent = cloudStatusText(cloud.get());
+    askAboutCloud();
+  }
+
+  function askAboutCloud() {
+    const info = cloud?.get();
+    if (info?.phase !== 'conflict' || info.busy || askedCloud === info.cloud.updatedAt) return;
+    if (modalEl?.open && cloudPanel?.el.isConnected) askedCloud = info.cloud.updatedAt; // already on screen
+    if (modalEl?.open || (scene !== 'start' && scene !== 'hub')) return;
+    askedCloud = info.cloud.updatedAt;
+    openAccountModal();
+  }
+
+  /** Puts another save in the game: a cloud save or an imported code. */
+  function replaceState(next) {
+    cleanupMinigame();
+    state = next;
+    shownCases = null;
+    consultPitchOpen = false;
+    headerMenuOpen = false;
+    hasSave = true;
+    scene = 'hub';
+    activeTab = 'clinic';
+    persist({ replaced: true });
+    modalEl.close();
+    render();
+    sceneRoot.scrollTop = 0;
   }
 
   function clearToast() {
@@ -457,12 +507,13 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
       onSubmit: (ev) => {
         ev.preventDefault();
         audio.play('click');
-        applyClinicName(input.value);
         hasSave = true;
+        applyClinicName(input.value);
         scene = 'hub';
         activeTab = 'clinic';
         render();
         sceneRoot.scrollTop = 0;
+        askAboutCloud();
       },
     }, [
       h('label', { class: 'start-label', for: 'clinic-name', text: hasSave ? 'ชื่อคลินิกของหมอ' : 'ตั้งชื่อคลินิกของหมอ' }),
@@ -487,6 +538,17 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
         'data-act': 'start-game',
         text: hasSave ? `เล่นต่อ · วันที่ ${state.day}` : 'เปิดคลินิก',
       }),
+      cloud && cloud.get().phase !== 'off' ? h('button', {
+        id: 'start-cloud',
+        type: 'button',
+        class: 'btn btn-secondary paper-press start-cloud',
+        'data-act': 'open-cloud',
+        text: cloudStatusText(cloud.get()),
+        onClick: () => {
+          audio.play('click');
+          openAccountModal();
+        },
+      }) : null,
     ]);
 
     sceneRoot.appendChild(h('div', { class: 'start-stage' }, [
@@ -800,6 +862,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
     if (res.autoQuitStaff.length > 0) msg += ` · เงินไม่พอจ่ายค่าแรง พนักงานออก ${res.autoQuitStaff.length} คน`;
     showToast(msg);
     render();
+    cloud?.onNewDay();
+    askAboutCloud();
   }
 
   const shortNameOf = (record) => String(record?.displayName || getClientById(data, record?.clientId)?.name || 'ลูกค้า').split('·')[0].trim();
@@ -2359,7 +2423,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
     sceneRoot.append(shell);
 
     cleanupMinigame();
-    activeMinigameHandle = mountMinigame(alignedFrame, {
+    const startMinigame = () => { activeMinigameHandle = mountMinigame(alignedFrame, {
       mode,
       loadout: activeCase.loadout,
       stageHost: alignedFrame,
@@ -2385,7 +2449,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
           render();
         }
       },
-    });
+    }); };
+    coach.whenReady(state, startMinigame); // a new player reads how to play before the clock starts
   }
 
   /* ==================== SCENE 4: BEFORE/AFTER & EXCUSES ==================== */
@@ -2722,6 +2787,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
       h('button', {
         type: 'button',
         class: 'btn btn-secondary result-action-btn paper-press',
+        'data-act': 'back-to-hub',
         text: 'กลับหน้าตึก',
         onClick: () => { audio.play('click'); scene = 'hub'; render(); },
       }),
@@ -3106,6 +3172,9 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
   }
 
   function openAccountModal() {
+    cloudPanel = cloud && cloud.get().phase !== 'off'
+      ? createCloudPanel({ cloud, h, clearNode, getState: () => state, hasSave: () => hasSave, onTake: (next) => { replaceState(next); showToast(`โหลดเซฟแล้ว วันที่ ${next.day}`); } })
+      : null;
     const code = exportSaveCode(state);
     const outArea = h('textarea', { class: 'code-textarea', readonly: 'readonly', 'aria-label': 'รหัสย้ายเครื่อง DMIWV1.' });
     outArea.value = code;
@@ -3113,8 +3182,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
     const inArea = h('textarea', { class: 'code-textarea', placeholder: 'วางรหัส DMIWV1.... ที่นี่เพื่อนำเข้าเซฟ', 'aria-label': 'นำเข้ารหัสย้ายเครื่อง' });
 
     const body = [
-      h('div', { class: 'card-sub', text: CLOUD_NOT_ENABLED_MSG }),
-      h('h3', { class: 'section-title', style: 'margin-top:8px;', text: 'รหัสย้ายเครื่อง (DMIWV1.)' }),
+      cloudPanel?.el,
+      h('h3', { class: 'section-title', style: 'margin-top:14px;', text: 'รหัสย้ายเครื่อง (DMIWV1.)' }),
       outArea,
       h('button', {
         type: 'button',
@@ -3134,24 +3203,24 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
         onClick: () => {
           const r = importSaveCode(inArea.value, data);
           if (!r.ok) { showToast('รหัสไม่ถูกต้อง ต้องขึ้นต้นด้วย DMIWV1.'); return; }
-          state = r.state;
-          shownCases = null;
-          persist();
-          modalEl.close();
+          replaceState(r.state);
           showToast('นำเข้าเซฟสำเร็จ!');
-          render();
+          cloud?.forget();
         },
       }),
       h('h3', { class: 'section-title', text: 'สนับสนุนผู้พัฒนา (Bothklon)' }),
       h('img', { src: './donate-qr.jpg', alt: 'QR สนับสนุนผู้พัฒนา Bothklon', class: 'donate-img' }),
     ];
-    openModal('บัญชี & ย้ายเครื่อง', body);
+    openModal('บัญชี & เซฟออนไลน์', body.filter(Boolean));
+    askAboutCloud();
   }
 
   function openResetConfirmModal() {
     openModal('ล้างเซฟจริงไหม', [
       h('p', { class: 'reset-warning', text: `${getClinicName(state)} เล่นมาถึงวันที่ ${state.day} มีเงิน ${Math.round(Number(state.cash) || 0).toLocaleString('th-TH')} บาท` }),
-      h('p', { class: 'reset-warning', text: 'ถ้าล้างแล้ว ห้อง พนักงาน ของในคลัง และผลงานจะหายหมด กู้คืนไม่ได้' }),
+      h('p', { class: 'reset-warning', text: cloud?.get().savedAt
+        ? 'ถ้าล้างแล้ว ห้อง พนักงาน ของในคลัง และผลงานในเครื่องนี้จะหายหมด เซฟบนคลาวด์ยังอยู่ โหลดกลับได้'
+        : 'ถ้าล้างแล้ว ห้อง พนักงาน ของในคลัง และผลงานจะหายหมด กู้คืนไม่ได้' }),
       h('div', { class: 'reset-actions' }, [
         h('button', {
           type: 'button',
@@ -3168,6 +3237,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
             modalEl.close();
             showToast('ล้างเซฟแล้ว ตั้งชื่อคลินิกใหม่ได้เลย');
             render();
+            askedCloud = cloud?.get().savedAt || ''; // the player just chose a new game, do not ask right away
+            cloud?.forget();
           },
         }),
         h('button', {
@@ -3237,11 +3308,31 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
   }
 
   function openGuideModal() {
-    const body = GUIDE_SECTIONS.map((sec) => h('div', { class: 'paper-card', style: 'margin-bottom:8px;' }, [
+    const body = GUIDE_SECTIONS.map((sec) => h('div', { class: 'paper-card guide-card' }, [
       h('h3', { class: 'section-title', text: sec.title }),
-      ...sec.bullets.map((b) => h('div', { class: 'card-sub', text: `• ${b}` })),
+      ...(sec.steps || []).map((line, i) => h('div', { class: 'guide-step' }, [
+        h('span', { class: 'guide-step-num', text: String(i + 1) }),
+        h('span', { text: line }),
+      ])),
+      ...(sec.bullets || []).map((b) => h('div', { class: 'card-sub', text: `• ${b}` })),
     ]));
+    body.splice(1, 0, h('button', {
+      type: 'button',
+      class: 'btn btn-primary paper-press guide-replay',
+      'data-act': 'replay-coach',
+      text: 'สอนเล่นอีกครั้ง',
+      onClick: () => {
+        audio.play('click');
+        coach.replay(state);
+        modalEl.close();
+        updateCoach();
+      },
+    }));
     openModal('คู่มือหมอเจ้าของคลินิก', body);
+  }
+
+  function updateCoach() {
+    coach.update({ scene, pitchOpen: consultPitchOpen, tab: activeTab, cta: sceneRoot.querySelector('.clinic-main-cta')?.dataset.act, state });
   }
 
   /* ==================== MAIN RENDER ==================== */
@@ -3296,12 +3387,16 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
       else if (activeTab === 'reviews') renderReviewsTab();
       else renderClinicTab();
     }
+    updateCoach();
   }
 
   return {
     render,
     showToast,
     getState: () => state,
+    getLocal: () => ({ state, hasSave }),
+    onCloudChange,
+    attachCloud: (sync) => { cloud = sync; },
     getActiveRafCount: () => getActiveRafCount(),
     setSceneForQa: (nextScene, opts = {}) => {
       cleanupMinigame();

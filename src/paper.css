@@ -5043,3 +5043,220 @@ body {
     flex: 1 1 128px;
   }
 }
+
+/* Cloud save (v0.4.1) */
+.cloud-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cloud-panel .btn {
+  width: 100%;
+}
+
+.cloud-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.cloud-text.muted {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.cloud-error {
+  margin: 0;
+  padding: 8px 10px;
+  border: 2px solid var(--coral-dark);
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.cloud-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cloud-form .clinic-name-input {
+  flex: none;
+  width: 100%;
+}
+
+.cloud-side {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cloud-side.recommended {
+  border-color: var(--sage-dark);
+  background: var(--bg-cream);
+}
+
+.cloud-side-name {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.start-cloud {
+  width: 100%;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+/* ==================== First-case coach ==================== */
+.coach-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 19;
+  pointer-events: none;
+}
+
+.coach-layer.is-cover {
+  pointer-events: auto;
+  background: rgba(42, 35, 30, 0.45);
+}
+
+.coach-ring {
+  position: absolute;
+  border: 3px solid var(--gold-main);
+  border-radius: 14px;
+  box-shadow: 0 0 0 3px rgba(224, 122, 95, 0.55);
+  animation: coach-pulse 1.4s ease-in-out infinite;
+}
+
+.coach-bubble {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 9px 12px;
+  background: var(--card-paper);
+  border: 2px solid var(--gold-main);
+  border-radius: 14px;
+  box-shadow: 0 4px 0 rgba(42, 35, 30, 0.22);
+  pointer-events: auto;
+}
+
+.coach-words {
+  flex: 1;
+  min-width: 0;
+}
+
+.coach-count {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.55;
+  color: var(--ink-muted);
+}
+
+.coach-text {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.coach-buttons {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.coach-buttons .btn {
+  min-width: 56px;
+  min-height: 44px;
+}
+
+.coach-layer.is-cover .coach-bubble {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 14px;
+}
+
+.coach-layer.is-cover .btn-primary {
+  flex: 1;
+}
+
+.coach-tail {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  background: var(--card-paper);
+  border: solid var(--gold-main);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.coach-bubble[data-side="above"] .coach-tail { bottom: -10px; }
+.coach-bubble[data-side="below"] .coach-tail { top: -10px; transform: rotate(225deg); }
+
+.coach-ring[hidden],
+.coach-tail[hidden] { display: none; }
+
+/* Room to scroll the last card out from under the bubble */
+.coach-on .consult-topics-scroll,
+.coach-on .pitch-body,
+.coach-on .cabinet-prep-body,
+.coach-on .result-scroll { padding-bottom: 130px; }
+
+@keyframes coach-pulse {
+  50% { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coach-ring { animation: none; }
+}
+
+.guide-card { margin-bottom: 8px; }
+
+.guide-replay {
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.guide-step {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.guide-step-num {
+  flex: 0 0 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--sage-soft);
+  color: var(--sage-dark);
+  font-weight: 800;
+  line-height: 24px;
+  text-align: center;
+}
+
+/* Narrow phones: keep the room in its drawn proportion, so the red circles sit on the props */
+@media (max-width: 389px) {
+  .consult-room-stage { height: calc(100vw * 296 / 390); }
+  .consult-client-layer { right: 2px; width: calc(100vw * 228 / 390); height: calc(100vw * 248 / 390); }
+}
+
+/* Short phones: the question list used to be squeezed to nothing, so the whole room scrolls instead */
+@media (max-height: 700px) {
+  .consult-stage { overflow-y: auto; scroll-padding-bottom: 64px; }
+  .consult-topics-wrap,
+  .consult-topics-scroll { flex: none; overflow: visible; }
+  .consult-action-bar { position: sticky; bottom: 0; z-index: 6; }
+  .coach-on .consult-topics-wrap { padding-bottom: 100px; }
+  .coach-on .consult-topics-scroll { padding-bottom: 14px; }
+}

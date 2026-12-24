@@ -116,7 +116,6 @@ import {
 } from '../src/character-gen.js';
 import { SKIN_TONES } from '../src/face-svg.js';
 import { CLOUD_CONFIG } from '../src/cloud-config.js';
-import { isCloudEnabled, syncCloudSave } from '../src/cloud-save.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const data = await loadDataInNode();
@@ -136,7 +135,7 @@ test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () 
   const a = createInitialState(20261225, data);
   const b = createInitialState(20261225, data);
   assert.deepEqual(a, b);
-  assert.equal(a.gameVersion, '0.4.0');
+  assert.equal(a.gameVersion, '0.4.1');
   assert.equal(GAME_TITLE, 'หมอ....ทำหน้าให้มันส์หน่อย');
   assert.equal(GAME_TITLE_EN, 'Doc, Make It Wild!');
   assert.ok(Number.isFinite(a.cash) && a.cash > 0);
@@ -438,12 +437,11 @@ test('9. save.js normalizeState guards NaN/corrupt saves, DMIWV1. round-trip, an
   assert.equal(imported.ok, true);
   assert.equal(imported.state.seed, heavy.seed);
 
-  // Cloud stub must stay disabled and never fire network
-  assert.equal(CLOUD_CONFIG.enabled, false);
+  // The longest save still fits in one cloud row
   assert.equal(CLOUD_CONFIG.gameId, 'doc-make-it-wild');
-  assert.equal(isCloudEnabled(), false);
-  const cloudRes = await syncCloudSave(heavy);
-  assert.equal(cloudRes.skipped, true);
+  assert.ok(code.length <= CLOUD_CONFIG.maxSaveChars);
+  assert.ok(MAX_SAVE_BYTES * 4 / 3 + 20 < CLOUD_CONFIG.maxSaveChars);
+  assert.equal(/sb_secret|service_role["']|eyJ/.test(JSON.stringify(CLOUD_CONFIG)), false);
 });
 
 test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io, zero innerHTML/filter/blur/emoji/legacy keys', () => {
@@ -453,15 +451,15 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   const sw = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
-  assert.equal(pkg.version, '0.4.0');
-  assert.equal(ver.version, '0.4.0');
-  assert.equal(wn.version, '0.4.0');
-  assert.equal(GAME_VERSION, '0.4.0');
-  assert.ok(html.includes('content="0.4.0"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.4.0'"));
-  assert.equal(ver.cache, 'dmiw-v0.4.0');
-  assert.equal(wn.cache, 'dmiw-v0.4.0');
-  assert.ok(html.includes('?v=0.4.0'));
+  assert.equal(pkg.version, '0.4.1');
+  assert.equal(ver.version, '0.4.1');
+  assert.equal(wn.version, '0.4.1');
+  assert.equal(GAME_VERSION, '0.4.1');
+  assert.ok(html.includes('content="0.4.1"'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.4.1'"));
+  assert.equal(ver.cache, 'dmiw-v0.4.1');
+  assert.equal(wn.cache, 'dmiw-v0.4.1');
+  assert.ok(html.includes('?v=0.4.1'));
   assert.ok(sw.includes('./src/clinic-svg.js'));
   assert.ok(sw.includes('./src/dialogue.js'));
   assert.ok(sw.includes('./src/character-gen.js'));

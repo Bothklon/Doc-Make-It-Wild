@@ -8,6 +8,8 @@ import { loadGame, saveGame } from './save.js';
 import { createAudio } from './audio.js';
 import { initNotices } from './notices.js';
 import { createAppUI } from './ui.js';
+import { createCloudSync } from './cloud-save.js';
+import { createCounter, createPlayTracker } from './analytics.js';
 
 async function boot() {
   const sceneRoot = document.getElementById('scene-root');
@@ -23,15 +25,39 @@ async function boot() {
       data?.version?.version || null
     );
 
+    const count = createCounter();
+    const tracker = createPlayTracker(count, loaded.state, { hasSave: loaded.ok });
+
     const ui = createAppUI({
       state: loaded.state,
       data,
       audio,
       hasSave: loaded.ok,
-      onPersist: (st) => saveGame(st),
+      onPersist: (st, info) => {
+        saveGame(st);
+        tracker.onSave(st, info);
+      },
+      onCoachEnd: (how) => count(`coach-${how}`),
     });
 
+    const cloud = createCloudSync({
+      getLocal: ui.getLocal,
+      data,
+      trustLocal: loaded.ok && !loaded.restoredFromBackup,
+      onChange: () => {
+        ui.onCloudChange();
+        if (cloud.get().phase === 'synced') count('cloud-save');
+      },
+    });
+    ui.attachCloud(cloud);
+
     ui.render();
+    cloud.start();
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') cloud.onHide();
+      else cloud.onShow();
+    });
+    window.addEventListener('pagehide', () => cloud.onHide());
 
     if (loaded.restoredFromBackup) {
       ui.showToast('กู้เซฟล่าสุดจากข้อมูลสำรองในเครื่องเรียบร้อย');
