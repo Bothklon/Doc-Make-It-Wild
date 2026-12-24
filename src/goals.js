@@ -8,6 +8,8 @@ import { deriveSeed, pickClientAppearance } from './character-gen.js';
 export const REMIND_AFTER_DAYS = 3;
 export const PR_ASK_RISK = 45;
 export const PERFECT_TARGET = 10;
+export const BRAG_PATIENCE = 5;
+const BRAND_FROM_DAY = 3;
 
 const MODE_ROOMS = ['inject_room', 'incision_room', 'surgery_room', 'laser_room', 'mask_room'];
 export const GOAL_IDS = Object.freeze(['first_case', 'second_room', 'first_hire', 'floor_2', 'floor_3', 'all_rooms', 'room_lv3', 'ten_perfect']);
@@ -16,9 +18,9 @@ const STAIRS_FLOOR = { stairs_f2: 1, stairs_f3: 2 };
 
 const whole = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.floor(Number(v))) : 0);
 
-/** intro: opening seen · goals: ticked ids · five: 5-star cases · asked: finished requests · last: day of the last one · ask: the one waiting */
+/** intro: opening seen · goals: ticked ids · five: 5-star cases · asked: finished requests · last: day of the last one · ask: the one waiting · brand: day the brand replied, 0 = not yet */
 export function createStory() {
-  return { intro: false, goals: [], five: 0, asked: [], last: 0, ask: null };
+  return { intro: false, goals: [], five: 0, asked: [], last: 0, ask: null, brand: 0 };
 }
 
 function rooms(state) {
@@ -69,6 +71,7 @@ export function normalizeStory(raw, state) {
   story.five = whole(raw.five);
   story.asked = known(raw.asked, REQUEST_IDS);
   story.last = whole(raw.last);
+  story.brand = Math.min(whole(raw.brand), whole(state?.day));
   if (REQUEST_IDS.includes(raw.ask?.id) && !story.asked.includes(raw.ask.id)) {
     story.ask = { id: raw.ask.id, day: whole(raw.ask.day), nudge: whole(raw.ask.nudge) };
   }
@@ -168,6 +171,19 @@ export function remindRequest(state) {
   if (!ask || ask.nudge || isRequestReady(state, ask.id) || whole(state.day) - ask.day < REMIND_AFTER_DAYS) return;
   ask.nudge = whole(state.day);
 }
+
+/** Morning check: the brand replies once per clinic, within 4 days of being possible. The day comes from the clinic seed, no dice. */
+export function settleBrand(state) {
+  const story = state?.story;
+  const day = whole(state?.day);
+  if (!story || story.brand || day < BRAND_FROM_DAY || !story.goals.includes('first_case')) return false;
+  if ((day + deriveSeed(state.seed, 'brand')) % 4) return false;
+  story.brand = day;
+  return true;
+}
+
+/** The owner shows off for the one day the brand replied. */
+export const isBragDay = (state) => whole(state?.story?.brand) > 0 && state.story.brand === whole(state.day);
 
 /** Called when the next client walks in: the person who asked comes first once the room is ready. Closes the request. */
 export function takeReturningRequest(state, data) {

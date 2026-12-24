@@ -60,7 +60,7 @@ test('goals 2. old saves: what is built is ticked quietly, no opening, five-star
   assert.deepEqual(G.settleGoals(old), []);
   assert.equal(reload(createInitialState(1, data)).story.intro, false);
   const broken = normalizeState({ ...s, story: { goals: 'x', five: 'NaN', asked: ['zzz', 'mask_room'], ask: { id: 'nope' } } }, data).story;
-  assert.deepEqual(broken, { intro: false, goals: [], five: 0, asked: ['mask_room'], last: 0, ask: null });
+  assert.deepEqual(broken, { intro: false, goals: [], five: 0, asked: ['mask_room'], last: 0, ask: null, brand: 0 });
 });
 
 test('goals 3. requests come one at a time, in order, and the same person returns to the finished room', () => {
@@ -182,4 +182,44 @@ test('goals 8. stairs plan: floor 2 comes first, topmost free slot, money line, 
   assert.deepEqual([plan.id, plan.from, plan.first, plan.short], ['stairs_f3', 2, false, 0]);
   for (const slot of s.buildings[0].floors[1].slots) { slot.roomType = 'inject_room'; slot.level = 1; }
   assert.equal(G.getStairsPlan(s, data, 3).slotId, null);
+});
+
+test('goals 9. the brand writes once, within 4 days, on a day fixed by the clinic seed', () => {
+  const days = new Set();
+  for (let seed = 1; seed <= 40; seed += 1) {
+    const s = clinic(seed);
+    const hits = [];
+    const rng = s.rngState;
+    for (s.day = 1; s.day <= 30; s.day += 1) if (G.settleBrand(s)) hits.push(s.day);
+    assert.equal(hits.length, 1);
+    assert.ok(hits[0] >= 3 && hits[0] <= 6, String(hits[0]));
+    assert.equal(s.rngState, rng);
+    days.add(hits[0]);
+  }
+  assert.equal(days.size, 4);
+  const fresh = createInitialState(1, data);
+  for (fresh.day = 1; fresh.day < 20; fresh.day += 1) assert.equal(G.settleBrand(fresh), false, 'not before the first case');
+});
+
+test('goals 10. brag day: a little less patience and a quip for one day, no money, old saves load', () => {
+  const plain = clinic(99);
+  plain.day = 5;
+  const brag = reload(plain);
+  brag.story.brand = 5;
+  const a = startConsult(plain, data).consult;
+  const b = startConsult(brag, data).consult;
+  assert.equal(b.clientId, a.clientId);
+  assert.deepEqual([b.patience, b.maxPatience, b.brag, a.brag], [a.patience - G.BRAG_PATIENCE, a.maxPatience, 1, undefined]);
+  assert.deepEqual([brag.cash, brag.reputation, brag.pageRisk], [plain.cash, plain.reputation, plain.pageRisk]);
+  assert.equal(reload(brag).story.brand, 5);
+  assert.equal(reload(brag).activeConsult.brag, 1);
+  rejectClient(brag);
+  brag.day += 1;
+  assert.equal(G.isBragDay(brag), false);
+  assert.equal(startConsult(brag, data).consult.brag, undefined);
+  const old = JSON.parse(JSON.stringify(plain));
+  delete old.story.brand;
+  assert.equal(normalizeState(old, data).story.brand, 0);
+  assert.equal(normalizeState({ ...old, story: { ...old.story, brand: 'x' } }, data).story.brand, 0);
+  assert.equal(normalizeState({ ...old, story: { ...old.story, brand: 900 } }, data).story.brand, 5);
 });

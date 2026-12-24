@@ -117,7 +117,9 @@ import {
   getRequestReaction,
   getRequester,
   getVisitor,
+  isBragDay,
   remindRequest,
+  settleBrand,
   settleGoals,
 } from './goals.js';
 
@@ -890,7 +892,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     const goal = getCurrentGoal(state, data);
     const pending = getPendingRequest(state, data);
     const visitor = coach.isDone() ? getVisitor(state, data) : null;
-    if (!goal && !pending && !visitor) return null;
+    const brag = isBragDay(state) ? data?.goals?.brand : null;
+    if (!goal && !pending && !visitor && !brag) return null;
 
     const goalRow = goal ? h('button', {
       type: 'button',
@@ -941,7 +944,20 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
           }, [...body, h('span', { class: 'goal-talk is-build', text: 'สร้าง' })])
           : h('div', { class: `goal-row goal-ask ${pending.built ? 'is-built' : ''}`, 'data-request': request.id }, body);
     }
-    return h('section', { class: 'goal-card', 'aria-label': 'เป้าหมายของร้าน' }, [goalRow, askRow]);
+    const bragRow = brag ? h('button', {
+      type: 'button',
+      class: 'goal-row brand-row paper-press',
+      'data-act': 'open-brand',
+      onClick: () => { audio.play('click'); openBrandReveal(); },
+    }, [
+      createIcon('glasses', 20),
+      h('span', { class: 'goal-copy' }, [
+        h('span', { class: 'goal-label', text: brag.badge }),
+        h('span', { class: 'goal-why', text: brag.badgeSub }),
+      ]),
+      h('span', { class: 'goal-step', text: brag.badgeStep }),
+    ]) : null;
+    return h('section', { class: 'goal-card', 'aria-label': 'เป้าหมายของร้าน' }, [bragRow, goalRow, askRow]);
   }
 
   /** Ticks what the player just reached. The third floor gets its own sheet, the rest a short line. */
@@ -967,6 +983,56 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
         onClick: () => { audio.play('click'); modalEl.close(); },
       }),
     ]);
+  }
+
+  const brandBanner = (text) => h('div', { class: 'brand-banner' }, [
+    h('span', { class: 'brand-badge' }, [createIcon('glasses', 58)]),
+    h('strong', { text }),
+  ]);
+
+  /** Breaking news: the brand answered our message. The amount is on the next sheet. */
+  function openBrandNews() {
+    const { news } = data.goals.brand;
+    audio.play('fanfare');
+    openStaffSheet(news.title, [h('div', { class: 'story-sheet brand-sheet' }, [
+      brandBanner(news.head),
+      h('p', { class: 'story-text brand-center', text: news.text }),
+      h('button', {
+        type: 'button',
+        class: 'btn btn-primary paper-press story-go',
+        'data-act': 'brand-open',
+        text: news.button,
+        onClick: () => { audio.play('meh'); tapGuard.arm(); openBrandReveal(); },
+      }),
+    ])]);
+  }
+
+  function openBrandReveal() {
+    const { reveal } = data.goals.brand;
+    openStaffSheet(reveal.title, [h('div', { class: 'story-sheet brand-sheet' }, [
+      brandBanner(reveal.quote),
+      h('p', { class: 'story-text brand-center', text: reveal.text }),
+      h('div', { class: 'brand-rewards' }, reveal.rewards.map(([label, value]) => h('div', { class: 'brand-reward' }, [
+        h('span', { text: label }),
+        h('strong', { text: value }),
+      ]))),
+      h('p', { class: 'brand-effect', text: reveal.effect }),
+      ...reveal.choices.map((c, i) => h('button', {
+        type: 'button',
+        class: 'btn btn-secondary paper-press request-choice',
+        'data-brand-choice': String(i),
+        text: c.say,
+        onClick: () => {
+          audio.play('click');
+          tapGuard.arm();
+          openStaffSheet(reveal.title, [storySheet([
+            h('div', { class: 'request-said', text: c.say }),
+            h('div', { class: 'result-speech-bubble', 'data-brand-reply': '', text: c.reply }),
+          ], reveal.close)]);
+        },
+      })),
+      h('p', { class: 'brand-note', text: reveal.note }),
+    ])]);
   }
 
   function openOpeningSheet() {
@@ -1037,6 +1103,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
   function startNextDay() {
     const res = advanceDay(state, data);
     remindRequest(state);
+    const brandWrote = Boolean(data?.goals?.brand) && coach.isDone() && settleBrand(state);
     audio.play('newDay');
     nextClientWalksIn = true;
     tapGuard.arm();
@@ -1048,8 +1115,13 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     if (res.finePaid > 0) msg += ` · ไม่ตอบใบเตือน โดนปรับ ${fmtMoney(res.finePaid)}`;
     if (res.ignoredPageRisk > 0) msg += ` · โพสต์ที่ไม่ตอบดันเพจแฉ +${res.ignoredPageRisk}%`;
     if (res.autoQuitStaff.length > 0) msg += ` · เงินไม่พอจ่ายค่าแรง พนักงานออก ${res.autoQuitStaff.length} คน`;
+    if (state.story.brand && state.story.brand === state.day - 1) msg += ` · ${data?.goals?.brand?.after || ''}`;
     showToast(msg);
     render();
+    if (brandWrote) {
+      modalEl?.addEventListener('close', () => showToast(msg), { once: true }); // the sheet covers the morning news
+      openBrandNews();
+    }
     cloud?.onNewDay();
     askAboutCloud();
   }
@@ -1936,6 +2008,13 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
       'aria-hidden': 'true',
     });
     scrollFade.hidden = true;
+    const bragLines = data?.goals?.brand?.lines || [];
+    if (consult.brag && bragLines.length && !consult.walkedOut && !consultPitchOpen && !(consult.askedTopicIds || []).length) {
+      scrollBody.append(h('div', { class: 'brand-quip', 'data-brag-line': '' }, [
+        createIcon('glasses', 20),
+        h('span', { text: `“${bragLines[(consult.brag - 1) % bragLines.length]}”` }),
+      ]));
+    }
     // 5. Fixed Bottom Action Bar (flex-shrink: 0, always visible <= 844px)
     const actionBar = h('div', { class: 'consult-action-bar' });
 

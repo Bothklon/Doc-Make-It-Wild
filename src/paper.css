@@ -987,6 +987,138 @@ body {
   min-height: 46px;
 }
 
+/* Brand event: gold sheet, hub row, client quip */
+.staff-modal:has(.brand-sheet) {
+  background: #FFE9AE;
+}
+
+.brand-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 12px 12px;
+  border-radius: 14px;
+  background: repeating-conic-gradient(from 0deg at 50% 42%, #F6C649 0deg 12deg, #FFDD7D 12deg 24deg);
+  box-shadow: 0 3px 0 #C8922A;
+  color: #4A2F08;
+  text-align: center;
+}
+
+.brand-badge {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: #FFF9EA;
+  box-shadow: 0 3px 0 #C8922A;
+}
+
+.brand-banner strong {
+  font-size: 17px;
+  line-height: 1.55;
+  background: #FFF9EA;
+  border-radius: 9px;
+  padding: 3px 12px;
+  text-wrap: balance;
+}
+
+.brand-center {
+  white-space: pre-line;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.brand-rewards {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.brand-reward {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #FFF9EA;
+  border-radius: 11px;
+  padding: 6px 12px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.brand-reward strong {
+  flex-shrink: 0;
+  font-size: 18px;
+  color: #8A5B14;
+}
+
+.brand-effect,
+.brand-note {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.6;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.brand-effect {
+  white-space: pre-line;
+}
+
+@media (max-height: 620px) {
+  .brand-banner {
+    padding: 8px 10px;
+  }
+
+  .brand-badge {
+    width: 58px;
+    height: 58px;
+  }
+
+  .brand-badge svg {
+    width: 42px;
+    height: 42px;
+  }
+}
+
+.brand-note {
+  font-size: 12px;
+  color: #6B4F22;
+}
+
+.brand-row,
+.brand-quip {
+  background: #FFE3A0;
+}
+
+.brand-row .goal-why {
+  color: #6B4F22;
+}
+
+.brand-row .goal-step {
+  background: #FFF9EA;
+}
+
+.brand-quip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.brand-quip svg {
+  flex-shrink: 0;
+}
+
 .goal-item {
   display: flex;
   align-items: center;

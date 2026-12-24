@@ -17,11 +17,11 @@ import {
   formatDialogue,
   inferModeFromCourseName,
 } from './dialogue.js';
-import { createStory, takeReturningRequest } from './goals.js';
+import { BRAG_PATIENCE, createStory, isBragDay, takeReturningRequest } from './goals.js';
 
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
-export const GAME_VERSION = '0.4.3';
+export const GAME_VERSION = '0.4.4';
 export const SAVE_VERSION = 1;
 export const DEFAULT_CLINIC_NAME = 'คลินิกความงาม';
 export const MAX_CLINIC_NAME_LENGTH = 30;
@@ -626,6 +626,10 @@ export function startConsult(state, data, preferredClientId = null, { gender = n
     ...(appearance.isFixedHero ? {} : genderField({ gender })),
     ...(returning ? { askId: returning.request.id } : {}),
   };
+  if (!preferredClientId && isBragDay(state)) {
+    state.activeConsult.patience = Math.max(20, state.activeConsult.patience - BRAG_PATIENCE);
+    state.activeConsult.brag = Math.max(0, Math.floor(safeNum(state.clientsToday, 0))) + 1; // which line this client says
+  }
   const client = localizeClient(data, state.activeConsult, chosen);
   if (returning) client.openingLine = formatClientLine(data, state.activeConsult, returning.request.back);
   state.activeConsult.lastReply = client.openingLine;

@@ -49,6 +49,20 @@ const ICONS = {
       'stroke-linejoin': 'round',
     }));
   },
+  // Round thin silver frame with orange-red lenses
+  glasses: (g) => {
+    const rim = (x) => `M${x} 7.6 C${x + 3.3} 7.6 ${x + 4.9} 9.6 ${x + 4.9} 12.2 C${x + 4.9} 15.4 ${x + 2.8} 17.6 ${x} 17.6 C${x - 2.8} 17.6 ${x - 4.9} 15.4 ${x - 4.9} 12.2 C${x - 4.9} 9.6 ${x - 3.3} 7.6 ${x} 7.6 Z`;
+    const wire = 'M10.8 10.6 C11 8.9 13 8.9 13.2 10.6 M1.4 10.6 L0.8 8.2 M22.6 10.6 L23.2 8.2';
+    g.append(sEl('path', { d: wire, fill: 'none', stroke: '#6E7B88', 'stroke-width': 1.3, 'stroke-linecap': 'round' }));
+    for (const x of [6.2, 17.8]) {
+      g.append(
+        sEl('path', { d: rim(x), fill: '#EE624C', stroke: '#6E7B88', 'stroke-width': 1.5 }),
+        sEl('path', { d: `M${x - 4} 13.4 C${x - 1.4} 12.2 ${x + 1.4} 14.6 ${x + 3.9} 13.4 C${x + 3.5} 15.6 ${x + 2} 16.8 ${x} 16.8 C${x - 2} 16.8 ${x - 3.6} 15.6 ${x - 4} 13.4 Z`, fill: '#F78A6E' }),
+        sEl('path', { d: rim(x), fill: 'none', stroke: '#E3E8EC', 'stroke-width': 0.6 }),
+        sEl('path', { d: `M${x - 2.7} 11.8 L${x - 0.7} 9.6`, stroke: '#FFF4EC', 'stroke-width': 1.1, 'stroke-linecap': 'round' })
+      );
+    }
+  },
   coin: (g) => {
     g.append(
       sEl('circle', { cx: 12, cy: 12, r: 8.5, fill: '#F2C14E', stroke: '#8A5B14', 'stroke-width': 1.7 }),
