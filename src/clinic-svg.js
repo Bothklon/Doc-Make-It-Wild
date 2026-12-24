@@ -667,6 +667,11 @@ const ROOM_THEMES = Object.freeze({
     stripe: '#A9C25C', panel: '#96B046', rail: '#C2D67E', floor: '#A9B07C', base: '#5F7526', line: '#7F8950', rug: '#E3EDB8',
     trim: '#DDE9AC', tint: '#D8E4A8', mid: '#AFC26C', deep: '#33420F',
   },
+  whiten_room: {
+    walls: [['#A0745B', '#835A45'], ['#7A5241', '#583727'], ['#573629', '#3B231A']],
+    stripe: '#C9A184', panel: '#A47A62', rail: '#E3C3A8', floor: '#B79580', base: '#4E3226', line: '#8C6A57', rug: '#CDEAF2',
+    trim: '#CDEAF2', tint: '#C5E6EE', mid: '#8FC6D4', deep: '#33201A',
+  },
   pr_office: {
     walls: [['#A8477F', '#7E2F60'], ['#9B3D74', '#6D2652'], ['#8B3266', '#5A1D44']],
     stripe: '#DB82B4', panel: '#C566A0', rail: '#EBA3CB', floor: '#BD86A6', base: '#83406A', line: '#925A7C', rug: '#F6C6DE',
@@ -798,6 +803,8 @@ export function createRoomInteriorSvg(roomType, level = 1, opts = {}) {
     drawPhotoStudioInterior(svg, lv);
   } else if (roomType === 'mask_room') {
     drawMaskRoomInterior(svg, lv);
+  } else if (roomType === 'whiten_room') {
+    drawWhitenRoomInterior(svg, lv);
   } else if (/^stairs_f\d$/.test(roomType)) {
     drawStairsInterior(svg, roomType);
   }
@@ -1869,6 +1876,228 @@ function drawMaskRoomInterior(svg, lv) {
   if (vip) {
     drawTallLuxuryPlant(svg, 169, 96);
     append(svg, sparkleStar(128, 64, 2.2, '#FFF3B8'), sparkleStar(74, 33, 2.4));
+  }
+}
+
+/** Molar cut from paper. (cx, y) = middle of the crown top, w = crown width */
+function paperMolar(cx, y, w, fill = '#FFFDF8', shade = '#D9E8EC') {
+  const at = `translate(${cx} ${y}) scale(${(w / 20).toFixed(3)})`;
+  const d = 'M-9 1.5Q-7.5 -1.5 -4.5 -0.8Q-2 1.2 0 1.2T4.5 -0.8Q7.5 -1.5 9 1.5Q11.5 8 8 14Q8 22 5.5 24Q3 24.5 3 18Q2.5 14.5 0 14.5T-3 18Q-3 24.5 -5.5 24Q-8 22 -8 14Q-11.5 8 -9 1.5Z';
+  return append(
+    el('g', { transform: at }),
+    el('path', { d, fill: PAL.shadow, opacity: 0.2, transform: 'translate(1.6 2)', stroke: 'none' }),
+    el('path', { d, fill, stroke: 'none' }),
+    el('path', { d: 'M6.3 -1Q8.2 -0.4 9 1.5Q11.5 8 8 14Q8 22 5.5 24Q4.6 24.2 4 23Q6 20 5.6 14Q9 7 6.3 -1Z', fill: shade, stroke: 'none' }),
+    el('path', { d: 'M-7.4 2.6Q-5.6 0.7 -4.3 1.9Q-6.8 5 -6 10Q-9 6 -7.4 2.6Z', fill: PAL.cream, opacity: 0.8, stroke: 'none' }),
+  );
+}
+
+function drawWhitenRoomInterior(svg, lv) {
+  const t = ROOM_THEMES.whiten_room;
+  const vip = lv >= 3;
+  const trim = vip ? PAL.gold : t.trim;
+  const metal = vip ? PAL.gold : lv === 2 ? '#DDEBEF' : PAL.steel;
+  const joint = vip ? PAL.goldDark : lv === 2 ? '#8FC6D4' : PAL.steelDark;
+
+  // Lv.3 round light wall behind the dentist, so the dark coffee wall never swallows the hair
+  if (vip) {
+    append(
+      svg,
+      el('circle', { cx: 89.4, cy: 51.8, r: 27, fill: PAL.shadow, opacity: 0.24, stroke: 'none' }),
+      el('circle', { cx: 88, cy: 50, r: 27, fill: PAL.gold, stroke: 'none' }),
+      el('circle', { cx: 88, cy: 50, r: 24.6, fill: t.mid, stroke: 'none' }),
+      el('path', { d: 'M88 25.4A24.6 24.6 0 0 1 88 74.6A31 31 0 0 0 88 25.4Z', fill: '#6FAEBF', opacity: 0.6, stroke: 'none' }),
+    );
+  }
+
+  // Shade guide: from coffee to white. The last tooth is always the clean one.
+  const shades = [
+    ['#C98F45', '#FFFFFF'],
+    ['#C98F45', '#F0CF8C', '#FFFFFF'],
+    ['#B87A34', '#DDAA55', '#F4DDA6', '#FFFFFF'],
+  ][Math.min(3, Math.max(1, lv)) - 1];
+  const gx = vip ? 109.5 : lv === 2 ? 106 : 111;
+  const step = vip ? 7.2 : 11;
+  const chartW = shades.length * step + 5;
+  const guide = lv === 1 ? [
+    // A sheet of paper taped to the wall
+    softRect(gx, 28, chartW, 21, PAL.creamWarm, { rx: 0.8, shadowOpacity: 0.26 }),
+    el('rect', { x: gx + chartW / 2 - 5, y: 26.4, width: 10, height: 3.6, rx: 0.6, fill: PAL.gold, opacity: 0.9, stroke: 'none' }),
+    el('rect', { x: gx + 2.5, y: 32, width: chartW - 5, height: 14, rx: 1, fill: '#8C6A57', stroke: 'none' }),
+  ] : [
+    softRect(gx, 26, chartW, 20, vip ? PAL.gold : t.tint, { rx: 2.4, shadowOpacity: 0.26 }),
+    el('rect', { x: gx + 1.8, y: 27.8, width: chartW - 3.6, height: 16.4, rx: 1.6, fill: t.deep, stroke: 'none' }),
+  ];
+  const gy = lv === 1 ? 34 : 31;
+  append(
+    svg,
+    guide,
+    shades.map((c, i) => {
+      const last = i === shades.length - 1;
+      return paperMolar(gx + 2.5 + step * (i + 0.5), gy + (vip ? 1 : 0), vip ? 5.6 : 7.6, c, last ? '#E3F4FA' : '#A8743A');
+    }),
+  );
+
+  if (lv === 1) {
+    // Rule number one of this room: no coffee
+    append(
+      svg,
+      el('circle', { cx: 13, cy: 52.2, r: 8, fill: PAL.shadow, opacity: 0.22, stroke: 'none' }),
+      el('circle', { cx: 12, cy: 51, r: 8, fill: PAL.coral, stroke: 'none' }),
+      el('circle', { cx: 12, cy: 51, r: 6.2, fill: PAL.cream, stroke: 'none' }),
+      el('path', { d: 'M8 48.5H14.5V52.5Q14.5 54.8 12.2 54.8H10.3Q8 54.8 8 52.5ZM14.5 49.5Q17.2 49.3 16.8 51.3T14.5 53V51.9Q15.7 51.8 15.7 51.1T14.5 50.5Z', fill: PAL.woodDark, stroke: 'none' }),
+      paperLimb(8, 46.8, 16, 55.2, 1.5, PAL.coral),
+      // Paper bin
+      el('ellipse', { cx: 13, cy: 96.5, rx: 8.5, ry: 2, fill: PAL.shadow, opacity: 0.24, stroke: 'none' }),
+      el('path', { d: 'M6 82H20L18.5 96.5H7.5Z', fill: t.mid, stroke: 'none' }),
+      el('path', { d: 'M15.5 82H20L18.5 96.5H14.5Z', fill: PAL.shadow, opacity: 0.14, stroke: 'none' }),
+      el('rect', { x: 5, y: 80, width: 16, height: 3, rx: 1.4, fill: t.tint, stroke: 'none' }),
+    );
+  } else {
+    // Rinse basin on a column
+    const bowl = vip ? PAL.gold : t.tint;
+    append(
+      svg,
+      el('ellipse', { cx: 12, cy: 96.5, rx: 10, ry: 2.4, fill: PAL.shadow, opacity: 0.26, stroke: 'none' }),
+      el('path', { d: 'M8.5 78H15.5L17.5 96.5H6.5Z', fill: vip ? PAL.cream : t.mid, stroke: 'none' }),
+      el('path', { d: 'M13 78H15.5L17.5 96.5H13.5Z', fill: PAL.shadow, opacity: 0.12, stroke: 'none' }),
+      paperLimb(5.5, 73, 5.5, 62, 1.7, metal),
+      paperLimb(5.5, 62, 11, 62, 1.7, metal),
+      el('path', { d: 'M10 63.5H12V72H10Z', fill: '#7CCBE6', stroke: 'none' }),
+      softPath('M2.5 72H21.5Q20.5 80 14.5 80H9.5Q3.5 80 2.5 72Z', bowl, { shadowOpacity: 0.2 }),
+      el('ellipse', { cx: 12, cy: 72, rx: 9.5, ry: 2, fill: vip ? '#FFE7A3' : PAL.cream, stroke: 'none' }),
+      el('ellipse', { cx: 12, cy: 72.3, rx: 7.2, ry: 1.2, fill: '#7CCBE6', stroke: 'none' }),
+    );
+  }
+
+  // Whitening light: floor pole at Lv.1, ceiling arm from Lv.2. The head always aims at the smile.
+  if (lv === 1) append(svg, paperLimb(72.5, 41, 72.5, 92, 2.2, metal));
+  else append(svg, paperLimb(75, 0, 75, 34, 2.8, metal));
+
+  // Dentist behind the chair
+  append(
+    who(svg, 'staff'),
+    paperTorso(90, 58, PAL.cream, '#3E9DB8'),
+    paperHead(90, 46, 0.86, { mask: '#CDEAF2', look: -1.4, style: 'short', hair: '#2F2A35' }),
+  );
+  drawPaperCouch(svg, t, trim);
+
+  // Client leaning back, bib on
+  const client = who(svg, 'patient');
+  append(
+    client,
+    softPath('M48 63Q55 57 63 63L68 74H50Q43 70 48 63Z', '#EAF7FB', { shadowOpacity: 0.12 }),
+    softPath('M59 66Q74 58 88 65Q99 63 107 66Q111 69 110 76H60Q56 71 59 66Z', '#E58A6C', { shadowOpacity: 0.14 }),
+    el('path', { d: 'M59 66Q74 58 88 65Q99 63 107 66L108 68Q98 66 88 69Q74 62 60 70Z', fill: '#F6B79F', stroke: 'none' }),
+    el('ellipse', { cx: 69, cy: 66, rx: 4.4, ry: 2.6, fill: '#F1C9A8', stroke: 'none' }),
+    paperHead(44, 53, 0.96, { rot: -22, hair: '#5B3A2C', style: 'bob', look: 1.2 }),
+  );
+
+  // Light, open smile and working hand: only while someone is being treated.
+  // The beam is pale opaque paper, so it stays bright over any hair colour.
+  append(
+    who(svg, 'work'),
+    el('path', { d: 'M62 45L69 51L52 65.5L47.5 60Z', fill: '#C9F1FF', stroke: 'none' }),
+    el('path', { d: 'M64 46.8L67.2 49.6L51.3 63.3L49 60.3Z', fill: '#F2FCFF', stroke: 'none' }),
+    append(
+      el('g', { transform: 'translate(44 53) rotate(-22) scale(0.96)' }),
+      el('path', { d: 'M-6.6 4.6Q0 6.4 6.6 4.6Q6.6 12.8 0 12.8T-6.6 4.6Z', fill: '#C94F5A', stroke: 'none' }),
+      el('path', { d: 'M-5.4 5.9Q0 7.3 5.4 5.9Q5.4 10.4 0 10.4T-5.4 5.9Z', fill: '#FFFFFF', stroke: 'none' }),
+    ),
+    sparkleStar(50, 61, 3.2, '#FFFFFF'),
+    paperLimb(80, 67, 67, 63.5, 4.8, '#F4F1E6'),
+    paperLimb(65, 63.2, 56, 63.5, 1.7, '#5FA9BE'),
+    el('circle', { cx: 65.5, cy: 63.2, r: 2.6, fill: '#F1C9A8', stroke: 'none' }),
+  );
+
+  // Lamp head in front of everybody
+  const lampHead = el('g', { transform: 'translate(67.5 43.5) rotate(45)' });
+  if (lv === 1) {
+    append(
+      lampHead,
+      softPath('M-2.5 -5H2.5L6.5 4H-6.5Z', PAL.coral, { shadowOpacity: 0.22 }),
+      el('path', { d: 'M1 -5H2.5L6.5 4H3Z', fill: PAL.coralDark, stroke: 'none' }),
+      el('rect', { x: -6.5, y: 3.2, width: 13, height: 2, rx: 1, fill: '#F2FCFF', stroke: 'none' }),
+    );
+  } else {
+    const w = vip ? 9.5 : 8;
+    append(
+      lampHead,
+      softRect(-w, -5, w * 2, 8.5, PAL.cream, { rx: 3, shadowOpacity: 0.24 }),
+      el('rect', { x: -w, y: -5, width: w * 2, height: 2.6, rx: 1.3, fill: vip ? PAL.gold : t.mid, stroke: 'none' }),
+      el('rect', { x: -w + 1.5, y: 2.2, width: w * 2 - 3, height: 3, rx: 1.5, fill: '#7FDCFA', stroke: 'none' }),
+      (vip ? [-5, -1.7, 1.7, 5] : [-3, 0, 3]).map((x) => el('circle', { cx: x, cy: 3.7, r: 0.9, fill: '#FFFFFF', stroke: 'none' })),
+    );
+  }
+  append(
+    svg,
+    lv === 1 ? null : paperLimb(75, 34, 70.5, 40.5, 2.8, metal),
+    lampHead,
+    el('circle', { cx: lv === 1 ? 72 : 75, cy: lv === 1 ? 40.5 : 34, r: lv === 1 ? 1.8 : 2.4, fill: joint, stroke: 'none' }),
+  );
+
+  if (lv === 2) {
+    // Mouth scan screen on the right wall
+    append(
+      svg,
+      softRect(149, 44, 26, 18, PAL.cream, { rx: 2.4, shadowOpacity: 0.26 }),
+      el('rect', { x: 150.6, y: 45.6, width: 22.8, height: 14.8, rx: 1.4, fill: '#17303A', stroke: 'none' }),
+      el('path', { d: 'M152.5 50Q162 46.5 171.5 50Q170 58 162 58T152.5 50Z', fill: '#E98085', stroke: 'none' }),
+      el('path', { d: 'M154.5 51Q162 48.8 169.5 51V53Q162 55.5 154.5 53Z', fill: '#FFFFFF', stroke: 'none' }),
+      el('path', { d: 'M157.9 50.3H158.5V54H157.9ZM161.7 50H162.3V54.5H161.7ZM165.5 50.3H166.1V54H165.5Z', fill: '#9CC7D2', stroke: 'none' }),
+    );
+  }
+
+  // Furniture grows with the room: wooden stool, dark cabinet, cream and gold cabinet
+  const cup = (x, y) => [
+    paperLimb(x + 5.5, y + 1, x + 9, y - 6, 1.4, PAL.coral),
+    el('path', { d: `M${x} ${y}H${x + 10}L${x + 8.5} ${y + 9.5}H${x + 1.5}Z`, fill: '#D5F0F7', stroke: 'none' }),
+    el('path', { d: `M${x + 0.5} ${y + 3}H${x + 9.5}L${x + 8.5} ${y + 9.5}H${x + 1.5}Z`, fill: '#7CCBE6', stroke: 'none' }),
+  ];
+  const toothFace = (x, y, s) => el('path', {
+    transform: `translate(${x} ${y}) scale(${s})`,
+    d: 'M-4.2 -1.2A1.2 1.2 0 1 1 -1.8 -1.2A1.2 1.2 0 1 1 -4.2 -1.2ZM1.8 -1.2A1.2 1.2 0 1 1 4.2 -1.2A1.2 1.2 0 1 1 1.8 -1.2ZM-2.4 1.3Q0 2.3 2.4 1.3Q2.2 4.2 0 4.2T-2.4 1.3Z',
+    fill: '#5A3A2B',
+    stroke: 'none',
+  });
+  if (lv === 1) {
+    append(
+      svg,
+      el('ellipse', { cx: 140, cy: 96.5, rx: 18, ry: 2.4, fill: PAL.shadow, opacity: 0.24, stroke: 'none' }),
+      paperLimb(128, 77, 126, 94, 2.8, PAL.woodDark),
+      paperLimb(152, 77, 154, 94, 2.8, PAL.woodDark),
+      el('rect', { x: 127, y: 85.5, width: 26, height: 2, rx: 1, fill: PAL.woodDark, stroke: 'none' }),
+      softRect(122, 74, 36, 4, PAL.woodLight, { rx: 1.6, shadowOpacity: 0.24 }),
+      paperMolar(132, 58, 13),
+      toothFace(131.6, 63, 0.75),
+      cup(143, 64.5),
+    );
+    return;
+  }
+  const body = vip ? PAL.cream : t.deep;
+  append(
+    svg,
+    el('ellipse', { cx: 138, cy: 96.5, rx: 23, ry: 2.8, fill: PAL.shadow, opacity: 0.26, stroke: 'none' }),
+    softRect(119, 75, 38, 20, body, { rx: 2.5, shadowOpacity: 0.24 }),
+    [122, 139].map((x) => [
+      el('rect', { x, y: 78, width: 15, height: 14, rx: 1.4, fill: vip ? '#EADFC0' : '#6B4636', stroke: 'none' }),
+      el('rect', { x: x + 5, y: 80, width: 5, height: 1.6, rx: 0.8, fill: trim, stroke: 'none' }),
+    ]),
+    softRect(116.5, 73, 43, 3.2, vip ? PAL.gold : PAL.woodLight, { rx: 1.4, shadowOpacity: 0.2 }),
+  );
+  if (vip) {
+    // Golden show tooth on its own stand
+    append(
+      svg,
+      softRect(121, 70, 20, 3.5, t.deep, { rx: 1.2, shadowOpacity: 0.18 }),
+      paperMolar(131, 48.5, 18, '#FFDC7A', PAL.goldDark),
+      toothFace(130.4, 56, 1),
+      cup(145, 63.5),
+      sparkleStar(142.5, 51, 3, '#FFF3B8'),
+    );
+    drawTallLuxuryPlant(svg, 169, 96);
+  } else {
+    append(svg, paperMolar(129, 52, 16.5), toothFace(128.5, 58.5, 0.95), cup(142, 63.5));
   }
 }
 

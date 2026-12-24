@@ -56,6 +56,7 @@ import {
   scoreSurgerySteps,
   scoreLaserRub,
   scoreMaskSpread,
+  scoreWhitenGlow,
   completeProcedure,
   applyExcuse,
   generateStaffPendingWork,
@@ -136,7 +137,7 @@ test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () 
   const a = createInitialState(20261225, data);
   const b = createInitialState(20261225, data);
   assert.deepEqual(a, b);
-  assert.equal(a.gameVersion, '0.4.4');
+  assert.equal(a.gameVersion, '0.4.5');
   assert.equal(GAME_TITLE, 'หมอ....ทำหน้าให้มันส์หน่อย');
   assert.equal(GAME_TITLE_EN, 'Doc, Make It Wild!');
   assert.ok(Number.isFinite(a.cash) && a.cash > 0);
@@ -452,15 +453,15 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   const sw = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
-  assert.equal(pkg.version, '0.4.4');
-  assert.equal(ver.version, '0.4.4');
-  assert.equal(wn.version, '0.4.4');
-  assert.equal(GAME_VERSION, '0.4.4');
-  assert.ok(html.includes('content="0.4.4"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.4.4'"));
-  assert.equal(ver.cache, 'dmiw-v0.4.4');
-  assert.equal(wn.cache, 'dmiw-v0.4.4');
-  assert.ok(html.includes('?v=0.4.4'));
+  assert.equal(pkg.version, '0.4.5');
+  assert.equal(ver.version, '0.4.5');
+  assert.equal(wn.version, '0.4.5');
+  assert.equal(GAME_VERSION, '0.4.5');
+  assert.ok(html.includes('content="0.4.5"'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.4.5'"));
+  assert.equal(ver.cache, 'dmiw-v0.4.5');
+  assert.equal(wn.cache, 'dmiw-v0.4.5');
+  assert.ok(html.includes('?v=0.4.5'));
   assert.ok(sw.includes('./src/clinic-svg.js'));
   assert.ok(sw.includes('./src/dialogue.js'));
   assert.ok(sw.includes('./src/character-gen.js'));
@@ -579,7 +580,7 @@ test('13. v0.1.4-r3 bottom-up F1 row labels above each row, OPEN door clearance,
 
   // All 9 build modal descriptions have zero '...' and zero '…'
   const buildRoomTypes = Object.values(buildings.roomTypes).filter((r) => r.buildCost > 0);
-  assert.equal(buildRoomTypes.length, 9);
+  assert.equal(buildRoomTypes.length, 10);
   for (const r of buildRoomTypes) {
     assert.equal(r.effect.includes('...'), false, `ellipsis in buildings.json ${r.id}`);
     assert.equal(r.effect.includes('…'), false, `unicode ellipsis in buildings.json ${r.id}`);
@@ -1173,10 +1174,10 @@ test('19. v0.2.0 Before/After Thai course labels (no raw mode IDs), mode-matched
  * =========================== */
 
 const HERO_IDS = ['vip_drama_actor', 'vip_2am_queen', 'xmas_date_couple', 'xmas_red_uncle', 'xmas_tree_streamer'];
-const DIALOGUE_MODES = ['inject', 'incision', 'surgery', 'laser', 'mask'];
+const DIALOGUE_MODES = ['inject', 'incision', 'surgery', 'laser', 'mask', 'whiten'];
 const THAI_TYPO_RE = /นะค่ะ|หมอค่ะ|ไหมค่ะ|หรอค่ะ|เหรอค่ะ|สิค่ะ|ครับ\s*ครับ|ค่ะ\s*ค่ะ|ค่ะ\s*คะ(?!แนน|เน)|คะ\s*ค่ะ|คะ\s*คะ(?!แนน|เน)/u;
 const BROKEN_TEXT_RE = /[{}<>]|\bundefined\b|\bnull\b|\bNaN\b|\[object| {2,}|\s[!?,]/u;
-const RAW_MODE_RE = /\b(inject|incision|surgery|laser|mask)\b/i;
+const RAW_MODE_RE = /\b(inject|incision|surgery|laser|mask|whiten)\b/i;
 const HAIR_WORDS_RE = /ทรงผม|สีผม|เส้นผม|ผมบ๊อบ|ผมยาว|ผมสั้น|ผมหงอก|ผมร่วง|ผมดัด|ผมหยักศก|รวบผม|มัดผม|ปัดผม|ทำผม/gu;
 const MALE_FORBIDDEN_RE = /ค่ะ|หนู|เจ๊|ว่าที่เจ้าสาว|เจ้าแม่|คะ(?!แนน|เน)/u;
 const FEMALE_FORBIDDEN_RE = /ครับ|เฮีย|ลุง|ว่าที่เจ้าบ่าว|พระเอก|ผม/u;
@@ -1237,7 +1238,7 @@ function walkStrings(value, visit, path = '') {
 function createAllModesState(seed) {
   const s = createInitialState(seed, data);
   const slots = s.buildings.find((b) => b.id === 'main_clinic').floors.flatMap((f) => f.slots);
-  ['inject_room', 'incision_room', 'surgery_room', 'laser_room', 'mask_room'].forEach((roomType, i) => {
+  ['inject_room', 'incision_room', 'surgery_room', 'laser_room', 'mask_room', 'whiten_room'].forEach((roomType, i) => {
     slots[i].roomType = roomType;
     slots[i].level = Math.max(1, Number(slots[i].level) || 0);
   });
@@ -1435,7 +1436,7 @@ test('23. dialogue: speech, labels & titles match the treatment mode and never s
   assert.ok(!mg.includes('`มินิเกม ${mode}`'));
 });
 
-test('24. dialogue: 100-case deterministic fuzz, opening line to delayed review', (t) => {
+test('24. dialogue: 120-case deterministic fuzz, opening line to delayed review', (t) => {
   const combos = [];
   for (const mode of DIALOGUE_MODES) {
     for (const clientId of HERO_IDS) combos.push({ clientId, mode });
@@ -1446,7 +1447,7 @@ test('24. dialogue: 100-case deterministic fuzz, opening line to delayed review'
   let passed = 0;
   let lineCount = 0;
   let maxBytes = 0;
-  for (let i = 0; i < 100; i += 1) {
+  for (let i = 0; i < 120; i += 1) {
     const combo = combos[i % combos.length];
     const opts = { ...combo, clientId: combo.clientId || normals[i % normals.length], seed: 77000 + i * 131, topicPick: i, excusePick: Math.floor(i / 3) };
     const run = playDialogueJourney(opts);
@@ -1462,10 +1463,10 @@ test('24. dialogue: 100-case deterministic fuzz, opening line to delayed review'
     maxBytes = Math.max(maxBytes, run.bytes);
     passed += 1;
   }
-  assert.equal(passed, 100);
+  assert.equal(passed, 120);
   assert.equal(covered.size, combos.length);
   assert.ok(maxBytes < MAX_SAVE_BYTES);
-  t.diagnostic(`dialogue fuzz ${passed}/100, ${lineCount} lines, ${combos.length} combinations`);
+  t.diagnostic(`dialogue fuzz ${passed}/120, ${lineCount} lines, ${combos.length} combinations`);
 });
 
 test('25. dialogue: future characters work from data alone (male, female, neutral, custom voice)', () => {
@@ -1615,8 +1616,8 @@ test('28. stock tab: rep deal offer matches buyRepDeal for all 4 deals, hides th
 test('29. stock tab: buySupply cash/stock math, low-stock flag, Lv.3 lock, no negative cash or NaN, and badge follows the unseen deal', () => {
   const s = createInitialState(22, data);
   const start = getStockOverview(s);
-  assert.deepEqual(DIALOGUE_MODES.map((m) => start.byMode[m].roomLevel), [1, 0, 0, 0, 0]);
-  assert.deepEqual(DIALOGUE_MODES.map((m) => start.byMode[m].isLow), [false, false, true, true, true]);
+  assert.deepEqual(DIALOGUE_MODES.map((m) => start.byMode[m].roomLevel), [1, 0, 0, 0, 0, 0]);
+  assert.deepEqual(DIALOGUE_MODES.map((m) => start.byMode[m].isLow), [false, false, true, true, true, true]);
 
   // Modes without a room can still be stocked (existing rule)
   for (const mode of DIALOGUE_MODES) {
@@ -2641,4 +2642,104 @@ test('64. mask case end to end: lost brow in result, album and staff tray, own s
       assert.ok(item.usedGradeName.startsWith('มาสก์'), item.usedGradeName);
     }
   }
+});
+
+test('65. whiten scoring: every tooth in the green is best, yellow or glaring costs stars, a flash is always 1-2 stars, no NaN', () => {
+  assert.equal(scoreWhitenGlow({ brightened: 1, overshoot: 0 }).stars, 5);
+  const over = [0, 0.25, 0.5, 0.75, 1].map((overshoot) => scoreWhitenGlow({ brightened: 1, overshoot }).score);
+  assert.deepEqual(over, [...over].sort((a, b) => b - a));
+  const pale = [1, 0.75, 0.5, 0].map((brightened) => scoreWhitenGlow({ brightened, overshoot: 0 }).score);
+  assert.deepEqual(pale, [...pale].sort((a, b) => b - a));
+  assert.ok(scoreWhitenGlow({ brightened: 0.4, overshoot: 0 }).stars <= 2);
+  for (const scoreBonus of [-60, -18, 0, 18, 80]) {
+    for (const brightened of [0, 0.5, 1]) {
+      const r = scoreWhitenGlow({ brightened, flashed: true }, { scoreBonus });
+      assert.ok(r.stars <= 2 && r.score >= 0, `${scoreBonus}/${brightened}: ${r.score}`);
+    }
+  }
+  for (const bad of [undefined, null, {}, { brightened: NaN, overshoot: 'x' }]) assert.ok(Number.isFinite(scoreWhitenGlow(bad ?? undefined).score));
+});
+
+test('66. whiten demand: asked for only once the room exists, and leaves guests for the other rooms', () => {
+  const modes = (rooms) => {
+    const seen = {};
+    for (let seed = 1; seed <= 400; seed += 1) {
+      const s = createInitialState(seed, data);
+      rooms.forEach((roomType, i) => Object.assign(s.buildings[0].floors[0].slots[2 + i], { roomType, level: 1 }));
+      const { mode } = startConsult(s, data).consult;
+      seen[mode] = (seen[mode] || 0) + 1;
+    }
+    return seen;
+  };
+  assert.equal(modes(['incision_room', 'laser_room', 'mask_room']).whiten, undefined);
+  const only = modes(['incision_room', 'whiten_room']);
+  assert.ok(only.whiten > 80 && only.whiten < 260, JSON.stringify(only));
+  const all = modes(['laser_room', 'mask_room', 'whiten_room']);
+  assert.ok(all.whiten > 40 && all.laser > 40 && all.mask > 40 && all.inject > 60, JSON.stringify(all));
+});
+
+test('67. whiten case end to end: blinding smile in result, album and staff tray, own supplies and prices', () => {
+  const s = createAllModesState(67);
+  s.cash = 100000;
+  const local = { ...data, clients: { ...data.clients, clients: data.clients.clients.map((c) => (c.id === 'cli_rush_date' ? { ...c, preferredMode: 'whiten' } : c)) } };
+  const play = (gradeId, result) => {
+    buySupply(s, local, 'whiten', gradeId, 1);
+    assert.equal(startConsult(s, local, 'cli_rush_date').consult.mode, 'whiten');
+    assert.equal(pitchCourse(s, local, 'wht_promo', 'direct').ok, true);
+    assert.equal(selectCabinetLoadout(s, local, { gradeId, tricks: [] }).ok, true);
+    return completeProcedure(s, local, result).result;
+  };
+  const bad = play('counterfeit', scoreWhitenGlow({ brightened: 1, flashed: true }));
+  assert.deepEqual([bad.failStyle, bad.legendTitle, bad.gradeName], ['flash_teeth', 'ฟันสว่างจนต้องหยีตา', 'ยาสีฟันแบ่งขายใส่ถุง']);
+  const view = getAlbumView(s, local, s.album[0]);
+  assert.deepEqual([view.modeLabel, view.failStyle], ['ฟอกฟัน', 'flash_teeth']);
+  assert.equal(play('clinic_std', scoreWhitenGlow({ brightened: 1, overshoot: 0 })).failStyle, null);
+  assert.deepEqual(data.treatments.courses.filter((c) => c.mode === 'whiten').map((c) => c.price), [2400, 4800, 8200]);
+
+  const slot = s.buildings.flatMap((b) => b.floors).flatMap((f) => f.slots).find((x) => x.roomType === 'whiten_room');
+  assert.equal(hireStaff(s, data, 'junior_doc', slot.slotId).ok, true);
+  for (let i = 0; i < 40; i += 1) {
+    s.pendingReviews = [];
+    for (const item of generateStaffPendingWork(s, data)) {
+      assert.equal(item.mode, 'whiten');
+      assert.equal(item.failStyle, item.stars <= 2 ? 'flash_teeth' : null);
+    }
+  }
+});
+
+test('68. slim save: empty slots and building names are left out, load back the same, and full old saves still open', () => {
+  const s = createAllModesState(68);
+  const full = JSON.stringify(s);
+  const code = exportSaveCode(s);
+  const out = importSaveCode(code, data).state;
+  assert.deepEqual(out.buildings, s.buildings);
+  assert.ok(getSaveByteLength(s) < Buffer.byteLength(full) - 1000, `${getSaveByteLength(s)} / ${Buffer.byteLength(full)}`);
+  assert.deepEqual(JSON.parse(JSON.stringify(s)), JSON.parse(full), 'saving leaves the running game alone');
+  // Saves from 0.4.4 and earlier carry every field, and have no whitening stock
+  const old = JSON.parse(full);
+  old.gameVersion = '0.4.4';
+  delete old.stock.whiten;
+  const loaded = normalizeState(old, data);
+  assert.deepEqual(loaded.buildings, s.buildings);
+  assert.deepEqual(Object.values(loaded.stock.whiten), [0, 0, 0, 0, 0, 0]);
+  assert.equal(loaded.cash, s.cash);
+  // Also without data, as the tests and tools do
+  assert.deepEqual(importSaveCode(code).state.buildings.map((b) => b.floors), s.buildings.map((b) => b.floors));
+});
+
+test('69. room limit: count, full and maxed match what buildRoom allows', () => {
+  const s = createAllModesState(69);
+  for (const id of Object.keys(data.buildings.roomTypes)) {
+    const limit = engine.getRoomLimit(s, data, id);
+    assert.equal(limit.count, engine.countRoomsOfType(s, id));
+    assert.equal(limit.full, limit.count >= limit.max);
+  }
+  const slots = s.buildings.flatMap((b) => b.floors).flatMap((f) => f.slots);
+  for (const x of slots) if (x.roomType === 'photo_studio') { x.roomType = null; x.level = 0; }
+  assert.deepEqual(engine.getRoomLimit(s, data, 'photo_studio'), { count: 0, max: 1, full: false, maxed: false });
+  const free = slots.find((x) => !x.roomType);
+  Object.assign(free, { roomType: 'photo_studio', level: 1 });
+  assert.deepEqual(engine.getRoomLimit(s, data, 'photo_studio'), { count: 1, max: 1, full: true, maxed: false });
+  free.level = 3;
+  assert.equal(engine.getRoomLimit(s, data, 'photo_studio').maxed, true);
 });

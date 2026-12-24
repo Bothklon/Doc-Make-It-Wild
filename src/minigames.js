@@ -13,6 +13,7 @@ import {
   scoreSurgerySteps,
   scoreLaserRub,
   scoreMaskSpread,
+  scoreWhitenGlow,
   clamp,
 } from './engine.js';
 import {
@@ -32,6 +33,17 @@ import {
   setMaskDry,
   createMaskBrowScrap,
 } from './mask-svg.js';
+import {
+  WHITEN_TEETH,
+  createWhitenMouth,
+  setToothShade,
+  setToothDone,
+  createWhitenLamp,
+  setLampLit,
+  createWhitenGauge,
+  setWhitenShade,
+  createWhitenFlash,
+} from './whiten-svg.js';
 import { MODE_LABELS_TH } from './dialogue.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -1251,6 +1263,163 @@ export function mountMinigame(container, {
     svg.addEventListener('pointerdown', onDown);
     cleanups.push(() => svg.removeEventListener('pointerdown', onDown));
     addWindowListener('pointermove', onMove);
+    addWindowListener('pointerup', onUpOrCancel);
+    addWindowListener('pointercancel', onUpOrCancel);
+    addWindowListener('blur', onInterrupt);
+    addWindowListener('pagehide', onInterrupt);
+    const onVis = () => { if (document.hidden) onInterrupt(); };
+    document.addEventListener('visibilitychange', onVis);
+    cleanups.push(() => document.removeEventListener('visibilitychange', onVis));
+  }
+
+  /* ---------------- MODE 6: WHITEN (Hold the light on each tooth, let go while the gauge is green) ---------------- */
+  else if (mode === 'whiten') {
+    // Better gel brightens slower and has a wider green zone. A nurse widens corridorScale, so she helps here too.
+    const ease = clamp(Number(loadout.corridorScale) || 1, 0.6, 1.35);
+    const green = [0.75 - 0.1 * ease, 0.75 + 0.1 * ease];
+    const wobble = clamp(Number(loadout.jitter) || 0, 0, 0.6);
+    const mouth = createWhitenMouth();
+    const lamp = createWhitenLamp(loadout.gradeId || 'clinic_std');
+    const gauge = createWhitenGauge(green);
+    // Every tooth has drunk a different amount of coffee and takes the light at its own pace
+    const teeth = WHITEN_TEETH.map((t, i) => ({ ...t, shade: [0.3, 0.12, 0.22, 0.05, 0.26, 0.16][i], pace: [1, 0.86, 1.12, 0.94, 1.18, 0.9][i], done: false }));
+    const total = teeth.length;
+
+    let pointerId = null;
+    let lit = null;
+    let lastNow = 0;
+    let litFor = 0;
+    let ending = false;
+    let shownStatus = '';
+
+    const say = (text) => {
+      if (text === shownStatus) return;
+      shownStatus = text;
+      setStatus(text);
+    };
+    const doneCount = () => teeth.filter((t) => t.done).length;
+    const showProgress = () => setProgress((doneCount() / total) * 100, `ขาวแล้ว ${doneCount()}/${total} ซี่`);
+    const placeLamp = (t) => lamp.setAttribute('transform', `translate(${t.x} ${t.y + 2})`);
+
+    const endWith = (flashed, wait) => {
+      if (ending) return;
+      ending = true;
+      pointerId = null;
+      lit = null;
+      activePointers.clear();
+      setLampLit(lamp, false);
+      const share = (fn) => teeth.reduce((sum, t) => sum + fn(t), 0) / total;
+      const result = scoreWhitenGlow({
+        brightened: share((t) => Math.min(1, t.shade / green[0])),
+        overshoot: share((t) => Math.max(0, t.shade - green[1]) / (1 - green[1])),
+        flashed,
+      }, { scoreBonus });
+      if (flashed) {
+        lamp.setAttribute('visibility', 'hidden');
+        svg.insertBefore(createWhitenFlash(), gauge);
+        if (onSound) onSound('browOff');
+        say('สว่างเกิน! ทั้งห้องต้องหยีตาแล้ว');
+        setExpr('awkward');
+      } else {
+        const over = teeth.some((t) => t.shade > green[1]);
+        say(over ? 'เสร็จแล้ว บางซี่สว่างกว่าเพื่อนนิดหน่อย' : 'ขาวเท่ากันทุกซี่ กำลังเช็กผล...');
+        setExpr('happy');
+      }
+      transitionTimer = setTimeout(() => {
+        transitionTimer = null;
+        complete(result);
+      }, wait);
+    };
+
+    svg.append(mouth, lamp, gauge);
+    for (const t of teeth) setToothShade(mouth, t.id, t.shade);
+    placeLamp(teeth[2]);
+    setWhitenShade(gauge, 0);
+    say('กดค้างบนฟันทีละซี่ แล้วปล่อยตอนเกจเขียว');
+    showProgress();
+
+    const loop = (now) => {
+      const dt = Math.min(0.05, Math.max(0, (now - (lastNow || now)) / 1000));
+      lastNow = now;
+      if (ending || !lit) return false;
+      litFor += dt;
+      lit.shade = Math.min(1, lit.shade + (dt * 0.38 * lit.pace / ease) * (1 + wobble * Math.sin(litFor * 11)));
+      setToothShade(mouth, lit.id, lit.shade);
+      setWhitenShade(gauge, lit.shade);
+      if (lit.shade >= 1) {
+        endWith(true, 950);
+        return false;
+      }
+      if (lit.shade > green[1]) {
+        say('สว่างไปแล้ว ปล่อยเดี๋ยวนี้!');
+        setExpr('awkward');
+        if (onSound) onSound('hot');
+      } else if (lit.shade >= green[0]) {
+        say('เขียวแล้ว! ปล่อยนิ้วเลย');
+        if (!lit.rung && onSound) onSound('ready');
+        lit.rung = true;
+      } else {
+        say('ค้างไว้ รอเกจเขียว');
+        if (onSound) onSound('laser');
+      }
+      return true;
+    };
+
+    const onDown = (e) => {
+      if (finished || destroyed || ending || pointerId !== null) return;
+      const at = getSvgPoint(svg, e.clientX, e.clientY);
+      const hit = teeth.find((t) => Math.abs(at.x - t.x) <= t.w / 2 + 1 && Math.abs(at.y - t.y) <= t.h / 2 + 12);
+      if (!hit) return;
+      if (hit.done) {
+        say('ซี่นี้เสร็จแล้ว เลือกซี่ที่ยังเหลือง');
+        return;
+      }
+      activePointers.add(e.pointerId);
+      pointerId = e.pointerId;
+      lit = hit;
+      litFor = 0;
+      lastNow = 0;
+      placeLamp(hit);
+      setLampLit(lamp, true);
+      setWhitenShade(gauge, hit.shade);
+      if (!rafId) startRaf(loop);
+    };
+
+    const release = () => {
+      const t = lit;
+      pointerId = null;
+      lit = null;
+      if (!t || ending) return;
+      setLampLit(lamp, false);
+      if (t.shade < green[0]) {
+        say('ยังเหลืองอยู่ กดค้างซี่เดิมต่อได้');
+        return;
+      }
+      t.done = true;
+      setToothDone(mouth, t.id);
+      const over = t.shade > green[1];
+      if (onSound) onSound(over ? 'oops' : 'perfect');
+      setExpr(over ? 'awkward' : 'happy');
+      showProgress();
+      if (doneCount() === total) endWith(false, 620);
+      else say(over ? 'สว่างไปนิด ซี่ต่อไปปล่อยเร็วขึ้น' : 'ขาวพอดี ต่อซี่ถัดไป');
+    };
+
+    const onUpOrCancel = (e) => {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.delete(e.pointerId);
+      if (pointerId === e.pointerId) release();
+    };
+
+    // The light goes off while the player is away; the ending timer stays alive so a finished case still pays out
+    const onInterrupt = () => {
+      activePointers.clear();
+      release();
+      stopLoop();
+    };
+
+    svg.addEventListener('pointerdown', onDown);
+    cleanups.push(() => svg.removeEventListener('pointerdown', onDown));
     addWindowListener('pointerup', onUpOrCancel);
     addWindowListener('pointercancel', onUpOrCancel);
     addWindowListener('blur', onInterrupt);

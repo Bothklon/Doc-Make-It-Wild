@@ -139,6 +139,9 @@ export function resolveDefectType(procedureMode, defectHint = null) {
   if (procedureMode === 'mask') {
     return 'brow_off';
   }
+  if (procedureMode === 'whiten') {
+    return 'flash_teeth';
+  }
   if (defectHint === 'stiff_smile' || defectHint === 'one_cheek' || defectHint === 'uneven_brow' || defectHint === 'crooked_nose') {
     return defectHint;
   }
@@ -547,6 +550,9 @@ function drawEyes(svg, look, { expr, mood, defect, skin }) {
   } else if (defect === 'brow_off') {
     // Both eyes look up at the spot where the brow used to be
     append(svg, drawEye(125, 117, { size: 1.04, shift: 2.6, lift: 1.2, lash }), drawEye(163, 117, { size: 1.16, shift: 1, lift: 2.4, lash }));
+  } else if (defect === 'flash_teeth') {
+    // Squinting at their own smile
+    append(svg, drawEye(125, 117, { lid: 0.5, lidFill }), drawEye(163, 117, { lid: 0.5, lidFill }));
   } else if (defect === 'uneven_brow') {
     append(svg, drawEye(125, 116, { size: 1.14, lash }), drawEye(163, 119, { lid: 0.55, lidFill: '#EDA39A' }));
   } else if (defect === 'stiff_smile') {
@@ -572,6 +578,18 @@ function drawMouth(svg, look, { expr, mood, defect }) {
       svg,
       paper('M129 151Q148 153 163 139Q163 155 146 158Q133 159 129 151Z', '#D95C66'),
       paper('M133 152Q149 153 161 143L160 147.5Q149 156 134 154.5Z', CREAM),
+    );
+  } else if (defect === 'flash_teeth') {
+    // Two-tone paper light fans out of the grin, below the squinting eyes and over the shoulders
+    append(
+      svg,
+      paper('M128 150L58 120L52 144ZM160 150L230 120L236 144ZM128 157L60 168L74 192ZM160 157L228 168L214 192ZM138 160L112 212H136ZM150 160L176 212H152Z', GOLD_LIGHT),
+      paper('M128 151L56 127L54 138ZM160 151L232 127L234 138ZM128 157L65 175L71 185ZM160 157L223 175L217 185ZM138 160L118 212H129ZM150 160L170 212H159Z', '#FFF9DC'),
+      paper('M115 140.5Q144 147 173 140.5Q172 169 144 169T115 140.5Z', '#D95C66'),
+      paper('M118.5 144Q144 149.5 169.5 144Q167.5 165 144 165T118.5 144Z', '#FFFFFF'),
+      paper('M126.3 145.5H127.3V159H126.3ZM134.8 146.5H135.8V163H134.8ZM143.5 147H144.5V164.5H143.5ZM152.2 146.5H153.2V163H152.2ZM160.7 145.5H161.7V159H160.7Z', '#BDE6F3'),
+      paper('M157 136L160 147L171 150L160 153L157 164L154 153L143 150L154 147Z', GOLD_LIGHT),
+      paper('M157 140L159 148L167 150L159 152L157 160L155 152L147 150L155 148Z', '#FFFFFF'),
     );
   } else if (mood === 'glow') {
     append(

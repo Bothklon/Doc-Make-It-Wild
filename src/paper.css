@@ -395,6 +395,23 @@ body {
   box-shadow: none;
 }
 
+/* Next buildings: a hanging sign, not a lock */
+.district-pill.locked {
+  flex-direction: column;
+  gap: 0;
+  padding: 2px 4px;
+}
+
+.district-soon {
+  padding: 0 8px;
+  border-radius: 6px;
+  background: #FBE3A6;
+  color: #6B4A14;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.55;
+}
+
 .xmas-banner {
   background: #223544;
   color: #FFF9EF;
@@ -1251,10 +1268,8 @@ body {
   font-size: 13px;
   font-weight: 800;
   color: var(--ink);
-  line-height: 1.5;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
 }
 
 .build-row-desc {
@@ -1278,6 +1293,14 @@ body {
   border-width: 1.5px;
   border-color: #26534F;
   box-shadow: 0 2px 0 #1B3D3A;
+}
+
+.build-row-btn:disabled {
+  opacity: 1;
+  background: #E4DCCB;
+  border-color: #CBB99F;
+  color: #6B5E4C;
+  box-shadow: none;
 }
 
 .build-btn-verb {
@@ -3939,8 +3962,8 @@ body {
 .stock-mode-tabs {
   margin-top: 6px;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 5px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px 6px;
 }
 
 .stock-mode-btn {

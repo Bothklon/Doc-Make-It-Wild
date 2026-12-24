@@ -86,6 +86,7 @@ import {
   getReviewsOverview,
   getReviewView,
   getRiskGauges,
+  getRoomLimit,
 } from './engine.js';
 import { exportSaveCode, importSaveCode, clearSave } from './save.js';
 import { createCloudPanel, cloudStatusText } from './cloud-ui.js';
@@ -105,6 +106,7 @@ import { mountVisitors } from './visitors.js';
 import { createTreatmentBackdropSvg, createTreatmentBibSvg } from './treatment-svg.js';
 import { LASER_SPOTS, createLaserSpot, createLaserResultFaceSvg, createLaserHeadIconSvg } from './laser-svg.js';
 import { createMaskResultFaceSvg, createMaskIconSvg } from './mask-svg.js';
+import { createWhitenResultFaceSvg, createWhitenIconSvg } from './whiten-svg.js';
 import { mountMinigame, getActiveRafCount } from './minigames.js';
 import { GUIDE_SECTIONS } from './guide.js';
 import {
@@ -123,19 +125,23 @@ import {
   settleGoals,
 } from './goals.js';
 
-/** Stock icon of one grade. The laser room uses laser heads and the mask room jars instead of boxes. */
+/** Stock icon of one grade. Laser heads, mask jars and tooth gel have their own packs instead of boxes. */
 function createSupplyIcon(gradeId, opts, mode) {
   if (mode === 'mask') return createMaskIconSvg(gradeId, opts);
+  if (mode === 'whiten') return createWhitenIconSvg(gradeId, opts);
   return mode === 'laser' ? createLaserHeadIconSvg(gradeId, opts) : createSupplyBoxSvg(gradeId, opts);
 }
 
 const hasFullBeard = (look) => /beard/.test(String(look?.facialMark || ''));
 
-/** Before/after portrait of a case. Laser and mask cases have their own result art. */
+/** Before/after portrait of a case. Laser, mask and teeth cases have their own result art. */
 function createCaseFace(look, opts) {
   const result = opts.mood === 'wild_fail' ? 'fail' : (opts.mood === 'ok' ? 'ok' : 'glow');
   if (opts.procedureMode === 'mask' && opts.mode !== 'before') {
     return createMaskResultFaceSvg(look, { result, compact: Boolean(opts.compact) });
+  }
+  if (opts.procedureMode === 'whiten' && opts.mode !== 'before') {
+    return createWhitenResultFaceSvg(look, { result, compact: Boolean(opts.compact) });
   }
   if (opts.procedureMode !== 'laser') return createFaceSvg(look, opts);
   if (opts.mode === 'before') {
@@ -607,8 +613,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
 
     const shortDistrictLabel = (b) => {
       if (b.id === 'main_clinic') return 'ตึกหลัก';
-      if (b.id === 'unit_2_vip') return 'คูหา 2 · VIP';
-      if (b.id === 'unit_3_agency') return 'คูหา 3 · สตูฯ';
+      if (b.id === 'unit_2_vip') return 'คูหา 2';
+      if (b.id === 'unit_3_agency') return 'คูหา 3';
       return b.name;
     };
 
@@ -620,15 +626,16 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
       onClick: () => {
         audio.play('click');
         if (!b.unlocked) {
-          showToast(`${b.name}: ${b.vision || 'เปิดให้ขยายย่านในแพตช์ถัดไป'}`);
+          showToast(`เร็ว ๆ นี้ · ${b.name}: ${b.vision || 'เปิดให้ขยายย่านในแพตช์ถัดไป'}`);
           return;
         }
         state.activeBuildingId = b.id;
         render();
       },
     }, [
-      b.unlocked ? createIcon('clinic', 14) : createIcon('lock', 13),
+      b.unlocked ? createIcon('clinic', 14) : null,
       h('span', { class: 'district-pill-label', text: shortDistrictLabel(b) }),
+      b.unlocked ? null : h('span', { class: 'district-soon', text: 'เร็ว ๆ นี้' }),
     ])));
 
     // 2. Christmas mission banner (exact 3 dots matching christmasDone / 3, 1-2 lines, no orphan wrap)
@@ -1155,7 +1162,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     nextClientWalksIn = false;
     const still = new Set((state.pendingReviews || []).map((p) => p.id));
     const wasShown = new Set(Object.values(before || {}).map((p) => p.id));
-    const colors = { inject: '#69C7AE', incision: '#8FB1F0', surgery: '#5CC3E0', laser: '#B9A6E6', mask: '#C2D67E' };
+    const colors = { inject: '#69C7AE', incision: '#8FB1F0', surgery: '#5CC3E0', laser: '#B9A6E6', mask: '#C2D67E', whiten: '#E3C3A8' };
     const visit = (kind, slotId, item) => ({ kind, slotId, look: lookOfClient(item), color: colors[item.mode], label: MODE_LABELS_TH[item.mode] });
     const visits = [];
     if (before) {
@@ -3077,6 +3084,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     surgery_room: 'โหมดผ่าตัด · Lv.3 ปลดล็อกสูตรลับ',
     laser_room: 'โหมดเลเซอร์ · Lv.3 ปลดล็อกสูตรลับ',
     mask_room: 'โหมดมาสก์ · Lv.3 ปลดล็อกสูตรลับ',
+    whiten_room: 'โหมดฟอกฟัน · Lv.3 ปลดล็อกสูตรลับ',
     stairs_f2: 'เปิดชั้น 2 เพิ่มอีก 6 ช่องห้อง',
     stairs_f3: 'เปิดชั้น 3 เพิ่มอีก 6 ช่องห้อง',
     pr_office: 'ลดเพจแฉรายวัน · จ้างแอดมิน PR',
@@ -3090,23 +3098,31 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     // Stairs that are still missing go on top, stairs that stand already leave the list
     const stairs = getStairsPlan(state, data, floorNum + 1);
     const rows = [...roomTypes.filter((r) => r.id === stairs?.id), ...roomTypes.filter((r) => !r.unlocksFloor)];
-    const list = h('div', { class: 'build-modal-list' }, rows.map((r) => h('div', { class: `build-row ${r.unlocksFloor ? 'is-stairs' : ''}`, 'data-build-room': r.id }, [
+    const list = h('div', { class: 'build-modal-list' }, rows.map((r) => {
+      const limit = getRoomLimit(state, data, r.id);
+      return h('div', { class: `build-row ${r.unlocksFloor ? 'is-stairs' : ''}`, 'data-build-room': r.id }, [
       h('div', { class: 'build-row-thumb' }, [createRoomInteriorSvg(r.id, 1)]),
       h('div', { class: 'build-row-info' }, [
-        h('div', { class: 'build-row-name', text: r.name }),
-        h('div', { class: 'build-row-desc', text: BUILD_ROW_SHORT_DESC[r.id] || r.effect }),
+        h('div', { class: 'build-row-name', text: r.name.replace('/', '/\u200B') }),
+        h('div', { class: 'build-row-desc', text: limit.full ? describeFullRoom(limit) : (BUILD_ROW_SHORT_DESC[r.id] || r.effect) }),
       ]),
       h('button', {
         type: 'button',
         class: 'btn btn-primary build-row-btn paper-press',
+        disabled: limit.full,
         onClick: () => buildInSlot(floorNum, slot.slotId, r),
       }, [
-        h('span', { class: 'build-btn-verb', text: 'สร้าง' }),
-        h('span', { class: 'build-btn-price', text: fmtMoney(r.buildCost) }),
+        h('span', { class: 'build-btn-verb', text: limit.full ? 'ครบแล้ว' : 'สร้าง' }),
+        h('span', { class: 'build-btn-price', text: limit.full ? `${limit.count}/${limit.max}` : fmtMoney(r.buildCost) }),
       ]),
-    ])));
+      ]);
+    }));
     const hint = getLastSlotHint(state, data, floorNum);
     openModal(`ขยายห้อง · ชั้น ${floorNum}`, [hint ? h('div', { class: 'build-last-slot' }, [createIcon('alert', 16), h('span', { text: hint })]) : null, list].filter(Boolean));
+  }
+
+  function describeFullRoom(limit) {
+    return limit.maxed ? 'ห้องนี้ครบและเต็ม Lv.3 แล้ว' : 'มีห้องนี้ครบแล้ว อัปเกรดห้องเดิมแทนได้';
   }
 
   /** Builds, saves and tells the player. Used by the room list and by the stairs sheet. */
@@ -3114,7 +3130,9 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     const res = buildRoom(state, data, floorNum, slotId, r.id);
     if (!res.ok) {
       audio.play('deny');
-      showToast(res.error === 'INSUFFICIENT_CASH' ? 'เงินร้านไม่พอสร้างห้องนี้' : 'สร้างห้องนี้ไม่ได้ (อาจครบจำนวนสูงสุดแล้ว)');
+      showToast(res.error === 'INSUFFICIENT_CASH' ? 'เงินร้านไม่พอสร้างห้องนี้'
+        : res.error === 'MAX_ROOM_COUNT_REACHED' ? describeFullRoom(getRoomLimit(state, data, r.id))
+          : 'ช่องนี้สร้างห้องนี้ไม่ได้');
       return;
     }
     audio.play('build');
@@ -3466,7 +3484,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
           finish(`ปล่อยผ่านแล้ว รับเงิน ${fmtMoney(Math.max(0, r.profit))}`);
         }),
         decision('fix', 'is-fix', 'ลงมือแก้เอง', [
-          { inject: 'ฉีดใหม่เอง', incision: 'ลงมีดแก้เอง', surgery: 'ผ่าตัดแก้เอง', laser: 'ยิงเลเซอร์แก้เอง', mask: 'มาสก์แก้เอง' }[mode],
+          { inject: 'ฉีดใหม่เอง', incision: 'ลงมีดแก้เอง', surgery: 'ผ่าตัดแก้เอง', laser: 'ยิงเลเซอร์แก้เอง', mask: 'มาสก์แก้เอง', whiten: 'ฟอกฟันแก้เอง' }[mode],
           `รับ ${fmtMoney(preview.fix.cash)}`,
           `4 ดาวขึ้นไป +${fmtMoney(preview.fix.bonus)}`,
         ], () => {
@@ -3796,7 +3814,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
         const gradeId = opts.gradeId || 'clinic_std';
         const gradeSpec = getGradeSpec(data, gradeId) || getGradeSpec(data, 'clinic_std');
         const client = getClientById(data, clientId);
-        const courseMap = { inject: 'inj_std', incision: 'inc_std', surgery: 'sur_std', laser: 'las_std', mask: 'msk_std' };
+        const courseMap = { inject: 'inj_std', incision: 'inc_std', surgery: 'sur_std', laser: 'las_std', mask: 'msk_std', whiten: 'wht_std' };
         const courseId = opts.courseId || courseMap[mode] || 'inj_std';
         const course = (data?.treatments?.courses || []).find((c) => c.id === courseId)
           || (data?.treatments?.courses || []).find((c) => c.mode === mode)
@@ -3847,7 +3865,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
         const client = getClientById(data, clientId);
         const stars = Number.isFinite(Number(opts.stars)) ? Number(opts.stars) : 2;
         const score = Number.isFinite(Number(opts.score)) ? Number(opts.score) : (stars >= 5 ? 94 : stars === 4 ? 82 : stars === 3 ? 62 : 38);
-        const courseMap = { inject: 'inj_gold', incision: 'inc_std', surgery: 'sur_std', laser: 'las_std', mask: 'msk_std' };
+        const courseMap = { inject: 'inj_gold', incision: 'inc_std', surgery: 'sur_std', laser: 'las_std', mask: 'msk_std', whiten: 'wht_std' };
         const courseId = opts.courseId || courseMap[mode] || 'inj_gold';
         const course = (data?.treatments?.courses || []).find((c) => c.id === courseId)
           || (data?.treatments?.courses || []).find((c) => c.mode === mode)
@@ -3862,7 +3880,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
         const vipTip = client?.tier === 'vip' && stars >= 4 ? 1200 : (stars === 5 ? 450 : 0);
         const revenue = agreedPrice + vipTip;
         const failStyle = stars <= 2
-          ? (opts.failStyle || (mode === 'surgery' ? 'crooked_nose' : mode === 'incision' ? 'uneven_brow' : mode === 'laser' ? 'shrimp_goggles' : mode === 'mask' ? 'brow_off' : 'one_cheek'))
+          ? (opts.failStyle || (mode === 'surgery' ? 'crooked_nose' : mode === 'incision' ? 'uneven_brow' : mode === 'laser' ? 'shrimp_goggles' : mode === 'mask' ? 'brow_off' : mode === 'whiten' ? 'flash_teeth' : 'one_cheek'))
           : null;
         const faceMood = stars >= 4 ? 'glow' : (stars === 3 ? 'ok' : 'wild_fail');
         const expectedGrade = course?.expectedGrade || 4;

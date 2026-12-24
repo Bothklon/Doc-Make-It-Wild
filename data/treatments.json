@@ -4,7 +4,8 @@
     "incision": { "id": "incision", "label": "ลงมีด", "roomType": "incision_room", "shortHint": "ลากนิ้วตามเส้นรอยปะโค้ง" },
     "surgery": { "id": "surgery", "label": "ผ่าตัด", "roomType": "surgery_room", "shortHint": "วางทรง + คุมเกจ + แปะเทปดาว" },
     "laser": { "id": "laser", "label": "เลเซอร์", "roomType": "laser_room", "shortHint": "ถูนิ้วลบจุดด่าง อย่าค้างจนร้อน" },
-    "mask": { "id": "mask", "label": "มาสก์", "roomType": "mask_room", "shortHint": "ทามาสก์ให้ทั่ว แล้วลอกตอนแห้งพอดี" }
+    "mask": { "id": "mask", "label": "มาสก์", "roomType": "mask_room", "shortHint": "ทามาสก์ให้ทั่ว แล้วลอกตอนแห้งพอดี" },
+    "whiten": { "id": "whiten", "label": "ฟอกฟัน", "roomType": "whiten_room", "shortHint": "กดค้างที่ฟัน แล้วปล่อยตอนขาวพอดี" }
   },
   "courses": [
     {
@@ -171,6 +172,39 @@
       "expectedGrade": 5,
       "expectedStars": 4.4,
       "desc": "ลูกค้าจับตาเนื้อมาสก์เป็นพิเศษ คิ้วหายทีมีเรื่อง"
+    },
+    {
+      "id": "wht_promo",
+      "mode": "whiten",
+      "tier": "flash_promo",
+      "name": "โปรไฟไหม้ · ฟอกฟันด่วนก่อนถ่ายรูป",
+      "shortName": "โปรไฟไหม้ (ฟอกฟัน)",
+      "price": 2400,
+      "expectedGrade": 3,
+      "expectedStars": 3,
+      "desc": "ราคาเบา ๆ แต่ฉายเพลินเมื่อไรฟันสว่างกว่าป้ายร้าน"
+    },
+    {
+      "id": "wht_std",
+      "mode": "whiten",
+      "tier": "standard",
+      "name": "คอร์สมาตรฐาน · ฟอกฟันยิ้มขาว",
+      "shortName": "มาตรฐาน (ฟอกฟัน)",
+      "price": 4800,
+      "expectedGrade": 4,
+      "expectedStars": 3.8,
+      "desc": "งานขายดีของห้องฟอกฟัน คาดหวังเจลแท้"
+    },
+    {
+      "id": "wht_gold",
+      "mode": "whiten",
+      "tier": "gold_vip",
+      "name": "คอร์สกล่องทองพรีเมียม · ยิ้มมุกออกกล้อง",
+      "shortName": "กล่องทอง (ฟอกฟัน)",
+      "price": 8200,
+      "expectedGrade": 5,
+      "expectedStars": 4.4,
+      "desc": "ลูกค้าส่องกระจกนับทีละซี่ สีไม่เท่ากันมีเรื่อง"
     }
   ],
   "pitchStyles": [

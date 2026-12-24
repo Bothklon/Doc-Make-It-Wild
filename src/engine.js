@@ -21,7 +21,7 @@ import { BRAG_PATIENCE, createStory, isBragDay, takeReturningRequest } from './g
 
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
-export const GAME_VERSION = '0.4.4';
+export const GAME_VERSION = '0.4.5';
 export const SAVE_VERSION = 1;
 export const DEFAULT_CLINIC_NAME = 'คลินิกความงาม';
 export const MAX_CLINIC_NAME_LENGTH = 30;
@@ -35,7 +35,7 @@ export const GRADE_IDS = Object.freeze([
   'secret_lab',
 ]);
 
-export const MODES = Object.freeze(['inject', 'incision', 'surgery', 'laser', 'mask']);
+export const MODES = Object.freeze(['inject', 'incision', 'surgery', 'laser', 'mask', 'whiten']);
 
 export const MATCH_TIP_RATIO = 0.1;
 /** Share of the price a client claims back when the late complaint comes in. */
@@ -45,7 +45,7 @@ export const IGNORED_POST_RISK = 2;
 export const IGNORED_POST_CAP = 6;
 export const IGNORED_POST_DAYS = 3;
 
-/** Share of guests who ask for the laser or the mask instead of their usual treatment, once such a room exists. */
+/** Share of guests who ask for the laser, the mask or white teeth instead of their usual treatment, once such a room exists. */
 export const ALT_MODE_CHANCE = 0.4;
 
 /** Same cap as the save file, so nobody who was paid for can disappear on reload. */
@@ -287,7 +287,7 @@ export function getAllSlots(state, buildingId = 'main_clinic') {
 }
 
 export function getMaxRoomLevelForMode(state, mode) {
-  const map = { inject: 'inject_room', incision: 'incision_room', surgery: 'surgery_room', laser: 'laser_room', mask: 'mask_room' };
+  const map = { inject: 'inject_room', incision: 'incision_room', surgery: 'surgery_room', laser: 'laser_room', mask: 'mask_room', whiten: 'whiten_room' };
   const targetType = map[mode];
   if (!targetType) return 0;
   let maxLv = 0;
@@ -313,6 +313,14 @@ export function getRoomLevel(state, roomType) {
     if (x.slot.roomType === roomType && x.slot.level > maxLv) maxLv = x.slot.level;
   }
   return maxLv;
+}
+
+/** How many rooms of a type stand, the limit, and whether all of them are at Lv.3. */
+export function getRoomLimit(state, data, roomType) {
+  const max = safeNum(data?.buildings?.roomTypes?.[roomType]?.maxCount, 1);
+  const built = getAllSlots(state).filter((x) => x.slot.roomType === roomType);
+  const full = built.length >= max;
+  return { count: built.length, max, full, maxed: full && built.every((x) => safeNum(x.slot.level, 1) >= 3) };
 }
 
 export function buildRoom(state, data, floorNum, slotId, roomType) {
@@ -1168,7 +1176,7 @@ export function selectCabinetLoadout(state, data, { gradeId = 'clinic_std', tric
       state.inspectRisk = clamp(state.inspectRisk + addInsp, 0, 100);
       boxCheckMessage = isInspector
         ? 'โป๊ะแตก! ลูกค้าคือสายตรวจนอกเครื่องแบบ จับได้ว่าแอบสับของกลางห้อง!'
-        : `โป๊ะแตก! ลูกค้าสแกน QR กล่อง${{ laser: 'หัวยิง', mask: 'มาสก์' }[activeCase.mode] || 'ยา'}แล้วไม่ตรงกับคอร์สที่ขาย!`;
+        : `โป๊ะแตก! ลูกค้าสแกน QR กล่อง${{ laser: 'หัวยิง', mask: 'มาสก์', whiten: 'เจล' }[activeCase.mode] || 'ยา'}แล้วไม่ตรงกับคอร์สที่ขาย!`;
     } else {
       boxCheckMessage = 'รอดหวุดหวิด! สับกล่องแท้หลบสายตาได้ในรอบแรก แต่ระวังกรรมตามสนองทีหลัง';
     }
@@ -1388,6 +1396,29 @@ export function scoreMaskSpread(input = {}, cfg = {}) {
   };
 }
 
+/**
+ * Pure scorer for the Whitening minigame:
+ * - brightened: 0..1 how close the teeth came to the green shade, averaged
+ * - overshoot: 0 = no tooth went past the green shade, 1 = all of them one step from blinding
+ * - flashed: a tooth was lit until it blinded the room, always 1-2 stars
+ */
+export function scoreWhitenGlow(input = {}, cfg = {}) {
+  const brightened = clamp(safeNum(input?.brightened, 0), 0, 1);
+  const flashed = Boolean(input?.flashed);
+  const overshoot = flashed ? 1 : clamp(safeNum(input?.overshoot, 1), 0, 1);
+  const scoreBonus = safeNum(cfg.scoreBonus, 0);
+  const brightScore = brightened * (flashed ? 30 : 60);
+  const matchScore = flashed ? 0 : brightened * (1 - overshoot) * 40;
+  const raw = flashed ? 14 + brightScore + scoreBonus * 0.3 : brightScore + matchScore + scoreBonus;
+  const score = clamp(Math.round(raw), 0, flashed ? 48 : 100);
+  return {
+    score,
+    stars: scoreToStars(score),
+    flashed,
+    breakdown: { bright: Math.round(brightScore), match: Math.round(matchScore) },
+  };
+}
+
 /* ===========================
  * COMPLETE PROCEDURE, EXCUSES & DELAYED BACKLASH
  * =========================== */
@@ -1398,6 +1429,7 @@ export const MODE_LABELS_TH = Object.freeze({
   surgery: 'ผ่าตัด',
   laser: 'เลเซอร์',
   mask: 'มาสก์',
+  whiten: 'ฟอกฟัน',
 });
 
 export const RESULT_TITLES_BY_MODE = Object.freeze({
@@ -1481,6 +1513,22 @@ export const RESULT_TITLES_BY_MODE = Object.freeze({
       'มาสองคิ้วกลับคิ้วเดียว',
     ]),
   }),
+  whiten: Object.freeze({
+    perfect: Object.freeze([
+      'ยิ้มขาวจนช่างภาพขอบคุณ',
+      'ฟันขาวกว่าใบเสร็จ',
+      'ยิ้มทีไฟห้องไม่ต้องเปิด',
+    ]),
+    ok: Object.freeze([
+      'ขาวขึ้นนิด กาแฟยังจำได้',
+      'ฟันขาวพอไหวในที่แสงน้อย',
+    ]),
+    funnyFail: Object.freeze([
+      'ฟันสว่างจนต้องหยีตา',
+      'ยิ้มทีรถเบรกทั้งซอย',
+      'ฟันขาวจนเห็นจากดาวเทียม',
+    ]),
+  }),
 });
 
 const FAIL_STYLE_TITLE_MAP = Object.freeze({
@@ -1500,6 +1548,9 @@ const FAIL_STYLE_TITLE_MAP = Object.freeze({
   mask: Object.freeze({
     brow_off: 'คิ้วหลุดไปข้างหนึ่ง',
   }),
+  whiten: Object.freeze({
+    flash_teeth: 'ฟันสว่างจนต้องหยีตา',
+  }),
 });
 
 /** Pure helper: guarantees Thai course label with Thai mode suffix (never leaks raw inject/incision/surgery). */
@@ -1510,13 +1561,13 @@ export function resolveCourseDisplayLabel(data, { courseId = null, courseName = 
 
   if (courseId) {
     const matched = courses.find((c) => c.id === courseId);
-    if (matched?.shortName && !/\b(inject|incision|surgery|laser|mask)\b/i.test(matched.shortName)) {
+    if (matched?.shortName && !/\b(inject|incision|surgery|laser|mask|whiten)\b/i.test(matched.shortName)) {
       return matched.shortName;
     }
   }
 
   const raw = String(courseName || '').trim();
-  const hasRawModeToken = /\b(inject|incision|surgery|laser|mask)\b/i.test(raw);
+  const hasRawModeToken = /\b(inject|incision|surgery|laser|mask|whiten)\b/i.test(raw);
   if (raw && !hasRawModeToken) {
     return raw.includes(`(${modeTh})`) ? raw : `${raw} (${modeTh})`;
   }
@@ -1556,6 +1607,7 @@ export function resolveModeFailStyle(mode, state = null) {
   if (safeMode === 'surgery') return 'crooked_nose';
   if (safeMode === 'laser') return 'shrimp_goggles';
   if (safeMode === 'mask') return 'brow_off';
+  if (safeMode === 'whiten') return 'flash_teeth';
   const pool = ['one_cheek', 'stiff_smile'];
   const idx = state ? nextInt(state, 0, pool.length - 1) : 0;
   return pool[idx];
@@ -1609,6 +1661,9 @@ function pickFirstReactionTemplate(safeMode, s, isFestive, isVip) {
     if (safeMode === 'mask') {
       return 'หน้านุ่มเด้งมาก{ka}หมอ จิ้มแล้วเด้งกลับ คิ้วก็ยังอยู่ครบสองข้าง!';
     }
+    if (safeMode === 'whiten') {
+      return 'ยิ้มแล้วขาวเท่ากันทุกซี่เลย{ka}หมอ เสียดายวันนี้ต้องใส่แมสก์กลับบ้าน!';
+    }
     return 'หน้าตึงใสออร่าพุ่งทันทีเลย{ka}หมอ เพื่อนต้องทักแน่ว่าแอบไปนอนเต็มอิ่มมาจากไหน!';
   }
   if (safeMode === 'surgery') {
@@ -1622,6 +1677,9 @@ function pickFirstReactionTemplate(safeMode, s, isFestive, isVip) {
   }
   if (safeMode === 'mask') {
     return 'ก็นุ่มขึ้นอยู่{naKa}หมอ แต่ยังมีเศษมาสก์ติดข้างแก้มนิดหน่อย เดี๋ยวกลับไปล้างเอง';
+  }
+  if (safeMode === 'whiten') {
+    return 'ก็ขาวขึ้นอยู่{naKa}หมอ แต่มีบางซี่ยังสีเดิม เดี๋ยวยิ้มเฉพาะฝั่งที่ขาวไปก่อน';
   }
   return 'ก็ดูใสขึ้นนิดนึง{naKa}หมอ ยังไม่ว้าวมากแต่พอออกไปเจอเพื่อนได้อยู่{ka}';
 }
@@ -2155,6 +2213,7 @@ export function generateStaffPendingWork(state, data) {
     };
     if (mode === 'laser' && item.failStyle) item.failStyle = 'shrimp_goggles';
     if (mode === 'mask' && item.failStyle) item.failStyle = 'brow_off';
+    if (mode === 'whiten' && item.failStyle) item.failStyle = 'flash_teeth';
 
     state.pendingReviews.push(item);
     created.push(item);
@@ -2747,7 +2806,7 @@ export function findReviewClientRecord(state, data, item) {
 }
 
 function thaiModeText(text) {
-  return String(text ?? '').replace(/\b(inject|incision|surgery|laser|mask)\b/gi, (m) => MODE_LABELS_TH[m.toLowerCase()]);
+  return String(text ?? '').replace(/\b(inject|incision|surgery|laser|mask|whiten)\b/gi, (m) => MODE_LABELS_TH[m.toLowerCase()]);
 }
 
 const REVIEW_KIND_LABELS = Object.freeze({
@@ -2764,7 +2823,7 @@ export function getReviewView(state, data, item) {
   const record = findReviewClientRecord(state, data, item);
   let text = thaiModeText(item?.text);
   let courseName = '';
-  const tail = /\s*\(([^()]+ \((?:ฉีด|ลงมีด|ผ่าตัด|เลเซอร์|มาสก์)\))\)$/u.exec(text);
+  const tail = /\s*\(([^()]+ \((?:ฉีด|ลงมีด|ผ่าตัด|เลเซอร์|มาสก์|ฟอกฟัน)\))\)$/u.exec(text);
   if (tail) {
     text = text.slice(0, tail.index);
     courseName = tail[1];

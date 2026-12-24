@@ -271,6 +271,18 @@ export function serializeState(state) {
     for (const key of ['archetypeId', 'lookSeed']) if (rec[key] === null) delete rec[key];
   }
   for (const rec of clean.delayedReviews) if (!rec.claim) delete rec.claim;
+  // Names of the buildings come from data/buildings.json, and an empty slot says nothing beyond its place
+  for (const b of clean.buildings) {
+    for (const key of ['name', 'subtitle', 'vision']) delete b[key];
+    b.floors.forEach((f, fIdx) => {
+      if (f.label === `ชั้น ${fIdx + 1}`) delete f.label;
+      f.slots.forEach((s, sIdx) => {
+        if (s.slotId === `f${fIdx + 1}_s${sIdx}`) delete s.slotId;
+        if (s.roomType === null) delete s.roomType;
+        if (s.level === 0) delete s.level;
+      });
+    });
+  }
   for (const rec of clean.album) {
     for (const key of ['courseId', 'gradeId', 'trickIds', 'score', 'swapped']) if (rec[key] === null) delete rec[key];
   }

@@ -148,6 +148,19 @@
       "staffRole": "junior_doc",
       "effect": "โหมดมาสก์ · Lv.3 ปลดล็อกสูตรลับ"
     },
+    "whiten_room": {
+      "id": "whiten_room",
+      "name": "ห้องฟอกฟันขาว",
+      "shortName": "ห้องฟอกฟัน",
+      "buildCost": 5000,
+      "upgradeCosts": [0, 3600, 7600],
+      "maxLevel": 3,
+      "maxCount": 2,
+      "allowedFloors": [1, 2, 3],
+      "mode": "whiten",
+      "staffRole": "junior_doc",
+      "effect": "โหมดฟอกฟัน · Lv.3 ปลดล็อกสูตรลับ"
+    },
     "stairs_f2": {
       "id": "stairs_f2",
       "name": "บันไดชั้น 2",

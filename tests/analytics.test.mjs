@@ -82,6 +82,6 @@ test('analytics 3: waits for the script, sends once, ignores unknown names, surv
 
 test('analytics 4: every room and treatment has an event name, and the file works offline', () => {
   for (const id of Object.keys(data.buildings.roomTypes)) if (id !== 'counter') assert.ok(EVENTS[`build-${id}`], id);
-  for (const m of ['inject', 'incision', 'surgery', 'laser', 'mask']) assert.ok(EVENTS[`case-${m}`], m);
+  for (const m of ['inject', 'incision', 'surgery', 'laser', 'mask', 'whiten']) assert.ok(EVENTS[`case-${m}`], m);
   assert.ok(readFileSync(new URL('../sw.js', import.meta.url), 'utf8').includes("'./src/analytics.js'"));
 });
