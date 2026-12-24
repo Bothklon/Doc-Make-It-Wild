@@ -241,7 +241,7 @@ export function pushRecentSpawnKeys(recentSpawnKeys, entryKeys, maxLen = MAX_REC
  * - Fixed heroes (fixedLook === true, tier === 'vip', or festive === true) always return their exact original look & name.
  * - Normal clients generate from their archetype and reroll up to 8 times to avoid recentSpawnKeys collisions.
  */
-export function pickClientAppearance(baseClient, archetypesById, seed, recentSpawnKeys = []) {
+export function pickClientAppearance(baseClient, archetypesById, seed, recentSpawnKeys = [], options = {}) {
   if (!baseClient) {
     return {
       isFixedHero: true,
@@ -274,7 +274,8 @@ export function pickClientAppearance(baseClient, archetypesById, seed, recentSpa
   }
 
   const recentSet = new Set(Array.isArray(recentSpawnKeys) ? recentSpawnKeys.map(String) : []);
-  const preferredGender = normalizeGender(baseClient.look?.gender);
+  // options.gender is opt-in (new characters / QA); normal spawns keep the client's own base gender.
+  const preferredGender = normalizeGender(options.gender) || normalizeGender(baseClient.look?.gender);
   const maxAttempts = 8;
 
   let chosen = null;
@@ -329,7 +330,7 @@ export function resolveClientLook(record, clientsById, archetypesById) {
   const hasValidSeed = rawSeed !== null && rawSeed !== undefined && rawSeed !== '' && Number.isFinite(Number(rawSeed));
 
   if (archId && archMap[archId] && hasValidSeed) {
-    const preferredGender = normalizeGender(baseClient?.look?.gender);
+    const preferredGender = normalizeGender(record?.gender) || normalizeGender(baseClient?.look?.gender);
     return generateLookFromArchetype(archMap[archId], Number(rawSeed) >>> 0, { preferredGender });
   }
 

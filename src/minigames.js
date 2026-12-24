@@ -13,6 +13,7 @@ import {
   scoreSurgerySteps,
   clamp,
 } from './engine.js';
+import { MODE_LABELS_TH } from './dialogue.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -315,7 +316,7 @@ export function mountMinigame(container, {
     viewBox: '44 36 200 218',
     class: `minigame-svg minigame-${mode}`,
     role: 'application',
-    'aria-label': `มินิเกม ${mode}`,
+    'aria-label': `มินิเกม${MODE_LABELS_TH[mode] || 'ในห้องหัตถการ'}`,
   });
   // Strict iOS Safari guardrail: touch-action: none ONLY on the minigame <svg>
   svg.style.touchAction = 'none';

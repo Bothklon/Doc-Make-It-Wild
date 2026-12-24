@@ -45,7 +45,19 @@ import {
   getReviewActionProfile,
   applyReviewAction,
   REVIEW_PROFILES,
+  RESULT_TITLES_BY_MODE,
+  resolveRecordSpeaker,
+  formatClientLine,
+  formatStaffLine,
+  resolveExcuseLabel,
 } from '../src/engine.js';
+import {
+  DIALOGUE_TOKENS,
+  resolveSpeakerVoice,
+  pickDialogueVariant,
+  formatDialogue,
+  createDialogueContext,
+} from '../src/dialogue.js';
 import {
   normalizeState,
   exportSaveCode,
@@ -407,11 +419,12 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   assert.equal(wn.version, '0.2.0');
   assert.equal(GAME_VERSION, '0.2.0');
   assert.ok(html.includes('content="0.2.0"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.2.0'"));
-  assert.equal(ver.cache, 'dmiw-v0.2.0');
-  assert.equal(wn.cache, 'dmiw-v0.2.0');
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.2.0-r2'"));
+  assert.equal(ver.cache, 'dmiw-v0.2.0-r2');
+  assert.equal(wn.cache, 'dmiw-v0.2.0-r2');
   assert.ok(html.includes('?v=0.2.0'));
   assert.ok(sw.includes('./src/clinic-svg.js'));
+  assert.ok(sw.includes('./src/dialogue.js'));
   assert.ok(sw.includes('./src/character-gen.js'));
   assert.ok(sw.includes('./src/consult-svg.js'));
   assert.ok(sw.includes('./src/supply-svg.js'));
@@ -1115,3 +1128,373 @@ test('19. v0.2.0 Before/After Thai course labels (no raw mode IDs), mode-matched
   assert.ok(exc.outcome.reputationDelta < 0);
 });
 
+
+/* ===========================
+ * v0.2.0-r2 DIALOGUE ENGINE
+ * =========================== */
+
+const HERO_IDS = ['vip_drama_actor', 'vip_2am_queen', 'xmas_date_couple', 'xmas_red_uncle', 'xmas_tree_streamer'];
+const DIALOGUE_MODES = ['inject', 'incision', 'surgery'];
+const THAI_TYPO_RE = /นะค่ะ|หมอค่ะ|ไหมค่ะ|หรอค่ะ|เหรอค่ะ|สิค่ะ|ครับ\s*ครับ|ค่ะ\s*ค่ะ|ค่ะ\s*คะ(?!แนน|เน)|คะ\s*ค่ะ|คะ\s*คะ(?!แนน|เน)/u;
+const BROKEN_TEXT_RE = /[{}<>]|\bundefined\b|\bnull\b|\bNaN\b|\[object| {2,}|\s[!?,]/u;
+const RAW_MODE_RE = /\b(inject|incision|surgery)\b/i;
+const HAIR_WORDS_RE = /ทรงผม|สีผม|เส้นผม|ผมบ๊อบ|ผมยาว|ผมสั้น|ผมหงอก|ผมร่วง|ผมดัด|ผมหยักศก|รวบผม|มัดผม|ปัดผม|ทำผม/gu;
+const MALE_FORBIDDEN_RE = /ค่ะ|หนู|เจ๊|ว่าที่เจ้าสาว|เจ้าแม่|คะ(?!แนน|เน)/u;
+const FEMALE_FORBIDDEN_RE = /ครับ|เฮีย|ลุง|ว่าที่เจ้าบ่าว|พระเอก|ผม/u;
+
+function assertGenderClean(text, gender, label) {
+  if (gender === 'm') assert.ok(!MALE_FORBIDDEN_RE.test(text), `${label}: male line has female wording: ${text}`);
+  else assert.ok(!FEMALE_FORBIDDEN_RE.test(text.replace(HAIR_WORDS_RE, '')), `${label}: female line has male wording: ${text}`);
+}
+
+function assertModeClean(text, mode, label) {
+  assert.ok(!RAW_MODE_RE.test(text), `${label}: raw mode id: ${text}`);
+  if (mode !== 'surgery') assert.ok(!/ดั้ง|จมูก/u.test(text), `${label}: nose wording in ${mode}: ${text}`);
+  if (mode !== 'incision') assert.ok(!/เส้นสั่น|กรีด/u.test(text), `${label}: incision wording in ${mode}: ${text}`);
+  if (mode === 'surgery') assert.ok(!text.includes('อีกข้าง'), `${label}: "อีกข้าง" in surgery: ${text}`);
+}
+
+function assertSafeText(text, label) {
+  assert.equal(typeof text, 'string', `${label}: must be text`);
+  assert.ok(text.trim().length > 0, `${label}: must not be blank`);
+  assert.ok(!BROKEN_TEXT_RE.test(text), `${label}: broken text: ${text}`);
+  assert.ok(!THAI_TYPO_RE.test(text), `${label}: Thai particle typo: ${text}`);
+}
+
+/** Collects every spoken/label entry (string or variant object) in the data files. */
+function collectDialogueEntries() {
+  const out = [];
+  for (const c of data.clients.clients) {
+    out.push([`${c.id}.openingLine`, c.openingLine]);
+    for (const clue of c.clues || []) {
+      out.push([`${c.id}.${clue.id}.spotReply`, clue.spotReply]);
+      if (clue.hint) out.push([`${c.id}.${clue.id}.hint`, clue.hint]);
+    }
+  }
+  for (const t of data.consultTopics.topics) {
+    out.push([`${t.id}.hit`, t.replyHit], [`${t.id}.miss`, t.replyMiss]);
+  }
+  for (const e of data.reviews.excuses) {
+    for (const k of ['label', 'shortLabel', 'replySuccess', 'replyCountered', 'replyFailed']) {
+      if (e[k]) out.push([`${e.id}.${k}`, e[k]]);
+    }
+  }
+  for (const [profile, list] of Object.entries(data.reviews.templates)) {
+    list.forEach((entry, i) => out.push([`${profile}[${i}]`, entry]));
+  }
+  for (const t of data.staff.traits) out.push([`${t.id}.excuse`, t.excuse]);
+  return out;
+}
+
+function walkStrings(value, visit, path = '') {
+  if (typeof value === 'string') visit(value, path);
+  else if (Array.isArray(value)) value.forEach((v, i) => walkStrings(v, visit, `${path}[${i}]`));
+  else if (value && typeof value === 'object') {
+    for (const [k, v] of Object.entries(value)) walkStrings(v, visit, `${path}.${k}`);
+  }
+}
+
+/** All three rooms open so every mode can be played. */
+function createAllModesState(seed) {
+  const s = createInitialState(seed, data);
+  const slots = s.buildings.find((b) => b.id === 'main_clinic').floors.flatMap((f) => f.slots);
+  ['inject_room', 'incision_room', 'surgery_room'].forEach((roomType, i) => {
+    slots[i].roomType = roomType;
+    slots[i].level = Math.max(1, Number(slots[i].level) || 0);
+  });
+  return s;
+}
+
+/** Plays one full client journey through the real engine and returns every line that was shown. */
+function playDialogueJourney({ seed, clientId, archetypeId = null, gender = null, mode, topicPick = 0, excusePick = 0 }) {
+  // Private clone so a case can combine any archetype with any mode without touching shared data
+  const local = {
+    ...data,
+    clients: {
+      ...data.clients,
+      clients: data.clients.clients.map((c) => (
+        c.id === clientId ? { ...c, preferredMode: mode, ...(archetypeId ? { archetypeId } : {}) } : c
+      )),
+    },
+  };
+  const s = createAllModesState(seed);
+  const lines = [];
+  const start = startConsult(s, local, clientId, { gender });
+  assert.equal(start.ok, true);
+  assert.equal(start.consult.mode, mode);
+  const seen = resolveClientLook(start.consult, local.clients, local.archetypes).gender;
+  if (gender) assert.equal(seen, gender);
+  lines.push(['displayName', start.consult.displayName], ['roleLabel', start.consult.roleLabel]);
+  lines.push(['openingLine', start.consult.lastDialogue]);
+
+  for (const clue of start.client.clues) lines.push([`spotReply:${clue.id}`, inspectClue(s, local, clue.id).dialogue]);
+  const topics = getAvailableConsultTopics(s, local);
+  lines.push(['topic', askConsultTopic(s, local, topics[topicPick % topics.length].id).reply]);
+
+  const speaker = resolveRecordSpeaker(local, s.activeConsult);
+  const course = local.treatments.courses.find((c) => c.mode === mode);
+  if (s.activeConsult.walkedOut) {
+    s.activeConsult.walkedOut = false;
+    s.activeConsult.patience = 50;
+  }
+  s.activeConsult.patience = Math.max(50, s.activeConsult.patience);
+  let pitched = pitchCourse(s, local, course.id, 'direct');
+  for (let i = 0; i < 40 && !pitched.ok; i += 1) {
+    lines.push(['pitchDeclined', s.activeConsult.lastDialogue]);
+    s.activeConsult.walkedOut = false;
+    s.activeConsult.patience = 90;
+    pitched = pitchCourse(s, local, course.id, 'direct');
+  }
+  assert.equal(pitched.ok, true);
+
+  for (const stars of [3, 5]) {
+    for (const flags of [{}, { isFestive: true }, { isVip: true }]) {
+      lines.push([`firstReaction:${stars}`, getClientFirstReaction(mode, stars, { ...flags, speaker })]);
+    }
+  }
+  const { result } = completeProcedure(s, local, { score: 5 });
+  assert.equal(result.needsExcuse, true);
+  lines.push(['firstReaction', result.firstReaction], ['legendTitle', result.legendTitle], ['review', s.reviews[0].text]);
+
+  const excuse = local.reviews.excuses[excusePick % local.reviews.excuses.length];
+  lines.push(['excuseLabel', resolveExcuseLabel(excuse, mode)]);
+  const { outcome } = applyExcuse(s, local, excuse.id);
+  lines.push(['excuseUsed', outcome.excuseLabel], ['excuseReply', outcome.reply]);
+
+  s.staff = [];
+  s.inspectRisk = 0;
+  s.delayedReviews = [{
+    id: 'dly_case', dueDay: s.day + 1, clientId, archetypeId: result.archetypeId, lookSeed: result.lookSeed,
+    displayName: result.displayName, roleLabel: result.roleLabel, clientName: result.clientName,
+    gradeName: result.gradeName, courseName: result.courseName, severity: 'medium', ...(gender ? { gender } : {}),
+  }];
+  advanceDay(s, local);
+  const late = s.reviews.find((r) => r.profile === 'delayed_backlash');
+  assert.ok(late, 'delayed review must fire');
+  lines.push(['delayedReview', late.text]);
+  return { lines, gender: seen, bytes: getSaveByteLength(s) };
+}
+
+test('20. dialogue: token & fallback safety, legacy records without gender, exact voices, and purity', () => {
+  assert.deepEqual([...DIALOGUE_TOKENS].sort(), ['courseName', 'doc', 'exclaimKa', 'ka', 'kha', 'modeLabel', 'naKa', 'name', 'role', 'self'].sort());
+  const everyToken = DIALOGUE_TOKENS.map((t) => `ก{${t}}`).join(' ');
+  for (const speaker of [undefined, null, {}, { gender: null }, { gender: 'x' }, { gender: 'f' }, { gender: 'm', voice: {} }]) {
+    for (const entry of [everyToken, '{unknown}ข้อความ{ka}', ['ก{ka}', 'ข{self}'], { default: 'ค{kha}' }, { byMode: { inject: 'ง' } }]) {
+      assertSafeText(formatDialogue(entry, { speaker }), JSON.stringify([speaker, entry]));
+    }
+  }
+  for (const entry of [undefined, null, NaN, {}, []]) assert.equal(formatDialogue(entry, {}), '');
+  assert.ok(!BROKEN_TEXT_RE.test(formatDialogue('ก {name} {role} {courseName} ข', { name: undefined, role: null, courseName: NaN })));
+
+  const selfOf = (sp) => resolveSpeakerVoice(sp).self;
+  assert.equal(selfOf({ gender: 'f', displayName: 'น้องแพร' }), 'หนู');
+  assert.equal(selfOf({ gender: 'f', archetypeId: 'grad_late_night', displayName: 'คุณแพร' }), 'หนู');
+  assert.equal(selfOf({ gender: 'f', displayName: 'เจ๊หงส์' }), 'เจ๊');
+  assert.equal(selfOf({ gender: 'f', displayName: 'คุณแพร' }), 'เรา');
+  for (const p of ['คุณ', 'พี่', 'น้อง']) assert.equal(selfOf({ gender: 'm', prefix: p }), 'ผม');
+  assert.equal(selfOf({ gender: 'm', displayName: 'เฮียชัย' }), 'เฮีย');
+  assert.equal(selfOf({ gender: 'm', displayName: 'คุณลุงแซม' }), 'ลุง');
+  assert.deepEqual(
+    (({ self, ka, kha, naKa, doc }) => ({ self, ka, kha, naKa, doc }))(resolveSpeakerVoice({})),
+    { self: 'เรา', ka: '', kha: '', naKa: 'นะ', doc: 'คุณหมอ' }
+  );
+
+  // A particle in front of "คะแนน / คะเน" must not swallow the word
+  assert.equal(formatDialogue('ให้{ka} คะแนนเต็ม', { speaker: { gender: 'f' } }), 'ให้ค่ะ คะแนนเต็ม');
+  assert.equal(formatDialogue('ลอง{naKa} คะเนดู', { speaker: { gender: 'f' } }), 'ลองนะคะ คะเนดู');
+
+  // Same seed -> same variant
+  const list = ['หนึ่ง', 'สอง', 'สาม'];
+  assert.equal(pickDialogueVariant(list, {}, 'a'), pickDialogueVariant(list, {}, 'a'));
+  assert.equal(new Set(Array.from({ length: 30 }, (_, i) => pickDialogueVariant(list, {}, i))).size, 3);
+
+  // Old records: face decides the voice, unknown people stay neutral
+  assert.equal(formatClientLine(data, { clientId: 'xmas_red_uncle' }, '{self}{ka}'), 'ลุงครับ');
+  assert.equal(formatClientLine(data, { clientId: 'cli_office_bride' }, 'จริง{ka}'), 'จริงค่ะ');
+  assert.equal(formatClientLine(data, { clientName: 'ลูกค้าเก่า' }, '{self}ว่าดี{naKa}'), 'เราว่าดีนะ');
+  assert.equal(formatClientLine(data, null, 'ดี{ka}'), 'ดี');
+  const old = createInitialState(5, data);
+  old.delayedReviews = [{ id: 'dly_old', dueDay: old.day + 1, clientName: 'ลูกค้าเก่า', gradeName: 'x', courseName: 'กล่องทอง (ฉีด)', severity: 'high' }];
+  advanceDay(old, data);
+  const oldText = old.reviews.find((r) => r.profile === 'delayed_backlash').text;
+  assertSafeText(oldText, 'legacy delayed');
+  assert.ok(!/ครับ|ค่ะ|คะ(?!แนน|เน)|หนู|ผม/u.test(oldText), oldText);
+});
+
+test('21. dialogue: Thai particle spelling lint over all copy, raw and formatted', () => {
+  for (const f of ['data', 'src'].flatMap((d) => walkFiles(resolve(ROOT, d)))) {
+    if (!['.js', '.json'].includes(extname(f)) || f.endsWith('dialogue.js')) continue;
+    const hit = readFileSync(f, 'utf8').match(THAI_TYPO_RE);
+    assert.equal(hit, null, `Thai typo "${hit?.[0]}" in ${f}`);
+  }
+  const speakers = [{}, { gender: 'm' }, { gender: 'm', prefix: 'ลุง' }, { gender: 'm', prefix: 'เฮีย' }, { gender: 'f' }, { gender: 'f', prefix: 'เจ๊' }, { gender: 'f', prefix: 'น้อง' }];
+  for (const [label, entry] of collectDialogueEntries()) {
+    for (const speaker of speakers) {
+      for (const mode of ['', ...DIALOGUE_MODES]) assertSafeText(formatDialogue(entry, createDialogueContext(speaker, { mode })), label);
+    }
+  }
+});
+
+test('22. dialogue: gender consistency for 5 heroes and every archetype in each supported gender', () => {
+  let checked = 0;
+  const check = (opts, label) => {
+    const run = playDialogueJourney(opts);
+    for (const [kind, text] of run.lines) assertGenderClean(text, run.gender, `${label}/${kind}`);
+    checked += 1;
+  };
+  HERO_IDS.forEach((clientId, i) => DIALOGUE_MODES.forEach((mode, m) => check({ seed: 2200 + i * 10 + m, clientId, mode, topicPick: i + m, excusePick: m }, `${clientId}/${mode}`)));
+  data.archetypes.archetypes.forEach((a, i) => {
+    for (const gender of a.allowedGenders) {
+      DIALOGUE_MODES.forEach((mode, m) => check({ seed: 2300 + i * 10 + m, clientId: 'cli_rush_date', archetypeId: a.id, gender, mode, topicPick: i + m, excusePick: i + m }, `${a.id}/${gender}/${mode}`));
+      for (const role of a.rolePool) assertGenderClean(role, gender, `${a.id}.rolePool`);
+    }
+  });
+  assert.ok(checked >= 45);
+
+  // Every normal client and every entry, both ways (covers lines the journeys did not land on)
+  for (const [label, entry] of collectDialogueEntries()) {
+    if (HERO_IDS.some((id) => label.startsWith(id))) continue;
+    for (const mode of DIALOGUE_MODES) {
+      assertGenderClean(formatDialogue(entry, createDialogueContext({ gender: 'm' }, { mode })), 'm', label);
+      assertGenderClean(formatDialogue(entry, createDialogueContext({ gender: 'f' }, { mode })), 'f', label);
+    }
+  }
+  assert.equal(
+    getClientFirstReaction('incision', 5, { isFestive: true, speaker: resolveRecordSpeaker(data, { clientId: 'xmas_red_uncle' }) }),
+    'ทันงานคริสต์มาสคืนนี้พอดีเลยครับหมอ! ถ่ายรูปใต้ไฟย่านอัพกูจองต้องปังสุดในซอยแน่!'
+  );
+  for (const [name, g] of Object.entries(data.staff.nameGender)) {
+    assert.ok(data.staff.namePool.includes(name), `nameGender has unknown staff ${name}`);
+    for (const t of data.staff.traits) assertGenderClean(formatStaffLine(data, name, t.excuse), g, name);
+  }
+});
+
+test('23. dialogue: speech, labels & titles match the treatment mode and never show raw mode ids', () => {
+  const spoken = collectDialogueEntries();
+  for (const mode of DIALOGUE_MODES) {
+    for (const [label, entry] of spoken) assertModeClean(formatDialogue(entry, createDialogueContext({ gender: 'f' }, { mode })), mode, label);
+    for (const list of Object.values(RESULT_TITLES_BY_MODE[mode])) for (const title of list) assertModeClean(title, mode, 'title');
+    for (const g of data.supplies.grades) {
+      assertModeClean(g.desc, mode, `${g.id}.desc`);
+      const fx = g.effectByMode?.[mode];
+      if (typeof fx === 'string') assertModeClean(fx, mode, `${g.id}.effectByMode`);
+    }
+    for (const stars of [3, 4, 5]) assertModeClean(getClientFirstReaction(mode, stars, {}), mode, 'reaction');
+  }
+  const refund = data.reviews.excuses.find((e) => e.id === 'free_fix_refund');
+  assert.equal(resolveExcuseLabel(refund, 'surgery'), 'เสนอแก้ให้ฟรี / คืนเงินบางส่วน');
+
+  // Any data string written in Thai is player copy: it may not contain a raw mode id
+  for (const [name, value] of Object.entries(data)) {
+    walkStrings(value, (s, path) => {
+      if (/[\u0E00-\u0E7F]/u.test(s)) assert.ok(!RAW_MODE_RE.test(s), `${name}${path}: ${s}`);
+    });
+  }
+  const ui = readFileSync(resolve(ROOT, 'src/ui.js'), 'utf8');
+  const mg = readFileSync(resolve(ROOT, 'src/minigames.js'), 'utf8');
+  assert.ok(!/label \|\| (consult\.)?mode;/.test(ui), 'ui.js must fall back to a Thai mode label');
+  assert.ok(!mg.includes('`มินิเกม ${mode}`'));
+});
+
+test('24. dialogue: 100-case deterministic fuzz, opening line to delayed review', (t) => {
+  const combos = [];
+  for (const mode of DIALOGUE_MODES) {
+    for (const clientId of HERO_IDS) combos.push({ clientId, mode });
+    for (const a of data.archetypes.archetypes) for (const gender of a.allowedGenders) combos.push({ clientId: null, archetypeId: a.id, gender, mode });
+  }
+  const normals = data.clients.clients.filter((c) => !HERO_IDS.includes(c.id)).map((c) => c.id);
+  const covered = new Set();
+  let passed = 0;
+  let lineCount = 0;
+  let maxBytes = 0;
+  for (let i = 0; i < 100; i += 1) {
+    const combo = combos[i % combos.length];
+    const opts = { ...combo, clientId: combo.clientId || normals[i % normals.length], seed: 77000 + i * 131, topicPick: i, excusePick: Math.floor(i / 3) };
+    const run = playDialogueJourney(opts);
+    assert.deepEqual(playDialogueJourney(opts).lines, run.lines, `case ${i} must be deterministic`);
+    for (const [kind, text] of run.lines) {
+      const label = `case ${i} ${JSON.stringify(combo)} ${kind}`;
+      assertSafeText(text, label);
+      assertGenderClean(text, run.gender, label);
+      assertModeClean(text, combo.mode, label);
+      lineCount += 1;
+    }
+    covered.add(JSON.stringify(combo));
+    maxBytes = Math.max(maxBytes, run.bytes);
+    passed += 1;
+  }
+  assert.equal(passed, 100);
+  assert.equal(covered.size, combos.length);
+  assert.ok(maxBytes < MAX_SAVE_BYTES);
+  t.diagnostic(`dialogue fuzz ${passed}/100, ${lineCount} lines, ${combos.length} combinations`);
+});
+
+test('25. dialogue: future characters work from data alone (male, female, neutral, custom voice)', () => {
+  const customVoice = { self: 'อั๊ว', ka: 'ครับ', kha: 'ครับ', naKa: 'นะครับ', doc: 'หมอครับ' };
+  const mocks = [
+    { id: 'mock_male', name: 'คุณใหม่', gender: 'm', expect: 'หมอครับ ผมมาแล้วครับ ดีไหมครับ รอนะครับ' },
+    { id: 'mock_female', name: 'คุณใหม่', gender: 'f', expect: 'หมอคะ เรามาแล้วค่ะ ดีไหมคะ รอนะคะ' },
+    { id: 'mock_neutral', name: 'แขกปริศนา', gender: 'neutral', expect: 'คุณหมอ เรามาแล้ว ดีไหม รอนะ' },
+    { id: 'mock_custom', name: 'อาแปะใหม่', gender: 'm', voice: customVoice, expect: 'หมอครับ อั๊วมาแล้วครับ ดีไหมครับ รอนะครับ' },
+  ];
+  const line = '{doc} {self}มาแล้ว{ka} ดีไหม{kha} รอ{naKa}';
+  const base = data.clients.clients.find((c) => c.id === 'cli_rush_date');
+  const future = {
+    ...data,
+    clients: {
+      ...data.clients,
+      clients: mocks.map((m) => ({
+        ...base, id: m.id, name: m.name, role: 'ลูกค้าใหม่', fixedLook: true, look: { ...base.look, gender: m.gender }, voice: m.voice, openingLine: line,
+      })),
+    },
+  };
+  for (const m of mocks) {
+    const s = createInitialState(31, data);
+    const start = startConsult(s, future, m.id);
+    assert.equal(start.consult.lastDialogue, m.expect);
+    const clue = inspectClue(s, future, base.clues[0].id);
+    assertSafeText(clue.dialogue, m.id);
+    const reply = askConsultTopic(s, future, 'ask_budget').reply;
+    assertSafeText(reply, m.id);
+    if (m.voice) assert.ok(reply.includes('ครับ') && !/ผม|เรา/u.test(reply), reply);
+    if (m.gender === 'neutral') assert.ok(!/ครับ|ค่ะ|คะ(?!แนน|เน)|ผม|หนู/u.test(clue.dialogue + reply));
+  }
+  const byGender = { byGender: { male: 'ช{ka}', female: 'ญ{ka}' }, byVoice: { อั๊ว: 'อ{ka}' }, default: 'ก' };
+  assert.equal(formatDialogue(byGender, { speaker: { gender: 'm' } }), 'ชครับ');
+  assert.equal(formatDialogue(byGender, { speaker: { gender: 'f' } }), 'ญค่ะ');
+  assert.equal(formatDialogue(byGender, { speaker: {} }), 'ก');
+  assert.equal(formatDialogue(byGender, { speaker: { gender: 'm', voice: customVoice } }), 'อครับ');
+});
+
+test('26. dialogue: legacy words, markup & unsafe API guardrails, and capped save stays < 60,000 bytes', (t) => {
+  const textFiles = ['src/dialogue.js', 'docs/DIALOGUE_GUIDE.md', ...readdirSync(resolve(ROOT, 'data')).map((f) => `data/${f}`)];
+  const banned = ['.innerHTML', '<filter', 'blur(', 'Math.random(', 'requestAnimationFrame', 'ซอย 9', 'หอนี้มีเรื่อง', '99/1', 'ต้าวอ้วน', 'คุณบอย', 'หมอภัทร', 'cs9_', 'mtn_'];
+  for (const f of textFiles) {
+    const content = readFileSync(resolve(ROOT, f), 'utf8');
+    for (const word of banned) assert.equal(content.includes(word), false, `${word} in ${f}`);
+    assert.equal(/\p{Extended_Pictographic}/u.test(content), false, `emoji in ${f}`);
+  }
+  for (const token of ['document.', 'window.', 'Date.now']) {
+    assert.equal(readFileSync(resolve(ROOT, 'src/dialogue.js'), 'utf8').includes(token), false, `dialogue.js must stay pure (${token})`);
+  }
+
+  // Every list at (or above) its cap, filled with the longest real lines
+  const longest = (label) => collectDialogueEntries()
+    .filter(([l]) => l.includes(label))
+    .flatMap(([, e]) => DIALOGUE_MODES.map((mode) => formatDialogue(e, createDialogueContext({ gender: 'm' }, { mode }))))
+    .sort((a, b) => b.length - a.length)[0];
+  const s = createAllModesState(4242);
+  startConsult(s, data, 'vip_drama_actor');
+  pitchCourse(s, data, 'inj_gold', 'direct');
+  if (s.activeCase) completeProcedure(s, data, { score: 5 });
+  startConsult(s, data, 'cli_office_bride');
+  const app = s.activeConsult;
+  const who = { clientId: app.clientId, archetypeId: app.archetypeId, lookSeed: app.lookSeed, displayName: app.displayName, roleLabel: app.roleLabel, clientName: app.displayName };
+  s.album = Array.from({ length: 24 }, (_, i) => ({ id: `alb_${i}`, day: i, ...who, mode: 'inject', stars: 1, faceMood: 'wild_fail', failStyle: 'one_cheek', legendTitle: 'หน้าผากตึงจนเลิกคิ้วไม่ได้' }));
+  s.reviews = Array.from({ length: 30 }, (_, i) => ({ id: `rev_${i}`, day: i, profile: 'delayed_backlash', clientName: app.displayName, stars: 1, text: `${longest('delayed_backlash')} (มาตรฐาน (ผ่าตัด))`, resolved: false, pinned: false }));
+  s.pendingReviews = Array.from({ length: 8 }, (_, i) => ({ id: `pnd_${i}`, day: i, staffId: 'stf_1', staffName: 'หมอแชมป์', staffTrait: 'มือเบา', staffExcuse: longest('.excuse'), ...who, mode: 'inject', courseId: 'inj_std', courseName: 'มาตรฐาน (ฉีด)', agreedPrice: 3000, usedGradeId: 'clinic_std', usedGradeName: 'ของแท้คลินิกมาตรฐาน', swappedByStaff: false, effectiveCost: 850, score: 30, stars: 1, faceMood: 'wild_fail', failStyle: 'one_cheek' }));
+  s.delayedReviews = Array.from({ length: 20 }, (_, i) => ({ id: `dly_${i}`, dueDay: 99, ...who, gradeName: 'ของแท้คลินิกมาตรฐาน', courseName: 'มาตรฐาน (ผ่าตัด)', severity: 'high' }));
+  const bytes = getSaveByteLength(s);
+  assert.ok(bytes < 60000 && bytes < MAX_SAVE_BYTES, `capped save is ${bytes} bytes`);
+  t.diagnostic(`capped save ${bytes} bytes`);
+});

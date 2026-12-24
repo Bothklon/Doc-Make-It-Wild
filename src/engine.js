@@ -8,7 +8,15 @@ import {
   pickClientAppearance,
   pushRecentSpawnKeys,
   MAX_RECENT_SPAWN_KEYS,
+  resolveClientLook,
+  buildArchetypesById,
+  buildClientsById,
 } from './character-gen.js';
+import {
+  createDialogueContext,
+  formatDialogue,
+  inferModeFromCourseName,
+} from './dialogue.js';
 
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
@@ -320,7 +328,71 @@ export function getClientById(data, clientId) {
   return (data?.clients?.clients || []).find((c) => c.id === clientId) || null;
 }
 
-export function startConsult(state, data, preferredClientId = null) {
+/* ===========================
+ * SPEECH (every spoken line goes through formatDialogue)
+ * =========================== */
+
+/** Optional explicit gender travels with a record only when it was set on purpose. */
+function genderField(record) {
+  return record?.gender === 'm' || record?.gender === 'f' ? { gender: record.gender } : {};
+}
+
+/** Builds the speaker of a saved record. Gender always comes from the face the player actually sees. */
+export function resolveRecordSpeaker(data, record) {
+  const client = getClientById(data, record?.clientId);
+  const archetypes = buildArchetypesById(data?.archetypes);
+  const archetypeId = record?.archetypeId || client?.archetypeId || null;
+  const archetype = archetypeId ? archetypes[archetypeId] : null;
+  const known = Boolean(client || (archetype && record?.lookSeed !== null && record?.lookSeed !== undefined));
+  const look = known ? resolveClientLook(record, buildClientsById(data?.clients), archetypes) : null;
+  return {
+    gender: look?.gender || record?.gender || null,
+    archetypeId,
+    displayName: record?.displayName || record?.clientName || client?.name || '',
+    role: record?.roleLabel || client?.role || '',
+    voice: client?.voice || archetype?.voice || null,
+  };
+}
+
+/** Formats one spoken line for a consult / case / result / pending / delayed record. */
+export function formatClientLine(data, record, entry, seed = 0) {
+  return formatDialogue(entry, createDialogueContext(resolveRecordSpeaker(data, record), {
+    mode: record?.mode || inferModeFromCourseName(record?.courseName),
+    courseName: record?.courseName || '',
+  }), seed);
+}
+
+/** Formats a staff line. Names listed in staff.json nameGender get a gendered voice, others stay neutral. */
+export function formatStaffLine(data, staffName, entry, mode = '') {
+  return formatDialogue(entry, createDialogueContext({
+    kind: 'staff',
+    displayName: staffName,
+    gender: data?.staff?.nameGender?.[staffName] || null,
+    voice: data?.staff?.nameVoice?.[staffName] || null,
+  }, { mode }));
+}
+
+/** Mode-aware button label for an excuse. */
+export function resolveExcuseLabel(excuse, mode) {
+  return formatDialogue(excuse?.label || excuse?.shortLabel, { mode });
+}
+
+function localizeClient(data, record, client) {
+  return {
+    ...client,
+    openingLine: formatClientLine(data, record, client.openingLine),
+    clues: (client.clues || []).map((clue) => localizeClue(data, record, clue)),
+  };
+}
+
+function localizeClue(data, record, clue) {
+  const out = { ...clue };
+  if (clue.spotReply) out.spotReply = formatClientLine(data, record, clue.spotReply);
+  if (clue.hint) out.hint = formatClientLine(data, record, clue.hint);
+  return out;
+}
+
+export function startConsult(state, data, preferredClientId = null, { gender = null } = {}) {
   const clients = data?.clients?.clients || [];
   if (!clients.length) return { ok: false, error: 'NO_CLIENTS' };
 
@@ -354,7 +426,7 @@ export function startConsult(state, data, preferredClientId = null) {
   }
 
   const spawnSeed = deriveSeed(nextInt(state, 1, 0x7fffffff), `consult:${chosen.id}`);
-  const appearance = pickClientAppearance(chosen, data?.archetypes, spawnSeed, state.recentSpawnKeys);
+  const appearance = pickClientAppearance(chosen, data?.archetypes, spawnSeed, state.recentSpawnKeys, { gender });
   if (!appearance.isFixedHero) {
     state.recentSpawnKeys = pushRecentSpawnKeys(
       state.recentSpawnKeys,
@@ -377,14 +449,18 @@ export function startConsult(state, data, preferredClientId = null) {
     unlockedTopicIds: [],
     askedTopicIds: [],
     revealedSecrets,
-    lastReply: chosen.openingLine,
-    lastDialogue: chosen.openingLine,
+    lastReply: '',
+    lastDialogue: '',
     consultExpression: 'neutral',
     walkedOut: false,
+    ...(appearance.isFixedHero ? {} : genderField({ gender })),
   };
+  const client = localizeClient(data, state.activeConsult, chosen);
+  state.activeConsult.lastReply = client.openingLine;
+  state.activeConsult.lastDialogue = client.openingLine;
   state.activeCase = null;
 
-  return { ok: true, consult: state.activeConsult, client: chosen, appearance };
+  return { ok: true, consult: state.activeConsult, client, appearance };
 }
 
 export function inspectClue(state, data, clueId) {
@@ -392,8 +468,9 @@ export function inspectClue(state, data, clueId) {
   if (!consult || consult.walkedOut) return { ok: false, error: 'NO_ACTIVE_CONSULT' };
   const client = getClientById(data, consult.clientId);
   if (!client) return { ok: false, error: 'CLIENT_NOT_FOUND' };
-  const clue = (client.clues || []).find((c) => c.id === clueId);
-  if (!clue) return { ok: false, error: 'CLUE_NOT_FOUND' };
+  const rawClue = (client.clues || []).find((c) => c.id === clueId);
+  if (!rawClue) return { ok: false, error: 'CLUE_NOT_FOUND' };
+  const clue = localizeClue(data, consult, rawClue);
 
   if (!consult.inspectedClueIds.includes(clueId)) {
     consult.inspectedClueIds.push(clueId);
@@ -404,7 +481,8 @@ export function inspectClue(state, data, clueId) {
   if (clue.revealsSecret && !consult.revealedSecrets.includes(clue.revealsSecret)) {
     consult.revealedSecrets.push(clue.revealsSecret);
   }
-  const reaction = clue.spotReply || 'เอ๊ะ หมอตาไวจังเลยค่ะ เรื่องนั้นเอาไว้คุยกันดี ๆ นะ';
+  const reaction = clue.spotReply
+    || formatClientLine(data, consult, 'เอ๊ะ หมอตาไวจังเลย{ka} เรื่องนั้นเอาไว้คุยกันดี ๆ {naKa}');
   consult.lastReply = reaction;
   consult.lastDialogue = reaction;
   consult.consultExpression = consult.patience < 55 ? 'suspicious' : 'awkward';
@@ -460,7 +538,7 @@ export function askConsultTopic(state, data, topicId) {
   }
 
   const hit = matchedSecrets.length > 0;
-  consult.lastReply = hit ? topic.replyHit : topic.replyMiss;
+  consult.lastReply = formatClientLine(data, consult, hit ? topic.replyHit : topic.replyMiss);
   consult.lastDialogue = consult.lastReply;
 
   if (consult.patience <= 0) {
@@ -468,7 +546,7 @@ export function askConsultTopic(state, data, topicId) {
     consult.consultExpression = 'annoyed';
     const extraRisk = (client.secrets || []).includes('influencer_leak') ? 8 : 4;
     state.pageRisk = clamp(state.pageRisk + extraRisk, 0, 100);
-    consult.lastReply = 'ถามจู้จี้เกินไปแล้วค่ะ! หมดอารมณ์ทำแล้ว ขอกลับก่อนนะคะ!';
+    consult.lastReply = formatClientLine(data, consult, 'ถามจู้จี้เกินไปแล้ว{exclaimKa} หมดอารมณ์ทำแล้ว ขอกลับก่อน{naKa}!');
     consult.lastDialogue = consult.lastReply;
     return {
       ok: true,
@@ -541,7 +619,7 @@ export function pitchCourse(state, data, courseId, pitchStyleId = 'direct') {
   const roll = nextRng(state) * 100;
   if (roll > acceptChance) {
     consult.patience = clamp(consult.patience - 22, 0, consult.maxPatience);
-    consult.lastReply = 'ราคาแรงไปหน่อยค่ะหมอ ขอคิดดูก่อน หรือเสนอแพ็กเกจอื่นให้หนูหน่อย';
+    consult.lastReply = formatClientLine(data, consult, 'ราคาแรงไปหน่อย{ka}หมอ ขอคิดดูก่อน หรือเสนอแพ็กเกจอื่นให้{self}หน่อย');
     consult.lastDialogue = consult.lastReply;
     consult.consultExpression = consult.patience <= 0 ? 'annoyed' : 'suspicious';
     if (consult.patience <= 0) {
@@ -570,6 +648,7 @@ export function pitchCourse(state, data, courseId, pitchStyleId = 'direct') {
     revealedSecrets: [...consult.revealedSecrets],
     loadout: null,
     fixingPendingId: null,
+    ...genderField(consult),
   };
   state.activeConsult = null;
 
@@ -1126,31 +1205,37 @@ export function resolveResultTitle(mode, stars, failStyle = null, pickIdx = 0) {
 }
 
 /** Pure helper: first mirror reaction line for the client reaction card (3-5 stars). */
-export function getClientFirstReaction(mode, stars, { isFestive = false, isVip = false } = {}) {
+export function getClientFirstReaction(mode, stars, { isFestive = false, isVip = false, speaker = null } = {}) {
   const safeMode = MODES.includes(mode) ? mode : 'inject';
-  const s = safeNum(stars, 3);
+  return formatDialogue(
+    pickFirstReactionTemplate(safeMode, safeNum(stars, 3), isFestive, isVip),
+    createDialogueContext(speaker || {}, { mode: safeMode })
+  );
+}
+
+function pickFirstReactionTemplate(safeMode, s, isFestive, isVip) {
   if (s >= 4) {
     if (isFestive) {
-      return 'ทันงานคริสต์มาสคืนนี้พอดีเลยค่ะหมอ! ถ่ายรูปใต้ไฟย่านอัพกูจองต้องปังสุดในซอยแน่!';
+      return 'ทันงานคริสต์มาสคืนนี้พอดีเลย{ka}หมอ! ถ่ายรูปใต้ไฟย่านอัพกูจองต้องปังสุดในซอยแน่!';
     }
     if (isVip) {
-      return 'งานเนียนมากค่ะหมอ สมราคาจริง ๆ เดี๋ยวลงสตอรี่แท็กคลินิกพร้อมให้ทิปพิเศษเลย!';
+      return 'งานเนียนมาก{ka}หมอ สมราคาจริง ๆ เดี๋ยวลงสตอรี่แท็กคลินิกพร้อมให้ทิปพิเศษเลย!';
     }
     if (safeMode === 'surgery') {
-      return 'โอ้โห สันจมูกกับกรอบหน้าคมกริบมากค่ะหมอ! หันมุมไหนก็สู้แสงริงไลต์ได้สบาย!';
+      return 'โอ้โห สันจมูกกับกรอบหน้าคมกริบมาก{ka}หมอ! หันมุมไหนก็สู้แสงริงไลต์ได้สบาย!';
     }
     if (safeMode === 'incision') {
-      return 'ชั้นตาหวานละมุนสุด ๆ เลยค่ะหมอ แทบไม่เห็นรอยปะเลย มือเบาเกินคาดมาก!';
+      return 'ชั้นตาหวานละมุนสุด ๆ เลย{ka}หมอ แทบไม่เห็นรอยปะเลย มือเบาเกินคาดมาก!';
     }
-    return 'หน้าตึงใสออร่าพุ่งทันทีเลยค่ะหมอ เพื่อนต้องทักแน่ว่าแอบไปนอนเต็มอิ่มมาจากไหน!';
+    return 'หน้าตึงใสออร่าพุ่งทันทีเลย{ka}หมอ เพื่อนต้องทักแน่ว่าแอบไปนอนเต็มอิ่มมาจากไหน!';
   }
   if (safeMode === 'surgery') {
-    return 'ทรงก็พอโอเคอยู่นะคะหมอ ขอรอดูตอนยุบอีกนิด หวังว่าถ่ายรูปออกมาจะตรงปกนะ';
+    return 'ทรงก็พอโอเคอยู่{naKa}หมอ ขอรอดูตอนยุบอีกนิด หวังว่าถ่ายรูปออกมาจะตรงปกนะ';
   }
   if (safeMode === 'incision') {
-    return 'ชั้นตาดูพอไหวอยู่ค่ะหมอ แต่มันแอบตึง ๆ นิดหน่อย ขอรอดูอีก 2-3 วันนะคะ';
+    return 'ชั้นตาดูพอไหวอยู่{ka}หมอ แต่มันแอบตึง ๆ นิดหน่อย ขอรอดูอีก 2-3 วัน{naKa}';
   }
-  return 'ก็ดูใสขึ้นนิดนึงนะคะหมอ ยังไม่ว้าวมากแต่พอออกไปเจอเพื่อนได้อยู่ค่ะ';
+  return 'ก็ดูใสขึ้นนิดนึง{naKa}หมอ ยังไม่ว้าวมากแต่พอออกไปเจอเพื่อนได้อยู่{ka}';
 }
 
 export function completeProcedure(state, data, minigameResult = { score: 75 }) {
@@ -1248,6 +1333,7 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
     faceMood,
     failStyle,
     legendTitle,
+    ...genderField(activeCase),
   });
   if (state.album.length > 24) state.album.length = 24;
 
@@ -1255,8 +1341,12 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
   const profile = client?.festive && stars >= 4
     ? 'christmas'
     : (stars >= 4 ? 'praise' : (stars <= 2 ? 'complaint' : 'praise'));
-  const tplList = data?.reviews?.templates?.[profile] || ['ขอบคุณที่ใช้บริการครับ'];
-  const reviewText = tplList[nextInt(state, 0, tplList.length - 1)];
+  const tplList = data?.reviews?.templates?.[profile] || ['ขอบคุณ{doc} ไว้จะแวะมาใหม่{naKa}'];
+  const reviewText = formatClientLine(
+    data,
+    { ...activeCase, mode: safeMode, courseName: resolvedCourseLabel },
+    tplList[nextInt(state, 0, tplList.length - 1)]
+  );
 
   state.reviews.unshift({
     id: nextId(state, 'rev'),
@@ -1286,6 +1376,7 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
       gradeName: loadout.gradeName,
       courseName: resolvedCourseLabel,
       severity: loadout.gradeNum <= 2 ? 'high' : 'medium',
+      ...genderField(activeCase),
     });
     delayedScheduled = true;
   }
@@ -1308,7 +1399,7 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
         profile: 'christmas',
         clientName: 'เทศกาลอัพกูจอง 25 ธ.ค.',
         stars: 5,
-        text: data?.reviews?.templates?.christmas?.[1] || 'ปลดล็อกไฟคริสต์มาสเต็มตึกแล้ว!',
+        text: formatDialogue(data?.reviews?.templates?.christmas?.[1] || 'ปลดล็อกไฟคริสต์มาสเต็มตึกแล้ว!'),
         resolved: false,
         pinned: false,
       });
@@ -1368,6 +1459,7 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
     firstReaction: getClientFirstReaction(safeMode, stars, {
       isFestive: Boolean(client?.festive),
       isVip: client?.tier === 'vip',
+      speaker: resolveRecordSpeaker(data, activeCase),
     }),
     needsExcuse: belowExpectation,
     excuseUsed: false,
@@ -1377,6 +1469,7 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
     delayedScheduled,
     christmasJustUnlocked,
     isFixJob,
+    ...genderField(activeCase),
   };
 
   state.lastResult = result;
@@ -1393,6 +1486,7 @@ export function applyExcuse(state, data, excuseId) {
   if (!excuse) return { ok: false, error: 'EXCUSE_NOT_FOUND' };
 
   res.excuseUsed = true;
+  const excuseLabel = formatDialogue(excuse.shortLabel || excuse.label, { mode: res.mode });
   const secrets = res.clientSecrets || [];
   const countered = (excuse.counteredBy || []).some((s) => secrets.includes(s));
 
@@ -1413,10 +1507,10 @@ export function applyExcuse(state, data, excuseId) {
     state.reputation = Number(clamp(state.reputation + safeNum(excuse.reputationFail, -0.3), 1.0, 5.0).toFixed(2));
     res.excuseOutcome = {
       excuseId: excuse.id,
-      excuseLabel: excuse.shortLabel || excuse.label,
+      excuseLabel,
       success: false,
       countered: true,
-      reply: excuse.replyCountered,
+      reply: formatClientLine(data, res, excuse.replyCountered),
       pageRiskDelta: Math.round(state.pageRisk - pageBefore),
       reputationDelta: Number((state.reputation - repBefore).toFixed(2)),
       refundAmount,
@@ -1429,10 +1523,10 @@ export function applyExcuse(state, data, excuseId) {
     state.pageRisk = clamp(state.pageRisk + safeNum(excuse.pageRiskSuccess, 0), 0, 100);
     res.excuseOutcome = {
       excuseId: excuse.id,
-      excuseLabel: excuse.shortLabel || excuse.label,
+      excuseLabel,
       success: true,
       countered: false,
-      reply: excuse.replySuccess,
+      reply: formatClientLine(data, res, excuse.replySuccess),
       pageRiskDelta: Math.round(state.pageRisk - pageBefore),
       reputationDelta: Number((state.reputation - repBefore).toFixed(2)),
       refundAmount,
@@ -1442,10 +1536,10 @@ export function applyExcuse(state, data, excuseId) {
     state.reputation = Number(clamp(state.reputation + safeNum(excuse.reputationFail, -0.2), 1.0, 5.0).toFixed(2));
     res.excuseOutcome = {
       excuseId: excuse.id,
-      excuseLabel: excuse.shortLabel || excuse.label,
+      excuseLabel,
       success: false,
       countered: false,
-      reply: excuse.replyCountered,
+      reply: formatClientLine(data, res, excuse.replyFailed ?? excuse.replyCountered),
       pageRiskDelta: Math.round(state.pageRisk - pageBefore),
       reputationDelta: Number((state.reputation - repBefore).toFixed(2)),
       refundAmount,
@@ -1550,7 +1644,7 @@ export function generateStaffPendingWork(state, data) {
       staffId: doc.id,
       staffName: doc.name,
       staffTrait: doc.traitName,
-      staffExcuse: trait?.excuse || 'ทำเต็มที่แล้วครับหมอ',
+      staffExcuse: formatStaffLine(data, doc.name, trait?.excuse || 'ทำเต็มที่แล้ว{ka}หมอ', mode),
       clientId: client?.id || 'cli_office_bride',
       archetypeId: appearance.archetypeId,
       lookSeed: appearance.lookSeed,
@@ -1703,7 +1797,8 @@ export function advanceDay(state, data) {
 
   for (const d of due) {
     const tpls = data?.reviews?.templates?.delayed_backlash || ['ผลสลายไวมาก ขอแฉลงกลุ่ม!'];
-    const txt = `${tpls[nextInt(state, 0, tpls.length - 1)]} (${d.courseName})`;
+    const line = formatClientLine(data, d, tpls[nextInt(state, 0, tpls.length - 1)]);
+    const txt = `${line} (${d.courseName})`;
     state.reviews.unshift({
       id: nextId(state, 'rev'),
       day: state.day,
@@ -1727,7 +1822,7 @@ export function advanceDay(state, data) {
       profile: 'inspection',
       clientName: 'ชุดตรวจย่านอัพกูจอง',
       stars: 0,
-      text: tpls[nextInt(state, 0, tpls.length - 1)],
+      text: formatDialogue(tpls[nextInt(state, 0, tpls.length - 1)]),
       resolved: false,
       pinned: false,
     });

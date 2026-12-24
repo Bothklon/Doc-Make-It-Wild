@@ -35,6 +35,10 @@ import {
   resolveCourseDisplayLabel,
   resolveResultTitle,
   getClientFirstReaction,
+  resolveRecordSpeaker,
+  formatClientLine,
+  resolveExcuseLabel,
+  MODE_LABELS_TH,
   completeProcedure,
   applyExcuse,
   hireStaff,
@@ -633,7 +637,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
     }
 
     for (const mode of MODES) {
-      const modeLabel = data?.treatments?.modes?.[mode]?.label || mode;
+      const modeLabel = data?.treatments?.modes?.[mode]?.label || MODE_LABELS_TH[mode] || 'หัตถการ';
       const rows = (data?.supplies?.grades || []).map((g) => {
         const qty = state.stock?.[mode]?.[g.id] || 0;
         const unlocked = isGradeUnlockedForMode(state, data, mode, g.id);
@@ -860,11 +864,11 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
 
   /* ==================== SCENE 2: CONSULT & INTERVIEW ==================== */
 
-  function enterConsultScene(clientId = null) {
+  function enterConsultScene(clientId = null, consultOpts = {}) {
     cleanupMinigame();
     clearToast();
     if (!state.activeConsult || clientId) {
-      startConsult(state, data, clientId);
+      startConsult(state, data, clientId, consultOpts);
     }
     consultPitchOpen = false;
     const mode = state.activeConsult?.mode || 'inject';
@@ -897,8 +901,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
     const liveExpression = consult.walkedOut
       ? 'annoyed'
       : (consult.consultExpression || (consult.patience < 45 ? 'suspicious' : 'neutral'));
-    const speechText = consult.lastDialogue || consult.lastReply || client?.openingLine || '';
-    const modeLabel = data?.treatments?.modes?.[consult.mode]?.label || consult.mode;
+    const speechText = consult.lastDialogue || consult.lastReply || formatClientLine(data, consult, client?.openingLine);
+    const modeLabel = data?.treatments?.modes?.[consult.mode]?.label || MODE_LABELS_TH[consult.mode] || 'หัตถการ';
 
     // 1. Compact Topbar (~46px, flex-shrink: 0)
     const topbar = h('div', { class: 'consult-topbar' }, [
@@ -1186,7 +1190,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
     const look = resolveClientLook(consult, data?.clients, data?.archetypes);
     const rawDisplayName = consult.displayName || client?.name || 'ลูกค้าใหม่';
     const shortDisplayName = rawDisplayName.includes('·') ? rawDisplayName.split('·')[0].trim() : rawDisplayName;
-    const modeLabel = data?.treatments?.modes?.[consult.mode]?.label || consult.mode;
+    const modeLabel = data?.treatments?.modes?.[consult.mode]?.label || MODE_LABELS_TH[consult.mode] || 'หัตถการ';
     const secretLabels = data?.consultTopics?.secretLabels || {};
     const revealedList = Array.isArray(consult.revealedSecrets) ? consult.revealedSecrets : [];
     const liveExpression = consult.walkedOut
@@ -1346,7 +1350,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       return;
     }
     const mode = activeCase.mode;
-    const modeLabel = data?.treatments?.modes?.[mode]?.label || mode;
+    const modeLabel = data?.treatments?.modes?.[mode]?.label || MODE_LABELS_TH[mode] || 'หัตถการ';
     const client = getClientById(data, activeCase.clientId);
     const look = resolveClientLook(activeCase, data?.clients, data?.archetypes);
     const rawDisplayName = activeCase.displayName || client?.name || 'ลูกค้าใหม่';
@@ -1599,7 +1603,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
 
     clearToast();
     const mode = activeCase.mode || 'inject';
-    const modeLabel = data?.treatments?.modes?.[mode]?.label || mode;
+    const modeLabel = data?.treatments?.modes?.[mode]?.label || MODE_LABELS_TH[mode] || 'หัตถการ';
     const client = getClientById(data, activeCase.clientId);
     const look = resolveClientLook(activeCase, data?.clients, data?.archetypes);
     const rawDisplayName = activeCase.displayName || client?.name || 'ลูกค้าใหม่';
@@ -1963,7 +1967,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
               render();
             },
           }, [
-            h('span', { class: 'result-bluff-btn-title', text: ex.label }),
+            h('span', { class: 'result-bluff-btn-title', text: resolveExcuseLabel(ex, safeMode) }),
             h('span', { class: 'result-bluff-btn-hint', text: meta.hint }),
           ]);
         });
@@ -1976,9 +1980,11 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
         ]);
       }
     } else {
-      const firstReaction = res.firstReaction || getClientFirstReaction(safeMode, res.stars, {
+      // Always rebuilt from the record so results stored by older versions also speak with the right voice.
+      const firstReaction = getClientFirstReaction(safeMode, res.stars, {
         isFestive: Boolean(res.isFestive || client?.festive),
         isVip: Boolean(res.clientTier === 'vip' || client?.tier === 'vip'),
+        speaker: resolveRecordSpeaker(data, res),
       });
       const repDelta = Number.isFinite(Number(res.repDelta))
         ? Number(res.repDelta)
@@ -2316,7 +2322,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       cleanupMinigame();
       if (opts.tab) activeTab = opts.tab;
       if (nextScene === 'consult') {
-        enterConsultScene(opts.clientId || null);
+        enterConsultScene(opts.clientId || null, { gender: opts.gender || null });
         return;
       }
       if (nextScene === 'cabinet_prep') {
@@ -2424,7 +2430,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
           caseId: `qa_res_${mode}`,
           clientId,
           displayName: client?.name || 'คุณเมย์',
-          roleLabel: client?.role || 'สาวนัดเดตคืนนี้',
+          roleLabel: client?.role || 'นัดเดตคืนนี้',
           clientName: client?.name || 'คุณเมย์',
           clientTier: client?.tier || 'normal',
           isFestive: Boolean(client?.festive),
@@ -2456,7 +2462,11 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
           faceMood,
           failStyle,
           legendTitle: resolveResultTitle(mode, stars, failStyle, 0),
-          firstReaction: getClientFirstReaction(mode, stars, { isFestive: Boolean(client?.festive), isVip: client?.tier === 'vip' }),
+          firstReaction: getClientFirstReaction(mode, stars, {
+            isFestive: Boolean(client?.festive),
+            isVip: client?.tier === 'vip',
+            speaker: resolveRecordSpeaker(data, { clientId, displayName: client?.name }),
+          }),
           needsExcuse: typeof opts.needsExcuse === 'boolean' ? opts.needsExcuse : stars <= 2,
           excuseUsed: false,
           excuseOutcome: null,
