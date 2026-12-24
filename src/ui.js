@@ -29,6 +29,8 @@ import {
   pitchCourse,
   buySupply,
   buyRepDeal,
+  getStockOverview,
+  getRepDealOffer,
   hasUnreadRepDeal,
   markRepDealSeen,
   selectCabinetLoadout,
@@ -113,6 +115,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
   let selectedGradeId = 'clinic_std';
   let selectedTricks = new Set();
   let useMysteryCrate = false;
+  let selectedStockMode = 'inject';
   let activeMinigameHandle = null;
   let toastTimer = null;
   let headerMenuOpen = false;
@@ -596,96 +599,168 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
   }
 
   function renderCabinetTab() {
-    const deal = state.dailyRepDeal;
-    const sections = [];
+    const modeName = (m) => data?.treatments?.modes?.[m]?.label || MODE_LABELS_TH[m] || 'หัตถการ';
+    const overview = getStockOverview(state);
+    const offer = getRepDealOffer(state, data);
+    const mode = selectedStockMode;
+    const roomLevel = overview.byMode[mode].roomLevel;
 
-    if (deal) {
-      sections.push(h('div', { class: 'paper-card' }, [
-        h('div', { class: 'card-top' }, [
-          h('span', { text: `ดีลเซลล์ยาวันนี้: ${deal.title}` }),
-          h('span', { class: 'tag-pill', text: fmtMoney(deal.price) }),
+    // Re-rendering empties the scroller, so keep the thumb position after every purchase
+    const rerenderInPlace = () => {
+      const top = sceneRoot.scrollTop;
+      render();
+      sceneRoot.scrollTop = top;
+    };
+
+    const head = h('div', { class: 'stock-head' }, [
+      h('div', { class: 'stock-head-row' }, [
+        h('h2', { class: 'stock-title', text: 'คลังยา & สั่งซื้อของ' }),
+        h('span', { class: 'stock-total-pill', 'data-stock-total': String(overview.total), text: `สต็อกรวม ${overview.total} ชิ้น` }),
+      ]),
+      h('div', { class: 'stock-head-note', text: 'ซื้อหักเงินสดทันที · ตอนทำเคสตัดสต็อก' }),
+    ]);
+
+    let dealCard;
+    if (!offer) {
+      dealCard = h('div', { class: 'stock-deal-done', 'data-rep-deal': 'none', text: 'วันนี้ไม่มีดีลเซลล์ยา · รอดีลใหม่ตอนขึ้นวันใหม่' });
+    } else if (offer.bought) {
+      const gained = offer.mystery
+        ? `ได้กล่องลังปริศนา +${offer.qty} กล่อง (โหมด${modeName(offer.mode)})`
+        : `เติม${offer.gradeLabel} +${offer.qty} ชุด (โหมด${modeName(offer.mode)})`;
+      dealCard = h('div', { class: 'stock-deal-done', 'data-rep-deal': 'done' }, [
+        h('div', { class: 'stock-deal-done-title', text: 'รับดีลวันนี้แล้ว · รอดีลใหม่ตอนขึ้นวันใหม่' }),
+        h('div', { class: 'stock-deal-done-sub', text: gained }),
+      ]);
+    } else {
+      dealCard = h('div', { class: `stock-deal-card ${offer.risky ? 'is-risky' : ''}`, 'data-rep-deal': 'open' }, [
+        h('div', { class: 'stock-deal-top' }, [
+          h('div', { class: 'stock-deal-icon' }, [
+            createSupplyBoxSvg(offer.gradeId || 'grey_import', { size: 48 }),
+            offer.mystery ? h('span', { class: 'stock-deal-mystery', 'aria-hidden': 'true', text: '?' }) : null,
+          ]),
+          h('div', { class: 'stock-deal-info' }, [
+            h('div', { class: 'stock-deal-title', text: offer.title }),
+            h('div', { class: 'stock-deal-rep', text: offer.repName }),
+          ]),
         ]),
-        h('div', { class: 'card-sub', text: `${deal.repName} — ${deal.desc}` }),
-        h('div', { style: 'margin-top:8px;' }, [
+        h('div', { class: 'stock-deal-chips' }, [
+          h('span', { class: 'stock-chip', text: `${offer.gradeLabel} +${offer.qty} ชุด` }),
+          h('span', { class: 'stock-chip', text: `โหมด${modeName(offer.mode)}${offer.roomLevel > 0 ? '' : ' · ยังไม่มีห้อง'}` }),
+          h('span', { class: `stock-chip ${offer.risky ? 'is-risk' : 'is-safe'}`, text: offer.riskLabel }),
+        ]),
+        h('div', { class: 'stock-deal-buy' }, [
+          h('div', { class: 'stock-deal-price-col' }, [
+            h('div', { class: 'stock-deal-price', text: `เหมา ${fmtMoney(offer.price)}` }),
+            h('div', {
+              class: 'stock-deal-compare',
+              text: offer.mystery
+                ? `มูลค่าของข้างใน ${offer.regularMin.toLocaleString('th-TH')}–${fmtMoney(offer.regularMax)}`
+                : `ปกติ ${fmtMoney(offer.regularMax)}${offer.discountPct > 0 ? ` · ลด ${offer.discountPct}%` : ''}`,
+            }),
+          ]),
           h('button', {
             type: 'button',
-            class: 'btn btn-gold paper-press',
-            style: 'width:100%;',
-            disabled: Boolean(deal.bought),
-            text: deal.bought ? 'รับดีลวันนี้ไปแล้ว' : `เหมารับดีล (${fmtMoney(deal.price)})`,
+            class: 'stock-deal-btn paper-press',
+            'data-act': 'buy-rep-deal',
+            disabled: !offer.affordable,
+            text: offer.affordable ? 'รับดีลนี้' : `เงินขาด ${fmtMoney(offer.shortBy)}`,
             onClick: () => {
-              const r = buyRepDeal(state, data, deal.id);
-              if (!r.ok) { showToast('เงินร้านไม่พอสำหรับดีลนี้'); return; }
+              const r = buyRepDeal(state, data, offer.id);
+              if (!r.ok) { showToast('รับดีลนี้ไม่ได้แล้ว'); return; }
               audio.play('coin');
+              selectedStockMode = offer.mode;
               persist();
-              showToast(deal.mystery ? `ได้กล่องลังปริศนา ${deal.qty} กล่องเข้าตู้ยาแล้ว!` : `เติมของเข้าคลัง ${deal.qty} ชุดแล้ว!`);
-              render();
+              rerenderInPlace();
             },
           }),
         ]),
-      ]));
+      ]);
     }
 
-    if ((state.mysteryCrates || []).length > 0) {
-      sections.push(h('div', { class: 'paper-card' }, [
-        h('div', { class: 'card-top' }, [
-          h('span', { text: 'กล่องลังปริศนาในตู้หลังร้าน' }),
-          h('span', { class: 'tag-pill festive', text: `${state.mysteryCrates.length} กล่อง` }),
-        ]),
-        h('div', { class: 'card-sub', text: 'เลือกเปิดใช้ตอนหยิบของก่อนลงมือจริงเท่านั้น' }),
-      ]));
-    }
+    const modeTabs = h('div', { class: 'stock-mode-tabs', role: 'group', 'aria-label': 'เลือกโหมดสต็อก' }, MODES.map((m) => {
+      const info = overview.byMode[m];
+      return h('button', {
+        type: 'button',
+        class: `stock-mode-btn paper-press ${m === mode ? 'active' : ''}`,
+        'data-stock-mode': m,
+        'aria-pressed': m === mode ? 'true' : 'false',
+        onClick: () => {
+          if (m === selectedStockMode) return;
+          audio.play('click');
+          selectedStockMode = m;
+          rerenderInPlace();
+        },
+      }, [
+        h('span', { class: 'stock-mode-name', text: `โหมด${modeName(m)}` }),
+        h('span', { class: 'stock-mode-room', text: info.roomLevel > 0 ? `ห้อง Lv.${info.roomLevel}` : 'ยังไม่สร้าง' }),
+        info.isLow ? h('span', {
+          class: 'stock-low-chip',
+          'data-stock-low': m,
+          'aria-label': `ของแท้มาตรฐานใกล้หมด เหลือ ${info.stdQty}`,
+          text: info.stdQty > 0 ? `เหลือ ${info.stdQty}` : 'หมด',
+        }) : null,
+      ]);
+    }));
 
-    for (const mode of MODES) {
-      const modeLabel = data?.treatments?.modes?.[mode]?.label || MODE_LABELS_TH[mode] || 'หัตถการ';
-      const rows = (data?.supplies?.grades || []).map((g) => {
-        const qty = state.stock?.[mode]?.[g.id] || 0;
-        const unlocked = isGradeUnlockedForMode(state, data, mode, g.id);
-        const price = getSupplyUnitCost(data, mode, g.id, false);
-        return h('div', { class: 'select-card' }, [
-          h('div', { class: 'card-top' }, [
-            h('span', { text: `${g.shortName} (เกรด ${g.grade})` }),
-            h('span', { class: 'lv-tag', text: `คงเหลือ ${qty}` }),
-          ]),
-          h('div', { class: 'card-sub', text: unlocked ? `${fmtMoney(price)}/ชุด · ${g.desc}` : 'อัปเกรดห้องโหมดนี้ถึง Lv.3 เพื่อปลดล็อก' }),
-          h('div', { class: 'row-btns', style: 'margin-top:6px;' }, [
-            h('button', {
-              type: 'button',
-              class: 'btn btn-secondary paper-press',
-              disabled: !unlocked,
-              text: `ซื้อ +1 (${fmtMoney(price)})`,
-              onClick: () => {
-                const r = buySupply(state, data, mode, g.id, 1, false);
-                if (!r.ok) { showToast('เงินร้านไม่พอซื้อสต็อก'); return; }
-                audio.play('coin');
-                persist();
-                render();
-              },
-            }),
-            h('button', {
-              type: 'button',
-              class: 'btn btn-primary paper-press',
-              disabled: !unlocked,
-              text: `ซื้อ +3 (${fmtMoney(price * 3)})`,
-              onClick: () => {
-                const r = buySupply(state, data, mode, g.id, 3, false);
-                if (!r.ok) { showToast('เงินร้านไม่พอซื้อสต็อก'); return; }
-                audio.play('coin');
-                persist();
-                render();
-              },
-            }),
-          ]),
+    const roomNotice = roomLevel > 0 ? null : h('div', { class: 'stock-room-notice', 'data-room-notice': mode }, [
+      h('div', { text: 'ยังไม่มีห้องโหมดนี้ — สร้างเพิ่มได้ที่หน้าตึกคลินิก' }),
+      h('div', { class: 'stock-room-notice-sub', text: 'สั่งของมาเก็บไว้ก่อนได้' }),
+    ]);
+
+    const grid = h('div', { class: 'stock-grid', 'data-stock-grid': mode }, (data?.supplies?.grades || []).map((g) => {
+      const qty = state.stock?.[mode]?.[g.id] || 0;
+      const unlocked = isGradeUnlockedForMode(state, data, mode, g.id);
+      const price = getSupplyUnitCost(data, mode, g.id, false);
+      const isLow = g.id === 'clinic_std' && overview.byMode[mode].isLow;
+
+      const buyBtn = (count) => {
+        const cost = price * count;
+        const affordable = state.cash >= cost;
+        return h('button', {
+          type: 'button',
+          class: `stock-buy-btn paper-press ${count > 1 ? 'is-bulk' : ''}`,
+          'data-buy-qty': String(count),
+          'aria-label': `ซื้อ${g.shortName} ${count} ชุด ${fmtMoney(cost)}${affordable ? '' : ' เงินไม่พอ'}`,
+          disabled: !affordable,
+          onClick: () => {
+            const r = buySupply(state, data, mode, g.id, count, false);
+            if (!r.ok) { showToast('สั่งซื้อของชิ้นนี้ไม่ได้'); return; }
+            audio.play('coin');
+            persist();
+            rerenderInPlace();
+          },
+        }, [
+          h('span', { class: 'stock-buy-qty', text: `ซื้อ +${count}` }),
+          h('span', { class: 'stock-buy-cost', text: affordable ? fmtMoney(cost) : 'เงินไม่พอ' }),
         ]);
-      });
+      };
 
-      sections.push(h('div', { class: 'paper-card' }, [
-        h('h3', { class: 'section-title', text: `สต็อกโหมด: ${modeLabel}` }),
-        h('div', { class: 'grade-list', style: 'margin-top:8px;' }, rows),
-      ]));
-    }
+      return h('div', { class: `stock-card ${unlocked ? '' : 'is-locked'}`, 'data-stock-grade': g.id }, [
+        h('div', { class: 'stock-card-head' }, [
+          h('div', { class: 'stock-card-icon' }, [createSupplyBoxSvg(g.id, { size: 42, locked: !unlocked })]),
+          h('div', { class: 'stock-card-info' }, [
+            h('div', { class: 'stock-card-name', text: g.shortName }),
+            h('div', { class: 'stock-card-meta' }, [
+              h('span', { class: `stock-qty-chip ${isLow ? 'is-low' : (qty <= 0 ? 'is-empty' : '')}`, 'data-stock-qty': String(qty), text: `มี ${qty}` }),
+              h('span', { class: 'stock-unit-price', text: `${fmtMoney(price)}/ชุด` }),
+            ]),
+          ]),
+        ]),
+        h('div', { class: 'stock-card-effect' }, getSupplyModeEffect(g, mode).split(' · ').map((part, i, all) => h('span', { text: i < all.length - 1 ? `${part} · ` : part }))),
+        unlocked
+          ? h('div', { class: 'stock-buy-row' }, [buyBtn(1), buyBtn(3)])
+          : h('button', { type: 'button', class: 'stock-buy-btn is-lock', disabled: true, text: `ล็อก · ต้องมีห้อง Lv.${g.requiresRoomLv}` }),
+      ]);
+    }));
 
-    sceneRoot.append(...sections);
+    const crates = (state.mysteryCrates || []).filter((c) => c.mode === mode).length;
+    const crateNote = crates > 0 ? h('div', { class: 'stock-crate-note', 'data-mystery-count': String(crates) }, [
+      h('span', { text: `กล่องลังปริศนา ${crates} กล่อง` }),
+      h('span', { class: 'stock-crate-sub', text: 'เปิดได้ตอนหยิบของก่อนลงมือ' }),
+    ]) : null;
+
+    const stack = h('div', { class: 'stock-stack' }, [head, dealCard, modeTabs, roomNotice, grid, crateNote]);
+    sceneRoot.append(stack);
   }
 
   function renderStaffTab() {
@@ -2291,7 +2366,10 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
     const isPitchView = scene === 'consult' && consultPitchOpen;
     const isConsultRoom = scene === 'consult' && !consultPitchOpen;
     const isCabinetPrep = scene === 'cabinet_prep';
+    const isStockTab = scene === 'hub' && activeTab === 'cabinet';
     if (sceneRoot) {
+      if (isStockTab && !sceneRoot.classList.contains('stock-mode')) clearToast();
+      sceneRoot.classList.toggle('stock-mode', isStockTab);
       sceneRoot.classList.toggle('consult-mode', isConsultRoom);
       sceneRoot.classList.toggle('pitch-mode', isPitchView);
       sceneRoot.classList.toggle('cabinet-prep-mode', isCabinetPrep);

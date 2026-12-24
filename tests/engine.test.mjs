@@ -22,6 +22,8 @@ import {
   pitchCourse,
   buySupply,
   buyRepDeal,
+  getStockOverview,
+  getRepDealOffer,
   hasUnreadRepDeal,
   markRepDealSeen,
   getSupplyModeEffect,
@@ -97,7 +99,7 @@ test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () 
   const a = createInitialState(20261225, data);
   const b = createInitialState(20261225, data);
   assert.deepEqual(a, b);
-  assert.equal(a.gameVersion, '0.2.0');
+  assert.equal(a.gameVersion, '0.2.1');
   assert.equal(GAME_TITLE, 'หมอ....ทำหน้าให้มันส์หน่อย');
   assert.equal(GAME_TITLE_EN, 'Doc, Make It Wild!');
   assert.ok(Number.isFinite(a.cash) && a.cash > 0);
@@ -414,15 +416,15 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   const sw = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
-  assert.equal(pkg.version, '0.2.0');
-  assert.equal(ver.version, '0.2.0');
-  assert.equal(wn.version, '0.2.0');
-  assert.equal(GAME_VERSION, '0.2.0');
-  assert.ok(html.includes('content="0.2.0"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.2.0-r2'"));
-  assert.equal(ver.cache, 'dmiw-v0.2.0-r2');
-  assert.equal(wn.cache, 'dmiw-v0.2.0-r2');
-  assert.ok(html.includes('?v=0.2.0'));
+  assert.equal(pkg.version, '0.2.1');
+  assert.equal(ver.version, '0.2.1');
+  assert.equal(wn.version, '0.2.1');
+  assert.equal(GAME_VERSION, '0.2.1');
+  assert.ok(html.includes('content="0.2.1"'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.2.1'"));
+  assert.equal(ver.cache, 'dmiw-v0.2.1');
+  assert.equal(wn.cache, 'dmiw-v0.2.1');
+  assert.ok(html.includes('?v=0.2.1'));
   assert.ok(sw.includes('./src/clinic-svg.js'));
   assert.ok(sw.includes('./src/dialogue.js'));
   assert.ok(sw.includes('./src/character-gen.js'));
@@ -1497,4 +1499,123 @@ test('26. dialogue: legacy words, markup & unsafe API guardrails, and capped sav
   const bytes = getSaveByteLength(s);
   assert.ok(bytes < 60000 && bytes < MAX_SAVE_BYTES, `capped save is ${bytes} bytes`);
   t.diagnostic(`capped save ${bytes} bytes`);
+});
+
+/* ===========================
+ * v0.2.1 STOCK TAB
+ * =========================== */
+
+function readStockTabSource() {
+  const ui = readFileSync(resolve(ROOT, 'src/ui.js'), 'utf8');
+  return ui.slice(ui.indexOf('function renderCabinetTab()'), ui.indexOf('function renderStaffTab()'));
+}
+
+test('27. stock tab: reuses supply-svg & mode effects, Thai mode names only, no cross-mode copy, scoped CSS guardrails', () => {
+  const src = readStockTabSource();
+  assert.ok(src.length > 1000);
+  for (const need of ['createSupplyBoxSvg(g.id', 'getSupplyModeEffect(g, mode)', 'buySupply(state', 'buyRepDeal(state', 'buyBtn(1), buyBtn(3)', 'ซื้อหักเงินสดทันที · ตอนทำเคสตัดสต็อก', 'ยังไม่มีห้องโหมดนี้']) {
+    assert.ok(src.includes(need), `stock tab must include ${need}`);
+  }
+  assert.ok(!/\$\{(mode|m|offer\.mode)\}/.test(src), 'raw mode id must not be interpolated into copy');
+  assert.ok(!src.includes('g.desc'), 'generic desc is not mode-matched');
+  for (const word of ['requestAnimationFrame', '.innerHTML', 'blur(', '<canvas', '99/1']) assert.ok(!src.includes(word), word);
+
+  for (const mode of DIALOGUE_MODES) {
+    for (const g of data.supplies.grades) {
+      const fx = getSupplyModeEffect(g, mode);
+      assertSafeText(fx, `${g.id} ${mode}`);
+      assertModeClean(fx, mode, `${g.id} ${mode}`);
+      assert.ok(!/\.\.\.|…/u.test(fx));
+    }
+  }
+  const css = readFileSync(resolve(ROOT, 'src/paper.css'), 'utf8');
+  const stockCss = css.slice(css.indexOf('/* Tab: Stock & Ordering (v0.2.1)'));
+  assert.ok(stockCss.includes('.stock-grid'));
+  assert.ok(!/filter|blur|--border-ink|will-change|ellipsis/.test(stockCss));
+});
+
+test('28. stock tab: rep deal offer matches buyRepDeal for all 4 deals, hides the mystery grade, and never mutates state', () => {
+  assert.equal(data.supplies.repDeals.length, 4);
+  for (const deal of data.supplies.repDeals) {
+    const s = createInitialState(21, data);
+    s.dailyRepDeal = { ...deal, bought: false };
+    const before = structuredClone(s);
+    const offer = getRepDealOffer(s, data);
+    assert.deepEqual(s, before, 'getRepDealOffer must be read-only');
+    for (const text of [offer.title, offer.repName, offer.gradeLabel, offer.riskLabel]) {
+      assertSafeText(text, deal.id);
+      assertModeClean(text, deal.mode, deal.id);
+    }
+    if (deal.mystery) {
+      assert.equal(offer.gradeId, null);
+      assert.equal(offer.discountPct, 0);
+      assert.ok(offer.regularMin < offer.regularMax);
+    } else {
+      assert.equal(offer.regularMax, getSupplyUnitCost(data, deal.mode, deal.gradeId) * deal.qty);
+      assert.ok(offer.discountPct > 0 && offer.discountPct < 100);
+    }
+    const stockBefore = getStockOverview(s).total;
+    const r = buyRepDeal(s, data, deal.id);
+    assert.equal(r.ok, true, 'a deal for a mode without a room stays purchasable');
+    assert.equal(s.cash, before.cash - offer.price);
+    assert.equal(getStockOverview(s).total - stockBefore, deal.mystery ? 0 : offer.qty);
+    assert.equal(s.mysteryCrates.length, deal.mystery ? offer.qty : 0);
+    assert.equal(getRepDealOffer(s, data).bought, true);
+    assert.equal(buyRepDeal(s, data, deal.id).ok, false);
+
+    const poor = createInitialState(21, data);
+    poor.dailyRepDeal = { ...deal, bought: false };
+    poor.cash = 10;
+    const poorOffer = getRepDealOffer(poor, data);
+    assert.equal(poorOffer.affordable, false);
+    assert.equal(poorOffer.shortBy, deal.price - 10);
+    assert.equal(buyRepDeal(poor, data, deal.id).error, 'INSUFFICIENT_CASH');
+    assert.equal(poor.cash, 10);
+  }
+  assert.equal(getRepDealOffer({ dailyRepDeal: null }, data), null);
+});
+
+test('29. stock tab: buySupply cash/stock math, low-stock flag, Lv.3 lock, no negative cash or NaN, and badge follows the unseen deal', () => {
+  const s = createInitialState(22, data);
+  const start = getStockOverview(s);
+  assert.deepEqual(DIALOGUE_MODES.map((m) => start.byMode[m].roomLevel), [1, 0, 0]);
+  assert.deepEqual(DIALOGUE_MODES.map((m) => start.byMode[m].isLow), [false, false, true]);
+
+  // Modes without a room can still be stocked (existing rule)
+  for (const mode of DIALOGUE_MODES) {
+    for (const qty of [1, 3]) {
+      s.cash = 50000;
+      const had = s.stock[mode].clinic_std;
+      assert.equal(buySupply(s, data, mode, 'clinic_std', qty).ok, true);
+      assert.equal(s.cash, 50000 - getSupplyUnitCost(data, mode, 'clinic_std') * qty);
+      assert.equal(s.stock[mode].clinic_std, had + qty);
+    }
+  }
+  assert.equal(getStockOverview(s).byMode.surgery.isLow, false);
+  assert.equal(getStockOverview(s).total, start.total + 12);
+
+  const room = getMaxRoomLevelForMode(s, 'inject');
+  assert.ok(room < 3);
+  const locked = structuredClone(s);
+  assert.equal(buySupply(s, data, 'inject', 'secret_lab', 1).error, 'GRADE_LOCKED_ROOM_LEVEL');
+  assert.deepEqual(s, locked);
+  s.buildings[0].floors[0].slots[1].level = 3;
+  assert.equal(buySupply(s, data, 'inject', 'secret_lab', 1).ok, true);
+  assert.equal(buySupply(s, data, 'incision', 'secret_lab', 1).error, 'GRADE_LOCKED_ROOM_LEVEL');
+
+  s.cash = 849;
+  assert.equal(buySupply(s, data, 'inject', 'clinic_std', 1).error, 'INSUFFICIENT_CASH');
+  assert.equal(s.cash, 849);
+  const odd = getStockOverview({ stock: { inject: { clinic_std: NaN } } });
+  assert.equal(odd.total, 0);
+
+  // Dock badge = unseen daily deal. Stock level does not drive it.
+  const b = createInitialState(23, data);
+  assert.equal(hasUnreadRepDeal(b), true);
+  markRepDealSeen(b);
+  assert.equal(hasUnreadRepDeal(b), false);
+  advanceDay(b, data);
+  assert.equal(hasUnreadRepDeal(b), true);
+  assert.equal(buyRepDeal(b, data).ok, true);
+  assert.equal(hasUnreadRepDeal(b), false);
 });

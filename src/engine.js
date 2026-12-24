@@ -20,7 +20,7 @@ import {
 
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
-export const GAME_VERSION = '0.2.0';
+export const GAME_VERSION = '0.2.1';
 export const SAVE_VERSION = 1;
 
 export const GRADE_IDS = Object.freeze([
@@ -775,6 +775,60 @@ export function buySupply(state, data, mode, gradeId, qty = 1, emergency = false
   if (!state.stock[mode]) state.stock[mode] = {};
   state.stock[mode][gradeId] = Math.max(0, safeNum(state.stock[mode][gradeId], 0)) + count;
   return { ok: true, mode, gradeId, qty: count, totalCost, stockNow: state.stock[mode][gradeId] };
+}
+
+/** Pure read-only helper: per-mode stock totals, room level, and standard-grade low flag for the stock tab. */
+export function getStockOverview(state) {
+  const byMode = {};
+  let total = 0;
+  for (const mode of MODES) {
+    const qtyOf = (g) => Math.max(0, Math.floor(safeNum(state?.stock?.[mode]?.[g], 0)));
+    const modeTotal = GRADE_IDS.reduce((sum, g) => sum + qtyOf(g), 0);
+    const stdQty = qtyOf('clinic_std');
+    byMode[mode] = { roomLevel: getMaxRoomLevelForMode(state, mode), total: modeTotal, stdQty, isLow: stdQty <= 1 };
+    total += modeTotal;
+  }
+  return { total, byMode };
+}
+
+/** Pure read-only helper: display quote for today's rep deal. A mystery deal exposes a value range, never a grade. */
+export function getRepDealOffer(state, data) {
+  const deal = state?.dailyRepDeal;
+  if (!deal) return null;
+  const mode = MODES.includes(deal.mode) ? deal.mode : 'inject';
+  const qty = Math.max(1, safeNum(deal.qty, 1));
+  const price = Math.max(0, Math.round(safeNum(deal.price, 0)));
+  const mystery = Boolean(deal.mystery);
+  const gradeId = mystery ? null : (GRADE_IDS.includes(deal.gradeId) ? deal.gradeId : 'clinic_std');
+  const pool = mystery
+    ? (Array.isArray(deal.possibleGrades) && deal.possibleGrades.length ? deal.possibleGrades : ['counterfeit', 'grey_import', 'clinic_std', 'premium_vip'])
+    : [gradeId];
+  const values = pool.map((g) => getSupplyUnitCost(data, mode, g, false) * qty);
+  const regularMin = Math.min(...values);
+  const regularMax = Math.max(...values);
+  const cash = safeNum(state.cash, 0);
+  return {
+    id: deal.id,
+    title: formatDialogue(deal.title || 'ดีลเซลล์ยาวันนี้'),
+    repName: formatDialogue(deal.repName || 'เซลล์ยา'),
+    mode,
+    gradeId,
+    gradeLabel: mystery ? 'ไม่บอกเกรด' : (getGradeSpec(data, gradeId)?.shortName || 'แท้มาตรฐาน'),
+    qty,
+    price,
+    mystery,
+    regularMin,
+    regularMax,
+    discountPct: !mystery && regularMax > price ? Math.round((1 - price / regularMax) * 100) : 0,
+    risky: mystery || gradeId === 'counterfeit' || gradeId === 'grey_import',
+    riskLabel: mystery ? 'ลุ้นเกรด อาจได้ของปลอม'
+      : gradeId === 'counterfeit' ? 'เสี่ยงเพจแฉ+'
+        : gradeId === 'grey_import' ? 'หิ้วไร้ อย.' : 'ของแท้ราคาดี',
+    roomLevel: getMaxRoomLevelForMode(state, mode),
+    bought: Boolean(deal.bought),
+    affordable: cash >= price,
+    shortBy: Math.max(0, price - cash),
+  };
 }
 
 export function hasUnreadRepDeal(state) {
