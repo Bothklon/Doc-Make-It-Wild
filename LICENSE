@@ -1,21 +1,40 @@
-MIT License
-
 Copyright (c) 2026 Bothklon
+All Rights Reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Game Title: Doc, Make It Wild! (หมอ....ทำหน้าให้มันส์หน่อย)
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+This repository and all of its contents, including but not limited to source code,
+data files (JSON dialogue, clients, reviews, treatments, and catalogs), visual assets
+(SVG artwork, layouts, UI design, and CSS themes), audio synthesis logic,
+characters, narrative text, documentation, and branding, are the exclusive
+property of Bothklon.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+Without explicit prior written permission from the copyright holder, you may NOT:
+1. Copy, reproduce, clone, mirror, or re-host this game or any substantial part
+   of it on another website, repository, app wrapper, or platform.
+2. Modify, translate, adapt, or create derivative works based on the code, data,
+   artwork, or narrative content.
+3. Distribute, sell, sublicense, monetize, or use any portion of this project for
+   commercial purposes or ad-supported reposting.
+4. Remove, obscure, or alter copyright notices, attribution, or branding.
+
+Public visibility of this repository on GitHub (for live hosting and viewing)
+does NOT grant any license or permission to reuse its contents, beyond the
+viewing and forking on GitHub that the GitHub Terms of Service allow.
+
+Permission requests: contact Bothklon via the official creator page or GitHub profile.
+
+---
+
+สงวนลิขสิทธิ์ทั้งหมด (c) 2026 Bothklon
+เกม: หมอ....ทำหน้าให้มันส์หน่อย (Doc, Make It Wild!)
+
+ซอร์สโค้ด ไฟล์ข้อมูลเกม (บทสนทนา ลูกค้า รีวิว และคอร์สรักษา) งานภาพ SVG
+รูปแบบหน้าตาและธีม ระบบเสียง ตัวละคร เนื้อเรื่อง และชื่อเกมทั้งหมดในคลังนี้เป็นทรัพย์สิน
+ของ Bothklon แต่เพียงผู้เดียว
+
+ไม่อนุญาตให้คัดลอก ทำซ้ำ ดึงไฟล์ไปโฮสต์ซ้ำ ดัดแปลง ทำภาคต่อ ตัดต่อใส่แอป/เว็บอื่น
+นำไปแสวงหาผลประโยชน์เชิงพาณิชย์ หรือลบชื่อผู้สร้างและเครื่องหมายลิขสิทธิ์ โดยไม่ได้รับ
+อนุญาตเป็นลายลักษณ์อักษรจากผู้สร้างล่วงหน้า การเปิดเผยโค้ดต่อสาธารณะเพื่อใช้แสดงผลเกม
+บน GitHub Pages ไม่ถือเป็นการอนุญาตให้นำไปใช้งานต่อแต่อย่างใด
+ยกเว้นการดูและการ fork ภายใน GitHub ตามข้อกำหนดการใช้งานของ GitHub
