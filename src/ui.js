@@ -9,6 +9,7 @@ import {
   GAME_VERSION,
   MODES,
   CHRISTMAS_TARGET_COUNT,
+  MAX_STAFF,
   createInitialState,
   getActiveBuilding,
   getAllSlots,
@@ -35,6 +36,7 @@ import {
   markRepDealSeen,
   selectCabinetLoadout,
   resolveCourseDisplayLabel,
+  getCostSourceNote,
   resolveResultTitle,
   getClientFirstReaction,
   resolveRecordSpeaker,
@@ -711,7 +713,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
           class: 'stock-low-chip',
           'data-stock-low': m,
           'aria-label': `ของแท้มาตรฐานใกล้หมด เหลือ ${info.stdQty}`,
-          text: info.stdQty > 0 ? `เหลือ ${info.stdQty}` : 'หมด',
+          text: info.stdQty > 0 ? 'ใกล้หมด' : 'หมด',
         }) : null,
       ]);
     }));
@@ -760,7 +762,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
             ]),
           ]),
         ]),
-        h('div', { class: 'stock-card-effect' }, getSupplyModeEffect(g, mode).split(' · ').map((part, i, all) => h('span', { text: i < all.length - 1 ? `${part} · ` : part }))),
+        h('div', { class: 'stock-card-effect' }, effectLines(getSupplyModeEffect(g, mode))),
         unlocked
           ? h('div', { class: 'stock-buy-row' }, [buyBtn(1), buyBtn(3)])
           : h('button', { type: 'button', class: 'stock-buy-btn is-lock', disabled: true, text: `ล็อก · ต้องมีห้อง Lv.${g.requiresRoomLv}` }),
@@ -796,7 +798,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
     const head = h('div', { class: 'staff-head' }, [
       h('h2', { class: 'staff-title', text: 'ทีมงาน & ถาดรอตรวจ' }),
       h('div', { class: 'staff-head-chips' }, [
-        h('span', { class: 'staff-chip', 'data-staff-count': String(overview.count), text: `พนักงาน ${overview.count} คน` }),
+        h('span', { class: 'staff-chip', 'data-staff-count': String(overview.count), text: `พนักงาน ${overview.count}/${MAX_STAFF} คน` }),
         h('span', { class: 'staff-chip', 'data-staff-wages': String(overview.weeklyWages), text: `ค่าจ้าง ${fmtMoney(overview.weeklyWages)}/สัปดาห์` }),
         h('span', {
           class: `staff-chip ${overview.pendingCount > 0 ? 'is-alert' : ''}`,
@@ -909,9 +911,14 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
       h('div', { class: 'staff-note', text: 'ชื่อและนิสัยสุ่มตอนรับเข้าทีม · จ้างซ้ำตำแหน่งเดิมได้' }),
       ...(data?.staff?.roles || []).map((r) => {
         const offer = getHireOffer(state, data, r.id);
-        const label = offer.status === 'locked'
-          ? `ล็อก · ต้องสร้างห้อง${offer.requiredRooms.join('/')}`
-          : (offer.status === 'no_cash' ? `เงินไม่พอ (ขาด ${fmtMoney(offer.shortBy)})` : 'จ้างเข้าทีม');
+        // Each entry is one line of the button, so the label never breaks inside a word
+        const labelLines = {
+          full: [`เต็มทีม ${MAX_STAFF}/${MAX_STAFF}`],
+          locked: ['ล็อกอยู่', `ต้องสร้าง${offer.requiredRooms.some((name) => /^ออฟฟิศ/u.test(name)) ? '' : 'ห้อง'}${offer.requiredRooms.join('/')}`],
+          no_cash: [`เงินไม่พอ (ขาด ${fmtMoney(offer.shortBy)})`],
+          ready: ['จ้างเข้าทีม'],
+        }[offer.status];
+        const label = labelLines.join(' ');
         return h('article', { class: `staff-card is-hire ${offer.status === 'locked' ? 'is-locked' : ''}`, 'data-hire-role': r.id, 'data-hire-status': offer.status }, [
           h('div', { class: 'staff-card-top' }, [
             h('div', { class: 'staff-face', 'data-staff-face': r.id }, [createStaffFace({ roleId: r.id })]),
@@ -937,13 +944,13 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
               disabled: offer.status !== 'ready',
               onClick: () => {
                 const res = hireStaff(state, data, r.id);
-                if (!res.ok) { showToast('จ้างตำแหน่งนี้ไม่ได้'); return; }
+                if (!res.ok) { showToast(res.message || 'จ้างตำแหน่งนี้ไม่ได้'); return; }
                 audio.play('coin');
                 persist();
                 showToast(`รับ ${res.member.name} (${res.member.traitName}) เข้าทีมแล้ว!`);
                 rerenderInPlace(`[data-hire-role="${r.id}"]`);
               },
-            }, label.split(' · ').map((part, i, all) => h('span', { class: 'staff-phrase', text: i < all.length - 1 ? `${part} · ` : part }))),
+            }, labelLines.map((line) => h('span', { class: 'staff-btn-line', text: line }))),
           ]),
         ]);
       }),
@@ -1882,7 +1889,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
             ]),
           ]),
         ]),
-        h('div', { class: 'supply-effect-text', 'data-supply-effect': 'true', text: unlocked ? modeEffect : 'อัปห้อง Lv.3 เพื่อปลดล็อก' }),
+        h('div', { class: 'supply-effect-text', 'data-supply-effect': 'true' }, effectLines(unlocked ? modeEffect : 'อัปห้อง Lv.3 เพื่อปลดล็อก')),
       ]);
     }));
 
@@ -2234,10 +2241,11 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
     const bonusNote = (Number(res.vipTip || 0) + Number(res.fixBonus || 0)) > 0
       ? `รวมโบนัส +${fmtMoney(Number(res.vipTip || 0) + Number(res.fixBonus || 0))}`
       : 'รับสดเข้ากระเป๋า';
-    const costNote = res.costSourceNote
-      || (Number(res.flatFees || 0) > 0
-        ? `หักสต็อก + ทริกสด ${fmtMoney(res.flatFees)}`
-        : 'หักตอนซื้อสต็อกแล้ว');
+    // Built from the case itself, so results stored by older versions get the same wording
+    const costNoteLines = getCostSourceNote(res.trickIds) === 'หักสต็อก + ทริก'
+      ? ['(หักสต็อก', '+ ทริก)']
+      : ['(หักซื้อ', 'สต็อกแล้ว)'];
+    const refundPaid = Number(res.excuseOutcome?.refundAmount || 0) > 0;
 
     // 1) Before / After Studio Review Card
     const studioCard = h('section', { class: `ba-studio-card ba-tone-${stampTone}`, 'data-result-mode': safeMode }, [
@@ -2300,12 +2308,12 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
         h('div', { class: 'result-acct-cell is-cost' }, [
           h('span', { class: 'result-acct-label', text: 'ต้นทุนของที่ใช้' }),
           h('strong', { class: 'result-acct-num', text: fmtMoney(effectiveCost) }),
-          h('span', { class: 'result-acct-note', text: `(${costNote})` }),
+          h('span', { class: 'result-acct-note', 'data-cost-note': '' }, costNoteLines.map((line) => h('span', { class: 'result-note-line', text: line }))),
         ]),
         h('div', { class: `result-acct-cell is-profit ${profit < 0 ? 'is-neg' : ''}` }, [
           h('span', { class: 'result-acct-label', text: 'กำไรสุทธิ' }),
           h('strong', { class: 'result-acct-num', text: fmtMoney(profit) }),
-          h('span', { class: 'result-acct-note', text: 'รายรับ − ต้นทุน' }),
+          h('span', { class: 'result-acct-note', 'data-profit-note': '', text: refundPaid ? 'หลังหักทุนและคืนเงิน' : 'รายรับ − ต้นทุน' }),
         ]),
       ]),
       res.boxCheckMessage ? h('div', { class: 'result-alert-bar is-danger', text: res.boxCheckMessage }) : null,
@@ -2529,6 +2537,11 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
   }
 
   /** Browsers may split these Thai words across two lines, so each one stays in an unbreakable span. */
+  /** One phrase per line, so no line of a supply card ends on a loose dot. */
+  function effectLines(text) {
+    return String(text).split(' · ').map((part) => h('span', { class: 'effect-line', text: part }));
+  }
+
   function staffTextNodes(text) {
     return String(text).split(/(เช็กก่อนปล่อย|คอมเมนต์)/).filter(Boolean)
       .map((part) => h('span', { class: /^(เช็กก่อนปล่อย|คอมเมนต์)$/.test(part) ? 'staff-keep' : '', text: part }));
@@ -2685,7 +2698,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
           finish(`ปล่อยผ่านแล้ว รับเงิน ${fmtMoney(Math.max(0, r.profit))}`);
         }),
         decision('fix', 'is-fix', 'ลงมือแก้เอง', [
-          `${MODE_LABELS_TH[mode]}ใหม่เอง`,
+          { inject: 'ฉีดใหม่เอง', incision: 'ลงมีดแก้เอง', surgery: 'ผ่าตัดแก้เอง' }[mode],
           `รับ ${fmtMoney(preview.fix.cash)}`,
           `4 ดาวขึ้นไป +${fmtMoney(preview.fix.bonus)}`,
         ], () => {
@@ -2949,10 +2962,11 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
           || null;
         const gradeId = opts.gradeId || (stars <= 2 ? 'counterfeit' : 'clinic_std');
         const gradeSpec = getGradeSpec(data, gradeId) || getGradeSpec(data, 'clinic_std');
-        const unitCost = getSupplyUnitCost(data, mode, gradeSpec.id, false);
         const trickIds = Array.isArray(opts.trickIds) ? opts.trickIds : (stars <= 2 && mode === 'inject' ? ['dilute_saline'] : []);
-        const effectiveCost = Number.isFinite(Number(opts.effectiveCost)) ? Number(opts.effectiveCost) : unitCost;
         const agreedPrice = Number.isFinite(Number(opts.agreedPrice)) ? Number(opts.agreedPrice) : (course?.price || 5800);
+        // Same cost formula as a played case
+        const estimate = computeCabinetEstimate(data, { mode, agreedPrice, expectedGrade: course?.expectedGrade }, { gradeId: gradeSpec.id, tricks: trickIds });
+        const effectiveCost = Number.isFinite(Number(opts.effectiveCost)) ? Number(opts.effectiveCost) : estimate.effectiveCost;
         const vipTip = client?.tier === 'vip' && stars >= 4 ? 1200 : (stars === 5 ? 450 : 0);
         const revenue = agreedPrice + vipTip;
         const failStyle = stars <= 2
@@ -2961,6 +2975,11 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
         const faceMood = stars >= 4 ? 'glow' : (stars === 3 ? 'ok' : 'wild_fail');
         const expectedGrade = course?.expectedGrade || 4;
         const isSwappedDown = gradeSpec.grade < expectedGrade || gradeSpec.grade <= 2 || trickIds.length > 0;
+
+        // A played festive case counts before its result shows, so this shortcut must do the same
+        if (client?.festive && stars >= 3 && !state.christmasCompletedIds.includes(clientId)) {
+          state.christmasCompletedIds.push(clientId);
+        }
 
         state.lastResult = {
           caseId: `qa_res_${mode}`,
@@ -2983,8 +3002,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist }) {
           trickIds,
           agreedPrice,
           effectiveCost,
-          flatFees: 0,
-          costSourceNote: 'หักตอนซื้อสต็อกแล้ว',
+          flatFees: estimate.flatFees,
+          costSourceNote: getCostSourceNote(trickIds),
           vipTip,
           fixBonus: 0,
           revenue,

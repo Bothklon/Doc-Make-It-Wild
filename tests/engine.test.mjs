@@ -10,6 +10,7 @@ import {
   GAME_TITLE,
   GAME_TITLE_EN,
   GAME_VERSION,
+  MAX_STAFF,
   CHRISTMAS_BONUS_CASH,
   createInitialState,
   buildRoom,
@@ -117,7 +118,7 @@ test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () 
   const a = createInitialState(20261225, data);
   const b = createInitialState(20261225, data);
   assert.deepEqual(a, b);
-  assert.equal(a.gameVersion, '0.2.3');
+  assert.equal(a.gameVersion, '0.2.4');
   assert.equal(GAME_TITLE, 'หมอ....ทำหน้าให้มันส์หน่อย');
   assert.equal(GAME_TITLE_EN, 'Doc, Make It Wild!');
   assert.ok(Number.isFinite(a.cash) && a.cash > 0);
@@ -434,15 +435,15 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   const sw = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
-  assert.equal(pkg.version, '0.2.3');
-  assert.equal(ver.version, '0.2.3');
-  assert.equal(wn.version, '0.2.3');
-  assert.equal(GAME_VERSION, '0.2.3');
-  assert.ok(html.includes('content="0.2.3"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.2.3'"));
-  assert.equal(ver.cache, 'dmiw-v0.2.3');
-  assert.equal(wn.cache, 'dmiw-v0.2.3');
-  assert.ok(html.includes('?v=0.2.3'));
+  assert.equal(pkg.version, '0.2.4');
+  assert.equal(ver.version, '0.2.4');
+  assert.equal(wn.version, '0.2.4');
+  assert.equal(GAME_VERSION, '0.2.4');
+  assert.ok(html.includes('content="0.2.4"'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.2.4'"));
+  assert.equal(ver.cache, 'dmiw-v0.2.4');
+  assert.equal(wn.cache, 'dmiw-v0.2.4');
+  assert.ok(html.includes('?v=0.2.4'));
   assert.ok(sw.includes('./src/clinic-svg.js'));
   assert.ok(sw.includes('./src/dialogue.js'));
   assert.ok(sw.includes('./src/character-gen.js'));
@@ -1122,7 +1123,7 @@ test('19. v0.2.0 Before/After Thai course labels (no raw mode IDs), mode-matched
   assert.equal(done.result.cashDelta, done.result.revenue);
   assert.equal(s.cash, cashBeforeComplete + done.result.revenue);
   assert.equal(done.result.profit, done.result.revenue - secretUnitCost);
-  assert.equal(done.result.costSourceNote, 'หักตอนซื้อสต็อกแล้ว');
+  assert.equal(done.result.costSourceNote, 'หักซื้อสต็อกแล้ว');
   assert.equal(/\b(inject|incision|surgery)\b/i.test(done.result.courseName), false);
   assert.equal(done.result.legendTitle.includes('ดั้ง'), false);
   assert.ok(getClientFirstReaction('inject', 5, {}).length >= 10);
@@ -1800,7 +1801,7 @@ function playCase(s, clientId, mode, score, gradeId = 'clinic_std', trickIds = [
     pitchCourse(s, data, course.id, 'direct');
   }
   assert.ok(s.activeCase, clientId);
-  assert.equal(selectCabinetLoadout(s, data, { gradeId, trickIds }).ok, true);
+  assert.equal(selectCabinetLoadout(s, data, { gradeId, tricks: trickIds }).ok, true);
   return completeProcedure(s, data, { score }).result;
 }
 
@@ -1875,9 +1876,9 @@ test('34. reviews tab: posts and album entries resolve to the real client, old s
     assertSafeText(a.title, 'album');
     assert.ok(Object.values(RESULT_TITLES_BY_MODE[rec.mode]).flat().includes(a.title));
     assert.equal(a.stars, rec.stars);
-    // Only the newest case still has its course and supply in the save
-    assert.equal(a.supply !== null, i === 0);
-    assert.equal(a.courseName !== '', i === 0);
+    // Since v0.2.4 every case keeps its own course and supply, not only the newest one
+    assert.notEqual(a.supply, null);
+    assert.notEqual(a.courseName, '');
   }
   assert.equal(getAlbumView(s, data, s.album[0]).supply.gradeId, s.lastResult.gradeId);
   assert.equal(getAlbumView(s, data, s.album[1]).isFestive, true);
@@ -1933,8 +1934,186 @@ test('35. reviews tab: button previews equal the real action, queue gives no spo
   for (const word of ['confirm(', 'alert(', '.innerHTML', 'requestAnimationFrame', '...\'', '…', '(?<']) assert.ok(!src.includes(word), word);
   assert.ok(!/text: [^\n]*\$\{(mode|view\.mode|item\.mode|record\.mode)\}/.test(src));
   const css = readFileSync(resolve(ROOT, 'src/paper.css'), 'utf8');
-  const tabCss = css.slice(css.indexOf('/* Tab: Reviews & Album (v0.2.3)'));
+  const tabCss = css.slice(css.indexOf('/* Tab: Reviews & Album (v0.2.4)'));
   assert.ok(tabCss.includes('.album-sheet'));
   assert.ok(!/filter|blur|--border-ink|will-change|ellipsis/.test(tabCss));
   for (const m of tabCss.matchAll(/line-height: ([\d.]+);/g)) assert.ok(Number(m[1]) >= 1.45);
+});
+
+/* ===========================
+ * v0.2.4 FINAL POLISH
+ * =========================== */
+
+test('36. album keeps course, supply, tricks, score & swap for played and staff cases; old records stay null with no NaN', () => {
+  const s = createAllModesState(36);
+  const done = playCase(s, 'cli_office_bride', 'inject', 91, 'counterfeit', ['dilute_saline']);
+  playCase(s, 'cli_nose_dream', 'surgery', 60);
+  const loaded = normalizeState(JSON.parse(JSON.stringify(s)), data);
+  const kept = loaded.album[1];
+  assert.deepEqual([kept.courseId, kept.gradeId, kept.trickIds, kept.score, kept.swapped], ['inj_std', 'counterfeit', ['dilute_saline'], done.score, true]);
+  assert.equal(kept.look, undefined);
+  const view = getAlbumView(loaded, data, kept);
+  assert.equal(view.courseName, 'มาตรฐาน (ฉีด)');
+  assert.equal(view.supply.gradeId, 'counterfeit');
+  assert.equal(view.score, done.score);
+
+  // Both staff decisions are recorded, without changing the dice or the id counter
+  const wild = { clientId: 'cli_nose_dream', archetypeId: null, lookSeed: 7, displayName: 'คุณฟ้า', mode: 'surgery', courseId: 'sur_std', courseName: 'มาตรฐาน (ผ่าตัด)', score: 22, stars: 1, faceMood: 'wild_fail', failStyle: 'one_cheek' };
+  for (const act of [approvePendingReview, excusePendingReview]) {
+    const t = createAllModesState(5);
+    t.pendingReviews = [makePending({ ...wild, id: 'pnd_77' })];
+    const before = [t.rngState, t.seq];
+    assert.equal(act(t, data, 'pnd_77').ok, true);
+    assert.deepEqual([t.rngState, t.seq], before);
+    assert.equal(t.album.length, 1);
+    const [a] = t.album;
+    assert.deepEqual([a.courseId, a.gradeId, a.trickIds, a.score, a.swapped, a.day], ['sur_std', 'clinic_std', [], 22, false, t.day]);
+    assert.equal(a.failStyle, 'crooked_nose', 'fail look must fit the mode');
+    assert.ok(Object.values(RESULT_TITLES_BY_MODE.surgery).flat().includes(a.legendTitle));
+  }
+
+  // Broken or missing fields become null, and a known case is never mixed up with lastResult
+  const old = normalizeState({ day: 9, album: [
+    { id: 'alb_1', day: 2, clientId: 'cli_office_bride', clientName: 'คุณแป้ง', mode: 'inject', stars: 4 },
+    { id: 'alb_2', day: 2, clientId: 'cli_office_bride', clientName: 'คุณแป้ง', mode: 'inject', stars: 4, score: 'abc', gradeId: 'nope', courseId: 5, trickIds: 'x', swapped: 'yes' },
+    null,
+  ] }, data);
+  assert.equal(old.album.length, 2);
+  for (const a of old.album) {
+    assert.deepEqual([a.courseId, a.gradeId, a.trickIds, a.score, a.swapped], [null, null, null, null, null]);
+    const v = getAlbumView(old, data, a);
+    assert.deepEqual([v.courseName, v.supply, v.score, v.swapped], ['', null, null, null]);
+  }
+  assert.ok(!/NaN|undefined/.test(JSON.stringify(old)));
+  assert.ok(readFileSync(resolve(ROOT, 'src/ui.js'), 'utf8').includes("const missing = 'เคสเก่าไม่ได้จดไว้';"));
+});
+
+test('37. posts carry a speaker link through save, delay and album overflow; posts from old saves still match by name', () => {
+  const s = createAllModesState(37);
+  playCase(s, 'cli_office_bride', 'inject', 90, 'counterfeit');
+  const who = s.album[0];
+  const post = s.reviews.find((r) => r.clientName === who.displayName);
+  assert.deepEqual([post.clientId, post.archetypeId, post.lookSeed, post.mode], [who.clientId, who.archetypeId, who.lookSeed, 'inject']);
+
+  s.reviews = [];
+  s.delayedReviews = [{ id: 'dly_1', dueDay: s.day + 1, clientId: who.clientId, archetypeId: who.archetypeId, lookSeed: who.lookSeed, displayName: who.displayName, clientName: who.displayName, gradeName: 'x', courseName: 'มาตรฐาน (ฉีด)', severity: 'medium', mode: 'inject', gender: 'm' }];
+  s.album = [];
+  const t = normalizeState(JSON.parse(JSON.stringify(s)), data);
+  assert.equal(t.delayedReviews[0].gender, 'm');
+  advanceDay(t, data);
+  const late = normalizeState(JSON.parse(JSON.stringify(t)), data).reviews.find((r) => r.profile === 'delayed_backlash');
+  assert.deepEqual([late.clientId, late.archetypeId, late.lookSeed, late.mode, late.gender], [who.clientId, who.archetypeId, who.lookSeed, 'inject', 'm']);
+  // The case is gone from the album, yet the face is still the same client
+  const rec = findReviewClientRecord(t, data, late);
+  assert.deepEqual(resolveClientLook({ ...rec, gender: undefined }, data.clients, data.archetypes), resolveClientLook(who, data.clients, data.archetypes));
+  assert.equal(rec.look, undefined);
+
+  const old = createPlayedReviews(38);
+  for (const r of old.reviews) for (const k of ['clientId', 'archetypeId', 'lookSeed', 'mode']) delete r[k];
+  const back = normalizeState(JSON.parse(JSON.stringify(old)), data);
+  assert.ok(back.reviews.every((r) => r.clientId === null && r.lookSeed === null && r.mode === null));
+  back.reviews.forEach((r, i) => assert.equal(findReviewClientRecord(back, data, r), back.album[i]));
+});
+
+test('38. staff cap: 16 people at most, no money or dice spent on a refused hire, and nobody is lost on reload', () => {
+  const s = createAllModesState(38);
+  s.cash = 999999;
+  assert.equal(MAX_STAFF, 16);
+  for (let i = 0; i < MAX_STAFF; i += 1) assert.equal(hireStaff(s, data, 'junior_doc').ok, true);
+  const frozen = structuredClone(s);
+  const refused = hireStaff(s, data, 'junior_doc');
+  assert.equal(refused.ok, false);
+  assert.equal(refused.error, 'STAFF_FULL');
+  assertSafeText(refused.message, 'staff full');
+  assert.deepEqual(s, frozen);
+  for (const role of data.staff.roles) assert.equal(getHireOffer(s, data, role.id).status, 'full');
+  assert.equal(normalizeState(JSON.parse(JSON.stringify(s)), data).staff.length, 16);
+  assert.equal(fireStaff(s, s.staff[0].id).ok, true);
+  assert.equal(getHireOffer(s, data, 'junior_doc').status, 'ready');
+  assert.equal(hireStaff(s, data, 'junior_doc').ok, true);
+});
+
+test('39. receipt cost & profit equal computeCabinetEstimate for every grade and trick set', () => {
+  for (const mode of DIALOGUE_MODES) {
+    const usable = data.supplies.tricks.filter((t) => t.modes.includes(mode)).map((t) => t.id);
+    const sets = [[], ...usable.map((id) => [id]), usable];
+    for (const gradeId of ['counterfeit', 'grey_import', 'clinic_std']) {
+      for (const tricks of sets) {
+        const s = createAllModesState(39);
+        const res = playCase(s, 'cli_office_bride', mode, 80, gradeId, tricks);
+        const est = computeCabinetEstimate(data, { mode, agreedPrice: res.agreedPrice }, { gradeId, tricks });
+        assert.equal(res.effectiveCost, est.effectiveCost, `${mode} ${gradeId} ${tricks}`);
+        assert.equal(res.flatFees, est.flatFees);
+        assert.equal(res.profit, res.revenue - est.effectiveCost);
+        assert.equal(res.costSourceNote, tricks.length ? 'หักสต็อก + ทริก' : 'หักซื้อสต็อกแล้ว');
+        if (mode === 'inject' && gradeId === 'counterfeit' && tricks.join() === 'dilute_saline') assert.equal(res.effectiveCost, 99);
+      }
+    }
+  }
+});
+
+test('40. refund: profit is reduced by the refund and the receipt says so', () => {
+  const s = createAllModesState(40);
+  s.cash = 50000;
+  const res = playCase(s, 'cli_office_bride', 'inject', 10);
+  const before = res.profit;
+  const out = applyExcuse(s, data, 'free_fix_refund');
+  assert.equal(out.ok, true);
+  assert.ok(out.outcome.refundAmount > 0);
+  assert.equal(s.lastResult.profit, before - out.outcome.refundAmount);
+  const ui = readFileSync(resolve(ROOT, 'src/ui.js'), 'utf8');
+  assert.ok(ui.includes("refundPaid ? 'หลังหักทุนและคืนเงิน' : 'รายรับ − ต้นทุน'"));
+});
+
+test('41. rep deals: no title claims a percent other than the real discount; glam_shopper is not forced into sunglasses', () => {
+  for (const deal of data.supplies.repDeals) {
+    const s = createInitialState(41, data);
+    s.dailyRepDeal = { ...deal, bought: false };
+    const offer = getRepDealOffer(s, data);
+    for (const m of offer.title.matchAll(/(\d+)\s*%/g)) assert.equal(Number(m[1]), offer.discountPct, deal.id);
+  }
+  const byId = buildArchetypesById(data.archetypes);
+  let worn = 0;
+  for (let i = 0; i < 2000; i += 1) if (generateLookFromArchetype(byId.glam_shopper, i * 7919 + 1).accessory === 'sunglasses') worn += 1;
+  assert.ok(worn / 2000 > 0.12 && worn / 2000 < 0.32, `glam_shopper sunglasses ${worn / 20}%`);
+  for (const a of Object.values(byId)) assert.equal(new Set(a.nicknamePool).size, a.nicknamePool.length, a.id);
+});
+
+test('42. a save with every list full, new fields included, stays under 60,000 bytes', (t) => {
+  const s = createAllModesState(42);
+  playCase(s, 'cli_office_bride', 'inject', 5, 'counterfeit', ['dilute_saline', 'box_swap']);
+  startConsult(s, data, 'cli_office_bride');
+  // Longest line each list can really hold (only delayed posts add the course name at the end)
+  const longestOf = (list) => list.filter((x) => typeof x === 'string').sort((a, b) => b.length - a.length)[0];
+  const { delayed_backlash: backlash, ...others } = data.reviews.templates;
+  const longestText = longestOf([longestOf(Object.values(others).flat()), `${longestOf(backlash)} (มาตรฐาน (ผ่าตัด))`]);
+  const longestExcuse = longestOf(data.staff.traits.map((x) => x.excuse));
+  const who = { clientId: 'cli_office_bride', archetypeId: 'influencer_date', lookSeed: 4294967295, displayName: s.album[0].displayName, roleLabel: s.album[0].roleLabel, clientName: s.album[0].displayName, gender: 'f' };
+  s.album = Array.from({ length: 30 }, (_, i) => ({ id: `alb_${1000 + i}`, day: 100, ...who, mode: 'incision', stars: 1, faceMood: 'wild_fail', failStyle: 'uneven_brow', legendTitle: 'หน้าผากตึงจนเลิกคิ้วไม่ได้', courseId: 'inj_gold', gradeId: 'economy_near_exp', trickIds: ['dilute_saline', 'box_swap'], score: 100, swapped: false }));
+  s.reviews = Array.from({ length: 40 }, (_, i) => ({ id: `rev_${1000 + i}`, day: 100, profile: 'delayed_backlash', clientName: who.displayName, stars: 1, text: longestText, resolved: false, pinned: false, clientId: who.clientId, archetypeId: who.archetypeId, lookSeed: who.lookSeed, mode: 'incision', gender: 'f' }));
+  s.delayedReviews = Array.from({ length: 30 }, (_, i) => ({ id: `dly_${1000 + i}`, dueDay: 100, ...who, gradeName: 'ของแท้คลินิกมาตรฐาน', courseName: 'มาตรฐาน (ผ่าตัด)', severity: 'medium', mode: 'incision' }));
+  s.pendingReviews = Array.from({ length: 12 }, (_, i) => ({ ...makePending({ id: `pnd_${1000 + i}`, staffExcuse: longestExcuse }), ...who }));
+  s.staff = Array.from({ length: 20 }, (_, i) => ({ id: `stf_${1000 + i}`, name: 'หมอแชมป์', roleId: 'clinic_sales', roleName: data.staff.roles.map((r) => r.name).sort((a, b) => b.length - a.length)[0], slotId: 'f1_s1', roomType: 'incision_room', traitId: 'cheap_swapper', traitName: 'แอบสับของถูก', weeklyWage: 9999 }));
+  const out = normalizeState(JSON.parse(JSON.stringify(s)), data);
+  assert.deepEqual([out.album.length, out.reviews.length, out.delayedReviews.length, out.pendingReviews.length, out.staff.length], [24, 30, 20, 12, 16]);
+  // Names are written once and come back on load
+  const loaded = importSaveCode(exportSaveCode(s), data).state;
+  for (const list of ['album', 'delayedReviews', 'pendingReviews', 'reviews']) assert.deepEqual(loaded[list], out[list], list);
+  const bytes = getSaveByteLength(s);
+  t.diagnostic(`full-cap save ${bytes} bytes`);
+  assert.ok(bytes < 60000, `full-cap save is ${bytes} bytes`);
+
+  // Same lists filled only with the VIP or festive guest who has the longest name and role
+  const hero = [...data.clients.clients].sort((a, b) => (b.name + b.role).length - (a.name + a.role).length)[0];
+  for (const list of [s.album, s.delayedReviews, s.reviews]) {
+    for (const rec of list) {
+      Object.assign(rec, { clientId: hero.id, archetypeId: null, lookSeed: null, clientName: hero.name });
+      delete rec.gender;
+      if (list !== s.reviews) Object.assign(rec, { displayName: hero.name, roleLabel: hero.role });
+    }
+  }
+  const heroBytes = getSaveByteLength(s);
+  t.diagnostic(`full-cap save with the longest names ${heroBytes} bytes`);
+  assert.ok(heroBytes < 60000, `${heroBytes} bytes`);
+  assert.deepEqual(importSaveCode(exportSaveCode(s), data).state.album, normalizeState(s, data).album);
 });

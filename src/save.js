@@ -9,6 +9,8 @@ import {
   SAVE_VERSION,
   GRADE_IDS,
   MODES,
+  MAX_STAFF,
+  MAX_ALBUM,
   createInitialState,
   createEmptyStock,
   safeNum,
@@ -78,8 +80,46 @@ function normalizeIdentityRecord(rec) {
   } else {
     copy.displayName = null;
   }
+  if (!copy.clientName && copy.displayName) copy.clientName = copy.displayName;
   copy.roleLabel = typeof rec.roleLabel === 'string' ? rec.roleLabel : '';
   return copy;
+}
+
+const optionalText = (val) => (typeof val === 'string' && val ? val : null);
+
+function normalizeGender(rec) {
+  return rec?.gender === 'm' || rec?.gender === 'f' ? { gender: rec.gender } : {};
+}
+
+/** Cases saved before v0.2.4 have no course, supply or score. They stay null so the UI can say so. */
+function normalizeAlbumRecord(rec) {
+  const copy = normalizeIdentityRecord(rec);
+  if (!copy) return null;
+  const score = rec.score === null || rec.score === undefined || rec.score === '' ? NaN : Number(rec.score);
+  copy.courseId = optionalText(rec.courseId);
+  copy.gradeId = GRADE_IDS.includes(rec.gradeId) ? rec.gradeId : null;
+  copy.trickIds = Array.isArray(rec.trickIds) ? rec.trickIds.filter(optionalText).slice(0, 8) : null;
+  copy.score = Number.isFinite(score) ? clamp(Math.round(score), 0, 100) : null;
+  copy.swapped = typeof rec.swapped === 'boolean' ? rec.swapped : null;
+  return copy;
+}
+
+function normalizeReviewRecord(rec) {
+  if (!rec || typeof rec !== 'object') return null;
+  const copy = { ...rec };
+  delete copy.look;
+  delete copy.svg;
+  delete copy.gender;
+  return {
+    ...copy,
+    resolved: Boolean(rec.resolved),
+    pinned: Boolean(rec.pinned),
+    clientId: optionalText(rec.clientId),
+    archetypeId: optionalText(rec.archetypeId),
+    lookSeed: normalizeOptionalSeed(rec.lookSeed),
+    mode: MODES.includes(rec.mode) ? rec.mode : null,
+    ...normalizeGender(rec),
+  };
 }
 
 export function normalizeState(raw, data = null) {
@@ -142,7 +182,7 @@ export function normalizeState(raw, data = null) {
     stock,
     mysteryCrates: Array.isArray(raw.mysteryCrates) ? raw.mysteryCrates.slice(0, 12) : [],
     staff: Array.isArray(raw.staff)
-      ? raw.staff.slice(0, 16).map((s, i) => ({
+      ? raw.staff.slice(0, MAX_STAFF).map((s, i) => ({
         id: String(s?.id || `stf_${i}`),
         name: String(s?.name || 'พนักงานคลินิก'),
         roleId: String(s?.roleId || 'junior_doc'),
@@ -157,7 +197,7 @@ export function normalizeState(raw, data = null) {
     pendingReviews: Array.isArray(raw.pendingReviews)
       ? raw.pendingReviews.slice(0, 12).map((p) => normalizeIdentityRecord(p)).filter(Boolean)
       : [],
-    reviews: Array.isArray(raw.reviews) ? raw.reviews.slice(0, 30) : [],
+    reviews: Array.isArray(raw.reviews) ? raw.reviews.slice(0, 30).map((r) => normalizeReviewRecord(r)).filter(Boolean) : [],
     delayedReviews: Array.isArray(raw.delayedReviews)
       ? raw.delayedReviews.slice(0, 20).map((d, i) => ({
         id: String(d?.id || `dly_${i}`),
@@ -171,10 +211,12 @@ export function normalizeState(raw, data = null) {
         gradeName: String(d?.gradeName || 'ของหิ้ว'),
         courseName: String(d?.courseName || 'คอร์สคลินิก'),
         severity: d?.severity === 'high' ? 'high' : 'medium',
+        mode: MODES.includes(d?.mode) ? d.mode : null,
+        ...normalizeGender(d),
       }))
       : [],
     album: Array.isArray(raw.album)
-      ? raw.album.slice(0, 24).map((a) => normalizeIdentityRecord(a)).filter(Boolean)
+      ? raw.album.slice(0, MAX_ALBUM).map((a) => normalizeAlbumRecord(a)).filter(Boolean)
       : [],
     recentSpawnKeys: Array.isArray(raw.recentSpawnKeys)
       ? raw.recentSpawnKeys.map(String).filter(Boolean).slice(-8)
@@ -206,6 +248,18 @@ export function normalizeState(raw, data = null) {
 
 export function serializeState(state) {
   const clean = normalizeState(state);
+  // Write only what says something in the long lists. normalizeState puts every dropped field back on load.
+  for (const rec of [...clean.album, ...clean.delayedReviews, ...clean.pendingReviews, ...clean.reviews]) {
+    if (rec.displayName && rec.clientName === rec.displayName) delete rec.clientName;
+    for (const key of ['archetypeId', 'lookSeed']) if (rec[key] === null) delete rec[key];
+  }
+  for (const rec of clean.album) {
+    for (const key of ['courseId', 'gradeId', 'trickIds', 'score', 'swapped']) if (rec[key] === null) delete rec[key];
+  }
+  for (const rec of clean.reviews) {
+    for (const key of ['clientId', 'mode']) if (rec[key] === null) delete rec[key];
+    for (const key of ['resolved', 'pinned']) if (rec[key] === false) delete rec[key];
+  }
   return JSON.stringify(clean);
 }
 

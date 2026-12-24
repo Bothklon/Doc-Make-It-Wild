@@ -20,7 +20,7 @@ import {
 
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
-export const GAME_VERSION = '0.2.3';
+export const GAME_VERSION = '0.2.4';
 export const SAVE_VERSION = 1;
 
 export const GRADE_IDS = Object.freeze([
@@ -33,6 +33,10 @@ export const GRADE_IDS = Object.freeze([
 ]);
 
 export const MODES = Object.freeze(['inject', 'incision', 'surgery']);
+
+/** Same cap as the save file, so nobody who was paid for can disappear on reload. */
+export const MAX_STAFF = 16;
+export const MAX_ALBUM = 24;
 
 export const CHRISTMAS_BONUS_CASH = 3500;
 export const CHRISTMAS_BONUS_REP = 0.5;
@@ -1229,6 +1233,28 @@ export function resolveCourseDisplayLabel(data, { courseId = null, courseName = 
   return `มาตรฐาน (${modeTh})`;
 }
 
+/** Pure helper: says what the cost on the receipt is made of. Any trick changes it, by a discount or by a flat fee. */
+export function getCostSourceNote(trickIds) {
+  return Array.isArray(trickIds) && trickIds.length > 0 ? 'หักสต็อก + ทริก' : 'หักซื้อสต็อกแล้ว';
+}
+
+/** Short link from a post to its speaker. Never holds a look object, SVG or text. */
+function speakerRef(record, mode) {
+  return {
+    clientId: record?.clientId || null,
+    archetypeId: record?.archetypeId || null,
+    lookSeed: record?.lookSeed ?? null,
+    mode: MODES.includes(mode) ? mode : null,
+    ...genderField(record),
+  };
+}
+
+function pushAlbumRecord(state, record) {
+  state.album = Array.isArray(state.album) ? state.album : [];
+  state.album.unshift(record);
+  if (state.album.length > MAX_ALBUM) state.album.length = MAX_ALBUM;
+}
+
 /** Pure helper: returns mode-matched visual failStyle so inject never gets crooked_nose, etc. */
 export function resolveModeFailStyle(mode, state = null) {
   const safeMode = MODES.includes(mode) ? mode : 'inject';
@@ -1372,8 +1398,17 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
   const displayName = activeCase.displayName || client?.name || 'ลูกค้าคลินิก';
   const roleLabel = activeCase.roleLabel || client?.role || '';
 
+  const expectedGrade = safeNum(activeCase.expectedGrade, 4);
+  const trickIds = Array.isArray(loadout.trickIds) ? loadout.trickIds : [];
+  const isSwappedDown = Boolean(
+    loadout.openedMystery
+    || safeNum(loadout.gradeNum, 4) < expectedGrade
+    || safeNum(loadout.gradeNum, 4) <= 2
+    || trickIds.length > 0
+  );
+
   // Record in album (capped to keep save JSON compact — never store SVG or look object)
-  state.album.unshift({
+  pushAlbumRecord(state, {
     id: nextId(state, 'alb'),
     day: state.day,
     clientId: activeCase.clientId,
@@ -1387,9 +1422,13 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
     faceMood,
     failStyle,
     legendTitle,
+    courseId: activeCase.courseId || null,
+    gradeId: loadout.gradeId || 'clinic_std',
+    trickIds: [...trickIds],
+    score: finalScore,
+    swapped: isSwappedDown,
     ...genderField(activeCase),
   });
-  if (state.album.length > 24) state.album.length = 24;
 
   // Immediate review card
   const profile = client?.festive && stars >= 4
@@ -1411,6 +1450,7 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
     text: reviewText,
     resolved: false,
     pinned: false,
+    ...speakerRef(activeCase, safeMode),
   });
   if (state.reviews.length > 30) state.reviews.length = 30;
 
@@ -1430,6 +1470,7 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
       gradeName: loadout.gradeName,
       courseName: resolvedCourseLabel,
       severity: loadout.gradeNum <= 2 ? 'high' : 'medium',
+      mode: safeMode,
       ...genderField(activeCase),
     });
     delayedScheduled = true;
@@ -1460,17 +1501,7 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
     }
   }
 
-  const expectedGrade = safeNum(activeCase.expectedGrade, 4);
-  const trickIds = Array.isArray(loadout.trickIds) ? loadout.trickIds : [];
-  const isSwappedDown = Boolean(
-    loadout.openedMystery
-    || safeNum(loadout.gradeNum, 4) < expectedGrade
-    || safeNum(loadout.gradeNum, 4) <= 2
-    || trickIds.length > 0
-  );
-  const costSourceNote = flatFees > 0
-    ? `หักสต็อก + ทริกสด ${flatFees.toLocaleString('th-TH')} บ.`
-    : 'หักตอนซื้อสต็อกแล้ว';
+  const costSourceNote = getCostSourceNote(trickIds);
 
   const result = {
     caseId: activeCase.caseId,
@@ -1620,7 +1651,12 @@ export function getStaffOverview(state) {
   };
 }
 
-/** Mirrors the checks of hireStaff (room first, then cash) without touching state. */
+/** The team cap counts every role together. */
+export function isStaffFull(state) {
+  return (state?.staff || []).length >= MAX_STAFF;
+}
+
+/** Mirrors the checks of hireStaff (full team, then room, then cash) without touching state. */
 export function getHireOffer(state, data, roleId) {
   const role = (data?.staff?.roles || []).find((r) => r.id === roleId);
   if (!role) return null;
@@ -1636,7 +1672,7 @@ export function getHireOffer(state, data, roleId) {
   };
   return {
     roleId,
-    status: !hasRoom ? 'locked' : (shortBy > 0 ? 'no_cash' : 'ready'),
+    status: isStaffFull(state) ? 'full' : !hasRoom ? 'locked' : (shortBy > 0 ? 'no_cash' : 'ready'),
     requiredRooms: role.assignedRoomTypes.map((t) => String(data?.buildings?.roomTypes?.[t]?.shortName || '').replace(/^ห้อง/u, '')).filter(Boolean),
     hireCost,
     shortBy,
@@ -1689,6 +1725,9 @@ export function getPendingReviewPreview(state, item) {
 export function hireStaff(state, data, roleId, slotId = null, forcedTraitId = null) {
   const role = (data?.staff?.roles || []).find((r) => r.id === roleId);
   if (!role) return { ok: false, error: 'ROLE_NOT_FOUND' };
+  if (isStaffFull(state)) {
+    return { ok: false, error: 'STAFF_FULL', message: `ทีมเต็มแล้ว ${MAX_STAFF}/${MAX_STAFF} คน ต้องให้ใครออกก่อนถึงจะจ้างเพิ่มได้` };
+  }
 
   const allSlots = getAllSlots(state);
   let targetSlot = slotId
@@ -1805,6 +1844,38 @@ export function generateStaffPendingWork(state, data) {
   return created;
 }
 
+/** Staff may save a fail look from another mode, so the album keeps only one that fits this mode. */
+function recordStaffCaseInAlbum(state, item) {
+  const mode = MODES.includes(item.mode) ? item.mode : 'inject';
+  const stars = clamp(Math.round(safeNum(item.stars, 3)), 1, 5);
+  let failStyle = null;
+  if (stars <= 2) {
+    failStyle = mode === 'inject' && item.failStyle === 'stiff_smile' ? 'stiff_smile' : resolveModeFailStyle(mode);
+  }
+  const displayName = item.displayName || item.clientName || 'ลูกค้าคลินิก';
+  pushAlbumRecord(state, {
+    id: `alb_p${recordSeq(item.id) || 0}`,
+    day: state.day,
+    clientId: item.clientId || null,
+    archetypeId: item.archetypeId || null,
+    lookSeed: item.lookSeed ?? null,
+    displayName,
+    roleLabel: item.roleLabel || '',
+    clientName: displayName,
+    mode,
+    stars,
+    faceMood: stars >= 4 ? 'glow' : stars === 3 ? 'ok' : 'wild_fail',
+    failStyle,
+    legendTitle: resolveResultTitle(mode, stars, failStyle, 0),
+    courseId: item.courseId || null,
+    gradeId: GRADE_IDS.includes(item.usedGradeId) ? item.usedGradeId : null,
+    trickIds: [],
+    score: Number.isFinite(Number(item.score ?? NaN)) ? Math.round(Number(item.score)) : null,
+    swapped: Boolean(item.swappedByStaff),
+    ...genderField(item),
+  });
+}
+
 export function approvePendingReview(state, data, pendingId) {
   const idx = (state.pendingReviews || []).findIndex((p) => p.id === pendingId);
   if (idx < 0) return { ok: false, error: 'PENDING_NOT_FOUND' };
@@ -1834,8 +1905,11 @@ export function approvePendingReview(state, data, pendingId) {
       gradeName: item.usedGradeName,
       courseName: item.courseName,
       severity: 'medium',
+      mode: MODES.includes(item.mode) ? item.mode : null,
+      ...genderField(item),
     });
   }
+  recordStaffCaseInAlbum(state, item);
   return { ok: true, item, profit };
 }
 
@@ -1902,6 +1976,7 @@ export function excusePendingReview(state, data, pendingId, excuseId = 'free_fix
   const net = Math.max(0, item.agreedPrice - item.effectiveCost - refund);
   state.cash = Math.round(state.cash + net);
   state.pageRisk = clamp(state.pageRisk - 2, 0, 100);
+  recordStaffCaseInAlbum(state, item);
   return { ok: true, item, excuseId, net };
 }
 
@@ -1942,6 +2017,7 @@ export function advanceDay(state, data) {
       text: txt,
       resolved: false,
       pinned: false,
+      ...speakerRef(d, d.mode),
     });
     state.pageRisk = clamp(state.pageRisk + (d.severity === 'high' ? 12 : 7), 0, 100);
     state.reputation = Number(clamp(state.reputation - 0.15, 1.0, 5.0).toFixed(2));
@@ -2194,7 +2270,7 @@ export function getReviewsOverview(state, data) {
   };
 }
 
-/** Album records keep no course or supply. Only the newest one can be read back, from lastResult. */
+/** Older saves kept no course or supply in the album. Only their newest case can be read back, from lastResult. */
 function getStoredCaseDetail(state, record) {
   const res = state?.lastResult;
   if (!res || !record || state.album?.[0] !== record) return null;
@@ -2206,10 +2282,15 @@ export function getAlbumView(state, data, record) {
   const mode = MODES.includes(record?.mode) ? record.mode : null;
   const stars = clamp(Math.round(safeNum(record?.stars, 0)), 0, 5);
   const client = getClientById(data, record?.clientId);
-  const detail = getStoredCaseDetail(state, record);
+  const stored = getStoredCaseDetail(state, record);
+  const courseId = record?.courseId || stored?.courseId || null;
+  const hasCourse = (data?.treatments?.courses || []).some((c) => c.id === courseId);
+  const gradeId = record?.gradeId || stored?.gradeId || null;
+  const score = record?.score ?? stored?.score ?? null;
+  const swapped = record?.swapped ?? stored?.isSwappedDown ?? null;
   const knownTitles = mode ? Object.values(RESULT_TITLES_BY_MODE[mode]).flat() : [];
   const fullName = String(record?.displayName || record?.clientName || client?.name || 'ลูกค้าคลินิก');
-  const grade = detail?.gradeId ? getGradeSpec(data, detail.gradeId) : null;
+  const grade = GRADE_IDS.includes(gradeId) ? getGradeSpec(data, gradeId) : null;
   return {
     mode,
     modeLabel: mode ? MODE_LABELS_TH[mode] : '',
@@ -2224,23 +2305,44 @@ export function getAlbumView(state, data, record) {
     day: Math.max(1, Math.floor(safeNum(record?.day, 1))),
     isVip: isVipRecord(data, record),
     isFestive: isFestiveRecord(data, record),
-    swapped: detail ? Boolean(detail.isSwappedDown) : null,
-    courseName: detail ? resolveCourseDisplayLabel(data, detail) : '',
-    supply: grade ? { gradeId: detail.gradeId, name: String(detail.gradeName || grade.name) } : null,
-    score: detail && Number.isFinite(Number(detail.score)) ? Math.round(Number(detail.score)) : null,
+    swapped: swapped === null ? null : Boolean(swapped),
+    courseName: hasCourse || stored ? resolveCourseDisplayLabel(data, { courseId, courseName: stored?.courseName, mode }) : '',
+    supply: grade ? { gradeId, name: String(grade.name) } : null,
+    score: score !== null && Number.isFinite(Number(score)) ? Math.round(Number(score)) : null,
   };
 }
 
 const recordSeq = (id) => Number(/_(\d+)$/.exec(String(id || ''))?.[1] ?? NaN);
 
 /**
- * Finds whose post this is. completeProcedure() writes the album record and its review with back-to-back ids.
- * A follow-up post only keeps a name, so it needs one single match by name, mode, and the 3-7 day delay.
+ * Finds whose post this is. New posts carry a short speaker link, so it is used first.
+ * Posts from older saves have none: completeProcedure() writes the album record and its review with back-to-back ids.
+ * An old follow-up post only keeps a name, so it needs one single match by name, mode, and the 3-7 day delay.
  * Returns null when the save does not say, so the UI never shows a made-up face.
  */
 export function findReviewClientRecord(state, data, item) {
   const name = String(item?.clientName || '');
   if (!name) return null;
+  if (item.clientId) {
+    const isDelayed = getReviewActionProfile(item) === 'delayed_backlash';
+    const linked = (state?.album || []).find((a) => a
+      && a.clientId === item.clientId
+      && (a.archetypeId ?? null) === (item.archetypeId ?? null)
+      && (a.lookSeed ?? null) === (item.lookSeed ?? null)
+      && (!item.mode || a.mode === item.mode)
+      && (isDelayed
+        ? item.day - a.day >= 3 && item.day - a.day <= 7
+        : recordSeq(a.id) + 1 === recordSeq(item.id)));
+    return linked || {
+      clientId: item.clientId,
+      archetypeId: item.archetypeId ?? null,
+      lookSeed: item.lookSeed ?? null,
+      displayName: name,
+      roleLabel: getClientById(data, item.clientId)?.role || '',
+      mode: MODES.includes(item.mode) ? item.mode : null,
+      ...genderField(item),
+    };
+  }
   const nameOf = (a) => a?.displayName || a?.clientName;
   const album = (state?.album || []).filter((a) => a && nameOf(a) === name);
   if (getReviewActionProfile(item) === 'delayed_backlash') {

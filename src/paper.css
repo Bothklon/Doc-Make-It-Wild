@@ -1392,13 +1392,13 @@ body {
 }
 
 .toast-pill.no-dock.in-consult {
-  top: 148px;
+  top: 146px;
   bottom: auto;
   left: 14px;
   right: 14px;
-  padding: 6px 10px;
+  padding: 1px 10px;
   font-size: 12px;
-  line-height: 1.45;
+  line-height: 1.55;
   pointer-events: none;
   z-index: 25;
 }
@@ -2006,6 +2006,12 @@ body {
   white-space: normal;
   overflow: visible;
   text-overflow: clip;
+}
+
+.effect-line,
+.result-note-line,
+.staff-btn-line {
+  display: block;
 }
 
 .supply-mystery-card {
@@ -3575,11 +3581,6 @@ body {
   color: var(--ink-muted);
 }
 
-.stock-card-effect span {
-  display: inline-block;
-  white-space: pre-wrap;
-}
-
 .stock-buy-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -4134,12 +4135,7 @@ body {
   white-space: nowrap;
 }
 
-.staff-phrase {
-  display: inline-block;
-  white-space: pre-wrap;
-}
-
-/* Tab: Reviews & Album (v0.2.3) — borderless flat papercut cards */
+/* Tab: Reviews & Album (v0.2.4) — borderless flat papercut cards */
 .scene-root.reviews-mode {
   padding: 8px 10px 16px;
   overflow-y: auto;
