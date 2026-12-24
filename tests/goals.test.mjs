@@ -7,7 +7,7 @@ import * as G from '../src/goals.js';
 
 const data = await loadDataInNode();
 const reload = (s) => normalizeState(JSON.parse(JSON.stringify(s)), data);
-const ORDER = ['mask_room', 'incision_room', 'laser_room', 'stairs_f2', 'surgery_room', 'whiten_room', 'photo_studio', 'stairs_f3'];
+const ORDER = ['mask_room', 'incision_room', 'laser_room', 'stairs_f2', 'surgery_room', 'whiten_room', 'lift_room', 'photo_studio', 'stairs_f3'];
 
 function clinic(seed = 7) {
   const s = createInitialState(seed, data);
@@ -83,7 +83,7 @@ test('goals 3. requests come one at a time, in order, and the same person return
     const { consult } = startConsult(s, data);
     assert.equal(consult.askId, id);
     for (const k of ['clientId', 'archetypeId', 'lookSeed', 'displayName']) assert.equal(consult[k], who[k], `${id}.${k}`);
-    if (['mask_room', 'incision_room', 'laser_room', 'surgery_room', 'whiten_room'].includes(id)) assert.equal(`${consult.mode}_room`, id);
+    if (['mask_room', 'incision_room', 'laser_room', 'surgery_room', 'whiten_room', 'lift_room'].includes(id)) assert.equal(`${consult.mode}_room`, id);
     assert.equal(consult.lastReply, formatClientLine(data, consult, visitor.back));
     rejectClient(s);
     assert.equal(G.getVisitor(s, data), null, 'one a day');

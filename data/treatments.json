@@ -205,6 +205,39 @@
       "expectedGrade": 5,
       "expectedStars": 4.4,
       "desc": "ลูกค้าส่องกระจกนับทีละซี่ สีไม่เท่ากันมีเรื่อง"
+    },
+    {
+      "id": "lft_promo",
+      "mode": "lift",
+      "tier": "promo",
+      "name": "คอร์สโปรไฟไหม้ · ยกหน้าด่วนก่อนรูดบัตร",
+      "shortName": "โปรไฟไหม้ (ยกกระชับ)",
+      "price": 3800,
+      "expectedGrade": 3,
+      "expectedStars": 3,
+      "desc": "ราคาเบา ๆ แต่ดึงเพลินเมื่อไรลูกค้ายิ้มค้างกลับบ้าน"
+    },
+    {
+      "id": "lft_std",
+      "mode": "lift",
+      "tier": "standard",
+      "name": "คอร์สมาตรฐาน · ยกกระชับหน้าตื่นนอน",
+      "shortName": "มาตรฐาน (ยกกระชับ)",
+      "price": 7000,
+      "expectedGrade": 4,
+      "expectedStars": 3.8,
+      "desc": "งานขายดีของห้องยกกระชับ คาดหวังเทปแท้"
+    },
+    {
+      "id": "lft_gold",
+      "mode": "lift",
+      "tier": "gold_vip",
+      "name": "คอร์สกล่องทองพรีเมียม · ยกสู้แรงโน้มถ่วง",
+      "shortName": "กล่องทอง (ยกกระชับ)",
+      "price": 12000,
+      "expectedGrade": 5,
+      "expectedStars": 4.4,
+      "desc": "ลูกค้าเอาไม้บรรทัดมาวัดเอง สองข้างต้องเท่ากัน"
     }
   ],
   "pitchStyles": [

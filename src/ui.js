@@ -110,6 +110,7 @@ import { createTreatmentBackdropSvg, createTreatmentBibSvg } from './treatment-s
 import { LASER_SPOTS, createLaserSpot, createLaserResultFaceSvg, createLaserHeadIconSvg } from './laser-svg.js';
 import { createMaskResultFaceSvg, createMaskIconSvg } from './mask-svg.js';
 import { createWhitenResultFaceSvg, createWhitenIconSvg } from './whiten-svg.js';
+import { createLiftResultFaceSvg, createLiftIconSvg } from './lift-svg.js';
 import { mountMinigame, getActiveRafCount } from './minigames.js';
 import { GUIDE_SECTIONS } from './guide.js';
 import {
@@ -128,10 +129,11 @@ import {
   settleGoals,
 } from './goals.js';
 
-/** Stock icon of one grade. Laser heads, mask jars and tooth gel have their own packs instead of boxes. */
+/** Stock icon of one grade. Laser heads, mask jars, tooth gel and tape have their own packs instead of boxes. */
 function createSupplyIcon(gradeId, opts, mode) {
   if (mode === 'mask') return createMaskIconSvg(gradeId, opts);
   if (mode === 'whiten') return createWhitenIconSvg(gradeId, opts);
+  if (mode === 'lift') return createLiftIconSvg(gradeId, opts);
   return mode === 'laser' ? createLaserHeadIconSvg(gradeId, opts) : createSupplyBoxSvg(gradeId, opts);
 }
 
@@ -145,6 +147,9 @@ function createCaseFace(look, opts) {
   }
   if (opts.procedureMode === 'whiten' && opts.mode !== 'before') {
     return createWhitenResultFaceSvg(look, { result, compact: Boolean(opts.compact) });
+  }
+  if (opts.procedureMode === 'lift' && opts.mode !== 'before') {
+    return createLiftResultFaceSvg(look, { result, compact: Boolean(opts.compact) });
   }
   if (opts.procedureMode !== 'laser') return createFaceSvg(look, opts);
   if (opts.mode === 'before') {
@@ -1216,7 +1221,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     nextClientWalksIn = false;
     const still = new Set((state.pendingReviews || []).map((p) => p.id));
     const wasShown = new Set(Object.values(before || {}).map((p) => p.id));
-    const colors = { inject: '#69C7AE', incision: '#8FB1F0', surgery: '#5CC3E0', laser: '#B9A6E6', mask: '#C2D67E', whiten: '#E3C3A8' };
+    const colors = { inject: '#69C7AE', incision: '#8FB1F0', surgery: '#5CC3E0', laser: '#B9A6E6', mask: '#C2D67E', whiten: '#E3C3A8', lift: '#EE9C93' };
     const visit = (kind, slotId, item) => ({ kind, slotId, look: lookOfClient(item), color: colors[item.mode], label: MODE_LABELS_TH[item.mode] });
     const visits = [];
     if (before) {
@@ -3139,6 +3144,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     laser_room: 'โหมดเลเซอร์ · Lv.3 ปลดล็อกสูตรลับ',
     mask_room: 'โหมดมาสก์ · Lv.3 ปลดล็อกสูตรลับ',
     whiten_room: 'โหมดฟอกฟัน · Lv.3 ปลดล็อกสูตรลับ',
+    lift_room: 'โหมดยกกระชับ · Lv.3 ปลดล็อกสูตรลับ',
     stairs_f2: 'เปิดชั้น 2 เพิ่มอีก 6 ช่องห้อง',
     stairs_f3: 'เปิดชั้น 3 เพิ่มอีก 6 ช่องห้อง',
     pr_office: 'ลดเพจแฉรายวัน · จ้างแอดมิน PR',
@@ -3545,7 +3551,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
           finish(`ปล่อยผ่านแล้ว รับเงิน ${fmtMoney(Math.max(0, r.profit))}`);
         }),
         decision('fix', 'is-fix', 'ลงมือแก้เอง', [
-          { inject: 'ฉีดใหม่เอง', incision: 'ลงมีดแก้เอง', surgery: 'ผ่าตัดแก้เอง', laser: 'ยิงเลเซอร์แก้เอง', mask: 'มาสก์แก้เอง', whiten: 'ฟอกฟันแก้เอง' }[mode],
+          { inject: 'ฉีดใหม่เอง', incision: 'ลงมีดแก้เอง', surgery: 'ผ่าตัดแก้เอง', laser: 'ยิงเลเซอร์แก้เอง', mask: 'มาสก์แก้เอง', whiten: 'ฟอกฟันแก้เอง', lift: 'ยกกระชับแก้เอง' }[mode],
           `รับ ${fmtMoney(preview.fix.cash)}`,
           `4 ดาวขึ้นไป +${fmtMoney(preview.fix.bonus)}`,
         ], () => {
@@ -3875,7 +3881,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
         const gradeId = opts.gradeId || 'clinic_std';
         const gradeSpec = getGradeSpec(data, gradeId) || getGradeSpec(data, 'clinic_std');
         const client = getClientById(data, clientId);
-        const courseMap = { inject: 'inj_std', incision: 'inc_std', surgery: 'sur_std', laser: 'las_std', mask: 'msk_std', whiten: 'wht_std' };
+        const courseMap = { inject: 'inj_std', incision: 'inc_std', surgery: 'sur_std', laser: 'las_std', mask: 'msk_std', whiten: 'wht_std', lift: 'lft_std' };
         const courseId = opts.courseId || courseMap[mode] || 'inj_std';
         const course = (data?.treatments?.courses || []).find((c) => c.id === courseId)
           || (data?.treatments?.courses || []).find((c) => c.mode === mode)
@@ -3926,7 +3932,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
         const client = getClientById(data, clientId);
         const stars = Number.isFinite(Number(opts.stars)) ? Number(opts.stars) : 2;
         const score = Number.isFinite(Number(opts.score)) ? Number(opts.score) : (stars >= 5 ? 94 : stars === 4 ? 82 : stars === 3 ? 62 : 38);
-        const courseMap = { inject: 'inj_gold', incision: 'inc_std', surgery: 'sur_std', laser: 'las_std', mask: 'msk_std', whiten: 'wht_std' };
+        const courseMap = { inject: 'inj_gold', incision: 'inc_std', surgery: 'sur_std', laser: 'las_std', mask: 'msk_std', whiten: 'wht_std', lift: 'lft_std' };
         const courseId = opts.courseId || courseMap[mode] || 'inj_gold';
         const course = (data?.treatments?.courses || []).find((c) => c.id === courseId)
           || (data?.treatments?.courses || []).find((c) => c.mode === mode)
@@ -3941,7 +3947,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
         const vipTip = client?.tier === 'vip' && stars >= 4 ? 1200 : (stars === 5 ? 450 : 0);
         const revenue = agreedPrice + vipTip;
         const failStyle = stars <= 2
-          ? (opts.failStyle || (mode === 'surgery' ? 'crooked_nose' : mode === 'incision' ? 'uneven_brow' : mode === 'laser' ? 'shrimp_goggles' : mode === 'mask' ? 'brow_off' : mode === 'whiten' ? 'flash_teeth' : 'one_cheek'))
+          ? (opts.failStyle || (mode === 'surgery' ? 'crooked_nose' : mode === 'incision' ? 'uneven_brow' : mode === 'laser' ? 'shrimp_goggles' : mode === 'mask' ? 'brow_off' : mode === 'whiten' ? 'flash_teeth' : mode === 'lift' ? 'over_tight' : 'one_cheek'))
           : null;
         const faceMood = stars >= 4 ? 'glow' : (stars === 3 ? 'ok' : 'wild_fail');
         const expectedGrade = course?.expectedGrade || 4;

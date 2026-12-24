@@ -14,6 +14,7 @@ import {
   scoreLaserRub,
   scoreMaskSpread,
   scoreWhitenGlow,
+  scoreLiftPull,
   clamp,
 } from './engine.js';
 import {
@@ -44,6 +45,16 @@ import {
   setWhitenShade,
   createWhitenFlash,
 } from './whiten-svg.js';
+import {
+  LIFT_TABS,
+  createLiftTape,
+  setLiftPull,
+  setLiftStuck,
+  createLiftGauge,
+  setLiftTension,
+  setLiftPartner,
+  createLiftSnap,
+} from './lift-svg.js';
 import { MODE_LABELS_TH } from './dialogue.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -1420,6 +1431,201 @@ export function mountMinigame(container, {
 
     svg.addEventListener('pointerdown', onDown);
     cleanups.push(() => svg.removeEventListener('pointerdown', onDown));
+    addWindowListener('pointerup', onUpOrCancel);
+    addWindowListener('pointercancel', onUpOrCancel);
+    addWindowListener('blur', onInterrupt);
+    addWindowListener('pagehide', onInterrupt);
+    const onVis = () => { if (document.hidden) onInterrupt(); };
+    document.addEventListener('visibilitychange', onVis);
+    cleanups.push(() => document.removeEventListener('visibilitychange', onVis));
+  }
+
+  /* ---------------- MODE 7: LIFT (Drag each tape up and out, let go while the gauge is green, match both sides) ---------------- */
+  else if (mode === 'lift') {
+    // Better tape gives a wider green zone and creeps less. A nurse widens corridorScale, so she helps here too.
+    const ease = clamp(Number(loadout.corridorScale) || 1, 0.6, 1.35);
+    const green = [0.75 - 0.1 * ease, 0.75 + 0.1 * ease];
+    const wobble = clamp(Number(loadout.jitter) || 0, 0, 0.6);
+    const FULL_PULL = 66; // svg units of drag from resting to the end of the gauge
+    const pulls = LIFT_TABS.map((t) => ({ ...t, tape: createLiftTape(t, loadout.gradeId || 'clinic_std'), hold: 0, done: false }));
+    const partnerOf = (p) => pulls.find((q) => q.pair === p.pair && q !== p);
+    const gauge = createLiftGauge(green);
+    const total = pulls.length;
+
+    let pointerId = null;
+    let held = null;
+    let grabbed = null;
+    let drag = 0;
+    let tension = 0;
+    let creep = 0;
+    let heldFor = 0;
+    let lastNow = 0;
+    let rung = false;
+    let ending = false;
+    let shownStatus = '';
+
+    const say = (text) => {
+      if (text === shownStatus) return;
+      shownStatus = text;
+      setStatus(text);
+    };
+    const doneCount = () => pulls.filter((p) => p.done).length;
+    const showProgress = () => setProgress((doneCount() / total) * 100, `ยกแล้ว ${doneCount()}/${total} จุด`);
+    // Within 0.08 the eye cannot tell the two sides apart
+    const leanOf = (p) => clamp((Math.abs(p.hold - partnerOf(p).hold) - 0.08) / 0.3, 0, 1);
+
+    const endWith = (overPulled, wait) => {
+      if (ending) return;
+      ending = true;
+      pointerId = null;
+      held = null;
+      activePointers.clear();
+      const share = (fn) => pulls.reduce((sum, p) => sum + fn(p), 0) / total;
+      const uneven = overPulled ? 1 : share(leanOf);
+      const result = scoreLiftPull({
+        lifted: share((p) => (p.done ? 1 - clamp((p.hold - green[1]) / (1 - green[1]), 0, 1) * 0.9 : 0)),
+        uneven,
+        overPulled,
+      }, { scoreBonus });
+      if (overPulled) {
+        svg.insertBefore(createLiftSnap(), gauge);
+        if (onSound) onSound('browOff');
+        say('ตึงเกิน! ยิ้มค้างไปแล้ว');
+        setExpr('awkward');
+      } else {
+        say(uneven > 0.25 ? 'เสร็จแล้ว สองข้างยังไม่ค่อยเท่ากัน' : 'ยกเท่ากันสองข้าง กำลังเช็กผล...');
+        setExpr('happy');
+      }
+      transitionTimer = setTimeout(() => {
+        transitionTimer = null;
+        complete(result);
+      }, wait);
+    };
+
+    svg.append(...pulls.map((p) => p.tape), gauge);
+    setLiftTension(gauge, 0);
+    setLiftPartner(gauge, null);
+    say('จับเทปแล้วลากขึ้น ปล่อยตอนเกจเขียว');
+    showProgress();
+
+    const loop = (now) => {
+      const dt = Math.min(0.05, Math.max(0, (now - (lastNow || now)) / 1000));
+      lastNow = now;
+      if (ending || !held) return false;
+      heldFor += dt;
+      // Held tape keeps creeping, so waiting in the green is not free. The rate limit forgives a fast swipe.
+      if (drag > 0.2) creep += (dt * (0.045 + wobble * 0.08)) / ease;
+      const want = drag <= 0.02 ? 0 : drag + creep + wobble * 0.05 * Math.sin(heldFor * 9);
+      const step = 1.3 * dt;
+      tension = clamp(tension + clamp(want - tension, -step * 2, step), 0, 1);
+      setLiftPull(held.tape, tension);
+      setLiftTension(gauge, tension);
+      if (tension >= 1) {
+        endWith(true, 950);
+        return false;
+      }
+      if (tension > green[1]) {
+        say('ตึงไปแล้ว ผ่อนลงหน่อย!');
+        setExpr('awkward');
+        if (onSound) onSound('hot');
+      } else if (tension >= green[0]) {
+        say(partnerOf(held).done ? 'เขียวแล้ว! ปล่อยให้ตรงขีดอีกข้าง' : 'เขียวแล้ว! ปล่อยนิ้วเลย');
+        setExpr('neutral');
+        if (!rung && onSound) onSound('ready');
+        rung = true;
+      } else {
+        say('ลากขึ้นอีก รอเกจเขียว');
+        setExpr('neutral');
+      }
+      return true;
+    };
+
+    const onDown = (e) => {
+      if (finished || destroyed || ending || pointerId !== null) return;
+      const at = getSvgPoint(svg, e.clientX, e.clientY);
+      const near = pulls
+        .map((p) => ({ p, d: Math.hypot(at.x - p.x - p.dx * 9, at.y - p.y - p.dy * 9) }))
+        .filter(({ d }) => d <= 19)
+        .sort((a, b) => a.p.done - b.p.done || a.d - b.d)[0];
+      if (!near) return;
+      if (near.p.done) {
+        say('จุดนี้ติดแล้ว เลือกเทปที่ยังไม่ได้ดึง');
+        return;
+      }
+      activePointers.add(e.pointerId);
+      pointerId = e.pointerId;
+      held = near.p;
+      grabbed = at;
+      drag = 0;
+      tension = 0;
+      creep = 0;
+      heldFor = 0;
+      lastNow = 0;
+      rung = false;
+      const mate = partnerOf(held);
+      setLiftPartner(gauge, mate.done ? mate.hold : null);
+      setLiftTension(gauge, 0);
+      if (!rafId) startRaf(loop);
+    };
+
+    const onMove = (e) => {
+      if (!held || e.pointerId !== pointerId) return;
+      const at = getSvgPoint(svg, e.clientX, e.clientY);
+      drag = Math.max(0, ((at.x - grabbed.x) * held.dx + (at.y - grabbed.y) * held.dy) / FULL_PULL);
+    };
+
+    const slideBack = (p) => {
+      setLiftPull(p.tape, 0);
+      setLiftTension(gauge, 0);
+    };
+
+    const release = () => {
+      const p = held;
+      pointerId = null;
+      held = null;
+      if (!p || ending) return;
+      if (tension < green[0]) {
+        slideBack(p);
+        say(tension < 0.12 ? 'จับเทปแล้วลากขึ้น ปล่อยตอนเกจเขียว' : 'ยังหย่อนอยู่ ลองดึงใหม่');
+        setExpr('neutral');
+        return;
+      }
+      p.hold = tension;
+      p.done = true;
+      setLiftStuck(p.tape, tension);
+      const over = tension > green[1];
+      const mate = partnerOf(p);
+      const lean = mate.done && leanOf(p) > 0.25;
+      if (onSound) onSound(over || lean ? 'oops' : 'perfect');
+      setExpr(over ? 'awkward' : 'happy');
+      showProgress();
+      setLiftPartner(gauge, mate.done ? null : tension);
+      if (doneCount() === total) endWith(false, 620);
+      else if (!mate.done) say(over ? 'ตึงไปนิด ดึงอีกข้างให้ตรงขีดนะ' : 'ติดแล้ว ดึงอีกข้างให้ตรงขีด');
+      else say(lean ? 'สองข้างต่างกันนิด ไปคู่ต่อไป' : 'เท่ากันพอดี ไปคู่ต่อไป');
+    };
+
+    const onUpOrCancel = (e) => {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.delete(e.pointerId);
+      if (pointerId === e.pointerId) release();
+    };
+
+    // Leaving the game lets go of the tape without sticking it; the ending timer stays alive so a finished case still pays out
+    const onInterrupt = () => {
+      activePointers.clear();
+      if (held && !ending) {
+        slideBack(held);
+        say('จับเทปแล้วลากขึ้น ปล่อยตอนเกจเขียว');
+      }
+      pointerId = null;
+      held = null;
+      stopLoop();
+    };
+
+    svg.addEventListener('pointerdown', onDown);
+    cleanups.push(() => svg.removeEventListener('pointerdown', onDown));
+    addWindowListener('pointermove', onMove);
     addWindowListener('pointerup', onUpOrCancel);
     addWindowListener('pointercancel', onUpOrCancel);
     addWindowListener('blur', onInterrupt);

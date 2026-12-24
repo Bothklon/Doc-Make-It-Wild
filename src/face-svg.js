@@ -142,6 +142,9 @@ export function resolveDefectType(procedureMode, defectHint = null) {
   if (procedureMode === 'whiten') {
     return 'flash_teeth';
   }
+  if (procedureMode === 'lift') {
+    return 'over_tight';
+  }
   if (defectHint === 'stiff_smile' || defectHint === 'one_cheek' || defectHint === 'uneven_brow' || defectHint === 'crooked_nose') {
     return defectHint;
   }
@@ -528,7 +531,8 @@ function drawBrows(svg, look, expr, defect) {
       paper('M153 98.500Q163 90.500 174.500 96.500Q177 99 174.500 101Q163.500 95.500 154.500 101.500Q151 101 153 98.500Z', '#FFF1E4'),
       paper('M166 84.500L167.600 89.400L172.500 91L167.600 92.600L166 97.500L164.400 92.600L159.500 91L164.400 89.400Z', GOLD_LIGHT),
     );
-  } else if (defect === 'uneven_brow') d = 'M112 91Q124 80 135 89M153 109Q164 106 176 113';
+  } else if (defect === 'over_tight') d = 'M110 93Q121 82.500 135 92M178 93Q167 82.500 153 92'; // pulled up to the hairline
+  else if (defect === 'uneven_brow') d = 'M112 91Q124 80 135 89M153 109Q164 106 176 113';
   else if (defect === 'stiff_smile') d = 'M114 103H135M153 94Q165 85 176 94';
   else if (expr === 'annoyed') d = 'M113 97L135 104.5M175 97L153 104.5';
   else if (expr === 'suspicious') d = 'M114 104.5L135 104M153 97Q165 89 176 97';
@@ -553,6 +557,18 @@ function drawEyes(svg, look, { expr, mood, defect, skin }) {
   } else if (defect === 'flash_teeth') {
     // Squinting at their own smile
     append(svg, drawEye(125, 117, { lid: 0.5, lidFill }), drawEye(163, 117, { lid: 0.5, lidFill }));
+  } else if (defect === 'over_tight') {
+    // Wide, startled eyes stretched sideways, both looking down at the smile
+    append(
+      svg,
+      paper('M106 109.500Q112 102.500 123 102.500Q136.500 103.500 136.500 116Q134.500 127.500 124 127.500Q112 126.500 106 109.500Z', CREAM),
+      paper('M182 109.500Q176 102.500 165 102.500Q151.500 103.500 151.500 116Q153.500 127.500 164 127.500Q176 126.500 182 109.500Z', CREAM),
+      dot(126, 118.5, 5, PAPER_INK),
+      dot(162, 118.5, 5, PAPER_INK),
+      dot(127.8, 116.6, 1.7, CREAM),
+      dot(163.8, 116.6, 1.7, CREAM),
+      line('M104.500 109.500Q112 101.500 123 101.800Q131 102 134.500 106.500M183.500 109.500Q176 101.500 165 101.800Q157 102 153.500 106.500', PAPER_INK, 2.6),
+    );
   } else if (defect === 'uneven_brow') {
     append(svg, drawEye(125, 116, { size: 1.14, lash }), drawEye(163, 119, { lid: 0.55, lidFill: '#EDA39A' }));
   } else if (defect === 'stiff_smile') {
@@ -578,6 +594,16 @@ function drawMouth(svg, look, { expr, mood, defect }) {
       svg,
       paper('M129 151Q148 153 163 139Q163 155 146 158Q133 159 129 151Z', '#D95C66'),
       paper('M133 152Q149 153 161 143L160 147.5Q149 156 134 154.5Z', CREAM),
+    );
+  } else if (defect === 'over_tight') {
+    // A smile that ends at the ears and will not come down, cheeks pushed up into two buns
+    append(
+      svg,
+      dot(107, 130, 8.5, '#F08A8A'),
+      dot(181, 130, 8.5, '#F08A8A'),
+      paper('M99 127Q112 145 144 145T189 127Q185 166 144 167T99 127Z', '#D95C66'),
+      paper('M105 135.500Q118 148 144 148T183 135.500Q176 162 144 162.500T105 135.500Z', CREAM),
+      paper('M120 146H121.200V158H120ZM131.500 147.500H132.700V161.500H131.500ZM143.400 148H144.600V162.500H143.400ZM155.300 147.500H156.500V161.500H155.300ZM166.800 146H168V158H166.800Z', '#D9C9B8'),
     );
   } else if (defect === 'flash_teeth') {
     // Two-tone paper light fans out of the grin, below the squinting eyes and over the shoulders
@@ -749,6 +775,21 @@ export function createFaceSvg(look = {}, {
       // Incision fail: diagonal clear tape + star plaster near brow/temple
       drawClearTape(svg, 164, 102, 16, 26);
       drawStarPlaster(svg, 120, 100, -16, 0.85);
+    } else if (activeDefect === 'over_tight') {
+      // Lift fail: two tapes still hold the corners of the smile up
+      for (const at of ['translate(101 129) rotate(-112)', 'translate(187 129) scale(-1 1) rotate(-112)']) {
+        append(
+          svg,
+          append(
+            el('g', { transform: at, 'data-prop': 'lift_tape' }),
+            paper('M-4 -4H36V7.500H-4Z', SHADOW, { opacity: 0.14 }),
+            paper('M-3 -5.500L-6.500 -3.500L-4 -1.500L-6.500 0.500L-4 2.500L-6.500 4.500L-3 5.500H34V-5.500Z', '#FBE3D0'),
+            paper('M-2 -3.800H32V-1.600H-2Z', CREAM),
+            paper('M32 -7H41Q44 -7 44 -4V4Q44 7 41 7H32Z', '#4FA9C4'),
+            paper('M35.500 -3.500L40 0L35.500 3.500Z', CREAM),
+          ),
+        );
+      }
     } else if (activeDefect === 'crooked_nose') {
       // Surgery fail: kraft nose splint + clear tape + cute star plaster
       drawNoseSplint(svg);

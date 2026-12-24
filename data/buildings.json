@@ -61,7 +61,7 @@
       "signName": "ศูนย์สกิน VIP",
       "theme": "vip",
       "perk": "เคส 4 ดาวขึ้นไปได้ทิปเพิ่ม 5% ทันที และเพิ่มอีก 1% ต่อระดับห้องในคูหานี้",
-      "rooms": ["inject_room", "incision_room", "surgery_room", "laser_room", "mask_room", "whiten_room"],
+      "rooms": ["inject_room", "incision_room", "surgery_room", "laser_room", "mask_room", "whiten_room", "lift_room"],
       "floors": [
         {
           "floor": 1,
@@ -102,7 +102,7 @@
       "signName": "สตูฯ & เอเจนซี่",
       "theme": "agency",
       "perk": "ลูกค้ามาเพิ่มวันละ 1 คนทันที และเพิ่มอีก 1 คนทุก 6 ระดับห้องในคูหานี้",
-      "rooms": ["inject_room", "incision_room", "surgery_room", "laser_room", "mask_room", "whiten_room", "pr_office", "photo_studio"],
+      "rooms": ["inject_room", "incision_room", "surgery_room", "laser_room", "mask_room", "whiten_room", "lift_room", "pr_office", "photo_studio"],
       "floors": [
         {
           "floor": 1,
@@ -224,6 +224,19 @@
       "mode": "whiten",
       "staffRole": "junior_doc",
       "effect": "โหมดฟอกฟัน · Lv.3 ปลดล็อกสูตรลับ"
+    },
+    "lift_room": {
+      "id": "lift_room",
+      "name": "ห้องยกกระชับ",
+      "shortName": "ห้องยกกระชับ",
+      "buildCost": 6500,
+      "upgradeCosts": [0, 4600, 9400],
+      "maxLevel": 3,
+      "maxCount": 2,
+      "allowedFloors": [1, 2, 3],
+      "mode": "lift",
+      "staffRole": "junior_doc",
+      "effect": "โหมดยกกระชับ · Lv.3 ปลดล็อกสูตรลับ"
     },
     "stairs_f2": {
       "id": "stairs_f2",

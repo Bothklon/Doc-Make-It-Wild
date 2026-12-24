@@ -21,7 +21,7 @@ import { BRAG_PATIENCE, createStory, isBragDay, takeReturningRequest } from './g
 
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
-export const GAME_VERSION = '0.4.6';
+export const GAME_VERSION = '0.5.0';
 export const SAVE_VERSION = 1;
 export const DEFAULT_CLINIC_NAME = 'คลินิกความงาม';
 export const MAX_CLINIC_NAME_LENGTH = 30;
@@ -35,7 +35,7 @@ export const GRADE_IDS = Object.freeze([
   'secret_lab',
 ]);
 
-export const MODES = Object.freeze(['inject', 'incision', 'surgery', 'laser', 'mask', 'whiten']);
+export const MODES = Object.freeze(['inject', 'incision', 'surgery', 'laser', 'mask', 'whiten', 'lift']);
 
 export const MATCH_TIP_RATIO = 0.1;
 /** Share of the price a client claims back when the late complaint comes in. */
@@ -45,7 +45,7 @@ export const IGNORED_POST_RISK = 2;
 export const IGNORED_POST_CAP = 6;
 export const IGNORED_POST_DAYS = 3;
 
-/** Share of guests who ask for the laser, the mask or white teeth instead of their usual treatment, once such a room exists. */
+/** Share of guests who ask for the laser, the mask, white teeth or a lift instead of their usual treatment, once such a room exists. */
 export const ALT_MODE_CHANCE = 0.4;
 
 /** Same cap as the save file, so nobody who was paid for can disappear on reload. */
@@ -350,7 +350,7 @@ export function isRoomAllowedIn(data, buildingId, roomType) {
 }
 
 export function getMaxRoomLevelForMode(state, mode) {
-  const map = { inject: 'inject_room', incision: 'incision_room', surgery: 'surgery_room', laser: 'laser_room', mask: 'mask_room', whiten: 'whiten_room' };
+  const map = { inject: 'inject_room', incision: 'incision_room', surgery: 'surgery_room', laser: 'laser_room', mask: 'mask_room', whiten: 'whiten_room', lift: 'lift_room' };
   const targetType = map[mode];
   if (!targetType) return 0;
   let maxLv = 0;
@@ -1243,7 +1243,7 @@ export function selectCabinetLoadout(state, data, { gradeId = 'clinic_std', tric
       state.inspectRisk = clamp(state.inspectRisk + addInsp, 0, 100);
       boxCheckMessage = isInspector
         ? 'โป๊ะแตก! ลูกค้าคือสายตรวจนอกเครื่องแบบ จับได้ว่าแอบสับของกลางห้อง!'
-        : `โป๊ะแตก! ลูกค้าสแกน QR กล่อง${{ laser: 'หัวยิง', mask: 'มาสก์', whiten: 'เจล' }[activeCase.mode] || 'ยา'}แล้วไม่ตรงกับคอร์สที่ขาย!`;
+        : `โป๊ะแตก! ลูกค้าสแกน QR กล่อง${{ laser: 'หัวยิง', mask: 'มาสก์', whiten: 'เจล', lift: 'เทป' }[activeCase.mode] || 'ยา'}แล้วไม่ตรงกับคอร์สที่ขาย!`;
     } else {
       boxCheckMessage = 'รอดหวุดหวิด! สับกล่องแท้หลบสายตาได้ในรอบแรก แต่ระวังกรรมตามสนองทีหลัง';
     }
@@ -1486,6 +1486,29 @@ export function scoreWhitenGlow(input = {}, cfg = {}) {
   };
 }
 
+/**
+ * Pure scorer for the Lift minigame:
+ * - lifted: 0..1 how well the six tapes hold, averaged (1 = all stopped in the green)
+ * - uneven: 0 = left and right match, 1 = the face leans
+ * - overPulled: a tape was pulled to the end of the gauge, always 1-2 stars
+ */
+export function scoreLiftPull(input = {}, cfg = {}) {
+  const lifted = clamp(safeNum(input?.lifted, 0), 0, 1);
+  const overPulled = Boolean(input?.overPulled);
+  const uneven = overPulled ? 1 : clamp(safeNum(input?.uneven, 1), 0, 1);
+  const scoreBonus = safeNum(cfg.scoreBonus, 0);
+  const liftScore = lifted * (overPulled ? 30 : 60);
+  const evenScore = overPulled ? 0 : lifted * (1 - uneven) * 40;
+  const raw = overPulled ? 14 + liftScore + scoreBonus * 0.3 : liftScore + evenScore + scoreBonus;
+  const score = clamp(Math.round(raw), 0, overPulled ? 48 : 100);
+  return {
+    score,
+    stars: scoreToStars(score),
+    overPulled,
+    breakdown: { lift: Math.round(liftScore), even: Math.round(evenScore) },
+  };
+}
+
 /* ===========================
  * COMPLETE PROCEDURE, EXCUSES & DELAYED BACKLASH
  * =========================== */
@@ -1497,6 +1520,7 @@ export const MODE_LABELS_TH = Object.freeze({
   laser: 'เลเซอร์',
   mask: 'มาสก์',
   whiten: 'ฟอกฟัน',
+  lift: 'ยกกระชับ',
 });
 
 export const RESULT_TITLES_BY_MODE = Object.freeze({
@@ -1596,6 +1620,22 @@ export const RESULT_TITLES_BY_MODE = Object.freeze({
       'ฟันขาวจนเห็นจากดาวเทียม',
     ]),
   }),
+  lift: Object.freeze({
+    perfect: Object.freeze([
+      'แก้มขึ้นชั้นสองไม่ใช้บันได',
+      'หน้ายกจนลิฟต์ยังอิจฉา',
+      'ตึงพอดี แถมยังยิ้มได้',
+    ]),
+    ok: Object.freeze([
+      'ยกขึ้นนิด แรงโน้มถ่วงยังตามทัน',
+      'ตึงพอไหวถ้าไม่หัวเราะ',
+    ]),
+    funnyFail: Object.freeze([
+      'ตึงจนยิ้มไม่ลง',
+      'ยิ้มค้างตั้งแต่เช้า',
+      'กะพริบตาแล้วหูขยับ',
+    ]),
+  }),
 });
 
 const FAIL_STYLE_TITLE_MAP = Object.freeze({
@@ -1618,6 +1658,9 @@ const FAIL_STYLE_TITLE_MAP = Object.freeze({
   whiten: Object.freeze({
     flash_teeth: 'ฟันสว่างจนต้องหยีตา',
   }),
+  lift: Object.freeze({
+    over_tight: 'ตึงจนยิ้มไม่ลง',
+  }),
 });
 
 /** Pure helper: guarantees Thai course label with Thai mode suffix (never leaks raw inject/incision/surgery). */
@@ -1628,13 +1671,13 @@ export function resolveCourseDisplayLabel(data, { courseId = null, courseName = 
 
   if (courseId) {
     const matched = courses.find((c) => c.id === courseId);
-    if (matched?.shortName && !/\b(inject|incision|surgery|laser|mask|whiten)\b/i.test(matched.shortName)) {
+    if (matched?.shortName && !/\b(inject|incision|surgery|laser|mask|whiten|lift)\b/i.test(matched.shortName)) {
       return matched.shortName;
     }
   }
 
   const raw = String(courseName || '').trim();
-  const hasRawModeToken = /\b(inject|incision|surgery|laser|mask|whiten)\b/i.test(raw);
+  const hasRawModeToken = /\b(inject|incision|surgery|laser|mask|whiten|lift)\b/i.test(raw);
   if (raw && !hasRawModeToken) {
     return raw.includes(`(${modeTh})`) ? raw : `${raw} (${modeTh})`;
   }
@@ -1675,6 +1718,7 @@ export function resolveModeFailStyle(mode, state = null) {
   if (safeMode === 'laser') return 'shrimp_goggles';
   if (safeMode === 'mask') return 'brow_off';
   if (safeMode === 'whiten') return 'flash_teeth';
+  if (safeMode === 'lift') return 'over_tight';
   const pool = ['one_cheek', 'stiff_smile'];
   const idx = state ? nextInt(state, 0, pool.length - 1) : 0;
   return pool[idx];
@@ -1731,6 +1775,9 @@ function pickFirstReactionTemplate(safeMode, s, isFestive, isVip) {
     if (safeMode === 'whiten') {
       return 'ยิ้มแล้วขาวเท่ากันทุกซี่เลย{ka}หมอ เสียดายวันนี้ต้องใส่แมสก์กลับบ้าน!';
     }
+    if (safeMode === 'lift') {
+      return 'หน้ายกขึ้นเท่ากันสองข้างเลย{ka}หมอ อารมณ์ดีขึ้นตามมุมปากไปด้วย!';
+    }
     return 'หน้าตึงใสออร่าพุ่งทันทีเลย{ka}หมอ เพื่อนต้องทักแน่ว่าแอบไปนอนเต็มอิ่มมาจากไหน!';
   }
   if (safeMode === 'surgery') {
@@ -1747,6 +1794,9 @@ function pickFirstReactionTemplate(safeMode, s, isFestive, isVip) {
   }
   if (safeMode === 'whiten') {
     return 'ก็ขาวขึ้นอยู่{naKa}หมอ แต่มีบางซี่ยังสีเดิม เดี๋ยวยิ้มเฉพาะฝั่งที่ขาวไปก่อน';
+  }
+  if (safeMode === 'lift') {
+    return 'ก็ยกขึ้นอยู่{naKa}หมอ แต่แก้มข้างหนึ่งดูตื่นเช้ากว่าอีกข้าง เดี๋ยวถ่ายรูปเอียง ๆ เอา';
   }
   return 'ก็ดูใสขึ้นนิดนึง{naKa}หมอ ยังไม่ว้าวมากแต่พอออกไปเจอเพื่อนได้อยู่{ka}';
 }
@@ -2283,6 +2333,7 @@ export function generateStaffPendingWork(state, data) {
     if (mode === 'laser' && item.failStyle) item.failStyle = 'shrimp_goggles';
     if (mode === 'mask' && item.failStyle) item.failStyle = 'brow_off';
     if (mode === 'whiten' && item.failStyle) item.failStyle = 'flash_teeth';
+    if (mode === 'lift' && item.failStyle) item.failStyle = 'over_tight';
 
     state.pendingReviews.push(item);
     created.push(item);
@@ -2875,7 +2926,7 @@ export function findReviewClientRecord(state, data, item) {
 }
 
 function thaiModeText(text) {
-  return String(text ?? '').replace(/\b(inject|incision|surgery|laser|mask|whiten)\b/gi, (m) => MODE_LABELS_TH[m.toLowerCase()]);
+  return String(text ?? '').replace(/\b(inject|incision|surgery|laser|mask|whiten|lift)\b/gi, (m) => MODE_LABELS_TH[m.toLowerCase()]);
 }
 
 const REVIEW_KIND_LABELS = Object.freeze({
@@ -2892,7 +2943,7 @@ export function getReviewView(state, data, item) {
   const record = findReviewClientRecord(state, data, item);
   let text = thaiModeText(item?.text);
   let courseName = '';
-  const tail = /\s*\(([^()]+ \((?:ฉีด|ลงมีด|ผ่าตัด|เลเซอร์|มาสก์|ฟอกฟัน)\))\)$/u.exec(text);
+  const tail = /\s*\(([^()]+ \((?:ฉีด|ลงมีด|ผ่าตัด|เลเซอร์|มาสก์|ฟอกฟัน|ยกกระชับ)\))\)$/u.exec(text);
   if (tail) {
     text = text.slice(0, tail.index);
     courseName = tail[1];

@@ -49,8 +49,8 @@ test('coach 3: detours have their own words, and every tip is short', () => {
   const texts = ['start-consult', 'resume-case', 'next-day'].map((cta) => pickTip({ scene: 'hub', cta, state }).text);
   assert.equal(new Set(texts).size, 3);
   assert.equal(id({ scene: 'consult', state: { ...state, activeConsult: { walkedOut: true } } }), 'walkout');
-  const play = ['inject', 'incision', 'surgery', 'laser', 'mask', 'whiten'].map((mode) => pickTip({ scene: 'minigame', state: { ...state, activeCase: { mode } } }).text);
-  assert.equal(new Set(play).size, 6);
+  const play = ['inject', 'incision', 'surgery', 'laser', 'mask', 'whiten', 'lift'].map((mode) => pickTip({ scene: 'minigame', state: { ...state, activeCase: { mode } } }).text);
+  assert.equal(new Set(play).size, 7);
   state.stats.casesDone = 1;
   const bad = pickTip({ scene: 'result', state: { ...state, lastResult: { needsExcuse: true } } }).text;
   assert.match(bad, /มุกแถ/);

@@ -680,6 +680,11 @@ const ROOM_THEMES = Object.freeze({
     stripe: '#C9A184', panel: '#A47A62', rail: '#E3C3A8', floor: '#B79580', base: '#4E3226', line: '#8C6A57', rug: '#CDEAF2',
     trim: '#CDEAF2', tint: '#C5E6EE', mid: '#8FC6D4', deep: '#33201A',
   },
+  lift_room: {
+    walls: [['#9C3B4C', '#722735'], ['#8E3343', '#64202D'], ['#7F2B3A', '#551925']],
+    stripe: '#DE8C8C', panel: '#BC5B66', rail: '#F0B3A6', floor: '#C08C86', base: '#5E1F2B', line: '#96605E', rug: '#F9D9C4',
+    trim: '#F9D9C4', tint: '#F9D9C4', mid: '#E3A08E', deep: '#421520',
+  },
   pr_office: {
     walls: [['#A8477F', '#7E2F60'], ['#9B3D74', '#6D2652'], ['#8B3266', '#5A1D44']],
     stripe: '#DB82B4', panel: '#C566A0', rail: '#EBA3CB', floor: '#BD86A6', base: '#83406A', line: '#925A7C', rug: '#F6C6DE',
@@ -813,6 +818,8 @@ export function createRoomInteriorSvg(roomType, level = 1, opts = {}) {
     drawMaskRoomInterior(svg, lv);
   } else if (roomType === 'whiten_room') {
     drawWhitenRoomInterior(svg, lv);
+  } else if (roomType === 'lift_room') {
+    drawLiftRoomInterior(svg, lv);
   } else if (/^stairs_f\d$/.test(roomType)) {
     drawStairsInterior(svg, roomType);
   }
@@ -1897,6 +1904,188 @@ function paperMolar(cx, y, w, fill = '#FFFDF8', shade = '#D9E8EC') {
     el('path', { d, fill, stroke: 'none' }),
     el('path', { d: 'M6.3 -1Q8.2 -0.4 9 1.5Q11.5 8 8 14Q8 22 5.5 24Q4.6 24.2 4 23Q6 20 5.6 14Q9 7 6.3 -1Z', fill: shade, stroke: 'none' }),
     el('path', { d: 'M-7.4 2.6Q-5.6 0.7 -4.3 1.9Q-6.8 5 -6 10Q-9 6 -7.4 2.6Z', fill: PAL.cream, opacity: 0.8, stroke: 'none' }),
+  );
+}
+
+function drawLiftRoomInterior(svg, lv) {
+  const t = ROOM_THEMES.lift_room;
+  const vip = lv >= 3;
+  const trim = vip ? PAL.gold : t.trim;
+  const beam = vip ? PAL.gold : lv === 2 ? PAL.steelLight : PAL.woodLight;
+  const beamDark = vip ? PAL.goldDark : lv === 2 ? PAL.steel : PAL.woodDark;
+  const wheel = (x, y, r) => [
+    el('circle', { cx: x + 1, cy: y + 1.4, r, fill: PAL.shadow, opacity: 0.24, stroke: 'none' }),
+    el('circle', { cx: x, cy: y, r, fill: vip ? PAL.goldBright : lv === 2 ? PAL.cream : PAL.coral, stroke: 'none' }),
+    el('circle', { cx: x, cy: y, r: r * 0.66, fill: vip ? PAL.goldDark : lv === 2 ? PAL.steel : PAL.coralDark, stroke: 'none' }),
+    el('circle', { cx: x, cy: y, r: r * 0.28, fill: PAL.cream, stroke: 'none' }),
+  ];
+  const tapeRoll = (x, y, r, body, side) => [
+    el('circle', { cx: x + 1.8, cy: y, r, fill: side, stroke: 'none' }),
+    el('circle', { cx: x, cy: y, r, fill: body, stroke: 'none' }),
+    el('circle', { cx: x, cy: y, r: r * 0.55, fill: side, stroke: 'none' }),
+    el('circle', { cx: x + 0.5, cy: y, r: r * 0.42, fill: t.deep, stroke: 'none' }),
+  ];
+  const upArrow = (x, y, s, fill) => el('path', { d: 'M0 -6L6 0.5H2.6V6H-2.6V0.5H-6Z', transform: `translate(${x} ${y}) scale(${s})`, fill, stroke: 'none' });
+
+  // Left wall, below the name tag
+  if (lv === 1) {
+    // Paper ruler: how high is the cheek today
+    append(
+      svg,
+      softRect(8, 45, 8, 36, PAL.goldSoft, { rx: 1, shadowOpacity: 0.26 }),
+      el('path', { d: 'M8 49h4v1H8zM8 54h2.500v1H8zM8 59h4v1H8zM8 64h2.500v1H8zM8 69h4v1H8zM8 74h2.500v1H8z', fill: t.deep, stroke: 'none' }),
+      el('path', { d: 'M19 54.500L13.500 57.500L19 60.500Z', fill: PAL.coralBright, stroke: 'none' }),
+    );
+  } else if (lv === 2) {
+    // Tension dial
+    append(
+      svg,
+      el('circle', { cx: 13.2, cy: 53, r: 9, fill: PAL.shadow, opacity: 0.24, stroke: 'none' }),
+      el('circle', { cx: 12, cy: 51.4, r: 9, fill: PAL.steelLight, stroke: 'none' }),
+      el('circle', { cx: 12, cy: 51.4, r: 7.2, fill: PAL.cream, stroke: 'none' }),
+      el('path', { d: 'M6 51.400A6 6 0 0 1 9 46.200L10.500 48.800A3 3 0 0 0 9 51.400Z', fill: PAL.goldBright, stroke: 'none' }),
+      el('path', { d: 'M9 46.200A6 6 0 0 1 15 46.200L13.500 48.800A3 3 0 0 0 10.500 48.800Z', fill: '#4FB06D', stroke: 'none' }),
+      el('path', { d: 'M15 46.200A6 6 0 0 1 18 51.400H15A3 3 0 0 0 13.500 48.800Z', fill: PAL.coral, stroke: 'none' }),
+      paperLimb(12, 52.6, 13.6, 47.6, 1.2, t.deep),
+    );
+  } else {
+    drawTallLuxuryPlant(svg, 12, 96);
+  }
+
+  // The pulley beam is what makes this room: faces go up like cargo
+  const beamEnd = lv === 1 ? 97 : 121;
+  append(
+    svg,
+    [78, beamEnd - 6].map((x) => el('rect', { x, y: 0, width: 2.6, height: 23, fill: beamDark, stroke: 'none' })),
+    softRect(74, 21, beamEnd - 74, 4.4, beam, { rx: 1.2, shadowOpacity: 0.26 }),
+    el('rect', { x: 74, y: 24, width: beamEnd - 74, height: 1.4, rx: 0.7, fill: beamDark, opacity: 0.7, stroke: 'none' }),
+  );
+  if (lv >= 2) {
+    // Counterweight on the second pulley
+    const w = vip ? [PAL.goldBright, PAL.goldDark] : ['#F3C9B6', t.mid];
+    append(
+      svg,
+      el('rect', { x: 81, y: 26.4, width: 34, height: 1.1, fill: t.tint, stroke: 'none' }),
+      el('rect', { x: 117.4, y: 30, width: 1.2, height: vip ? 9 : 12, fill: t.tint, stroke: 'none' }),
+      wheel(115, 30, 3.8),
+    );
+    if (vip) {
+      append(svg, softPath('M115.500 38H120.500L122 48H114Z', w[0], { shadowOpacity: 0.24 }), el('path', { d: 'M118.800 38H120.500L122 48H119.600Z', fill: w[1], opacity: 0.6, stroke: 'none' }));
+    } else {
+      append(svg, [41, 45.4, 49.8].map((y, i) => [softRect(113.6 - i, y, 8.4 + i * 2, 3.8, i % 2 ? w[1] : w[0], { rx: 1.2, shadowOpacity: 0.2 })]));
+    }
+  }
+
+  // Doctor hauls the rope behind the couch
+  append(who(svg, 'staff'), paperTorso(98, 58, PAL.cream, '#C85A5A'), paperHead(98, 46, 0.86, { look: -1.4, style: 'bun', hair: '#3A2A2A' }));
+  append(
+    svg,
+    el('rect', { x: 83.2, y: 30, width: 1.3, height: 29, fill: t.tint, stroke: 'none' }),
+    softRect(79.8, 58, 8, 2.6, vip ? PAL.gold : PAL.coral, { rx: 1.3, shadowOpacity: 0.2 }),
+  );
+  drawPaperCouch(svg, t, trim);
+  append(
+    who(svg, 'patient'),
+    softPath('M48 63Q55 57 63 63L68 74H50Q43 70 48 63Z', '#FFF6EC', { shadowOpacity: 0.12 }),
+    softPath('M59 66Q74 58 88 65Q99 63 107 66Q111 69 110 76H60Q56 71 59 66Z', '#C85A5A', { shadowOpacity: 0.14 }),
+    el('path', { d: 'M59 66Q74 58 88 65Q99 63 107 66L108 68Q98 66 88 69Q74 62 60 70Z', fill: '#EDA39A', stroke: 'none' }),
+    el('ellipse', { cx: 69, cy: 66, rx: 4.4, ry: 2.6, fill: '#F1C9A8', stroke: 'none' }),
+    paperHead(44, 53, 0.96, { rot: -22, hair: '#5B3A2C', style: 'bob', look: 1.2 }),
+  );
+  // One cheek already on its way up, only while someone is being treated
+  append(
+    who(svg, 'work'),
+    append(
+      el('g', { transform: 'translate(44 53) rotate(-22) scale(0.96)' }),
+      el('path', { d: 'M-5 6.200Q2 8.500 9 1.500Q8.500 12 1.500 12.200Q-4 12 -5 6.200Z', fill: '#C94F5A', stroke: 'none' }),
+      el('path', { d: 'M-3.800 7.300Q3 9 8.200 4Q7 9.800 1.500 10Q-2.800 9.800 -3.800 7.300Z', fill: '#FFFFFF', stroke: 'none' }),
+    ),
+    el('path', { d: 'M51.200 46.500L78.700 27.600L80.500 30.300L54.500 51.300Z', fill: '#FFE3CC', stroke: 'none' }),
+    el('path', { d: 'M51.200 46.500L78.700 27.600L79.200 28.400L52.300 48.100Z', fill: PAL.cream, stroke: 'none' }),
+    paperLimb(94, 65, 85, 56.5, 4.6, '#F4F1E6'),
+    el('circle', { cx: 84, cy: 56, r: 2.8, fill: '#F1C9A8', stroke: 'none' }),
+  );
+  append(svg, wheel(81, 30, 4.6));
+
+  if (vip) {
+    // A real golden lift, jealous of the faces next to it
+    append(
+      svg,
+      el('rect', { x: 126, y: 38, width: 28, height: 52, fill: PAL.shadow, opacity: 0.26, stroke: 'none' }),
+      el('rect', { x: 124, y: 37, width: 29, height: 52, rx: 1.4, fill: PAL.gold, stroke: 'none' }),
+      el('rect', { x: 150.4, y: 38.4, width: 2.6, height: 50.6, fill: PAL.goldDark, opacity: 0.55, stroke: 'none' }),
+      el('rect', { x: 126.6, y: 40, width: 23.8, height: 49, fill: t.deep, stroke: 'none' }),
+      el('rect', { x: 126.6, y: 40, width: 11, height: 49, fill: t.tint, stroke: 'none' }),
+      el('rect', { x: 139.4, y: 40, width: 11, height: 49, fill: t.mid, stroke: 'none' }),
+      el('path', { d: 'M136.600 51V74H133.200V61.500H128.800Z', fill: PAL.coral, stroke: 'none' }),
+      el('path', { d: 'M140.400 51V74H143.800V61.500H148.200Z', fill: '#B34A58', stroke: 'none' }),
+      softRect(126, 27, 20, 8.4, t.deep, { rx: 2, shadowOpacity: 0.24 }),
+      [130.4, 136, 141.6].map((x, i) => upArrow(x, 31.2, 0.44, i === 2 ? PAL.goldBright : '#B0626C')),
+      // Golden tape on its own stand
+      el('ellipse', { cx: 166, cy: 96.5, rx: 9, ry: 2.2, fill: PAL.shadow, opacity: 0.26, stroke: 'none' }),
+      el('path', { d: 'M161 78H171L173 96H159Z', fill: PAL.cream, stroke: 'none' }),
+      el('path', { d: 'M168 78H171L173 96H169Z', fill: t.mid, opacity: 0.7, stroke: 'none' }),
+      softRect(158, 75.5, 16, 3.2, PAL.gold, { rx: 1.2, shadowOpacity: 0.2 }),
+      tapeRoll(165.4, 67.6, 7.8, PAL.goldBright, PAL.goldDark),
+      sparkleStar(172.5, 59, 2.8, '#FFF3B8'),
+    );
+    return;
+  }
+
+  // Poster: droopy cheeks below the line, lifted above it
+  const px = lv === 1 ? 110 : 126;
+  append(
+    svg,
+    softRect(px, lv === 1 ? 27 : 25, lv === 1 ? 32 : 26, lv === 1 ? 26 : 23, lv === 1 ? PAL.creamWarm : PAL.steelLight, { rx: lv === 1 ? 0.8 : 2, shadowOpacity: 0.26 }),
+  );
+  if (lv === 1) {
+    append(
+      svg,
+      el('rect', { x: px + 11, y: 25.4, width: 10, height: 3.4, rx: 0.6, fill: PAL.gold, stroke: 'none' }),
+      el('circle', { cx: px + 11.5, cy: 41, r: 7.4, fill: t.mid, stroke: 'none' }),
+      el('path', { d: `M${px + 4} 41Q${px + 3} 32 ${px + 11.5} 32T${px + 19} 41Q${px + 16} 36.500 ${px + 11.5} 36.500T${px + 4} 41Z`, fill: PAL.woodDark, stroke: 'none' }),
+      el('path', { d: `M${px + 8} 39.200h2v2h-2zM${px + 13} 39.200h2v2h-2zM${px + 8.5} 45.500Q${px + 11.500} 42 ${px + 14.500} 45.500Q${px + 11.500} 44 ${px + 8.500} 45.500Z`, fill: t.deep, stroke: 'none' }),
+      upArrow(px + 25.3, 40.5, 1, PAL.coral),
+    );
+  } else {
+    append(
+      svg,
+      el('rect', { x: px + 1.8, y: 26.8, width: 22.4, height: 19.4, rx: 1.4, fill: PAL.cream, stroke: 'none' }),
+      el('circle', { cx: px + 13, cy: 37, r: 6.8, fill: '#F6CDB4', stroke: 'none' }),
+      el('path', { d: `M${px + 6} 37Q${px + 5} 28.500 ${px + 13} 28.500T${px + 20} 37Q${px + 17.500} 33 ${px + 13} 33T${px + 6} 37Z`, fill: PAL.woodDark, stroke: 'none' }),
+      [10.4, 15.6].map((x) => el('circle', { cx: px + x, cy: 37, r: 0.9, fill: t.deep, stroke: 'none' })),
+      el('path', { d: `M${px + 9.4} 39.400Q${px + 13} 41.200 ${px + 16.600} 39.400Q${px + 13} 44 ${px + 9.400} 39.400Z`, fill: '#C94F5A', stroke: 'none' }),
+      upArrow(px + 5, 41.5, 0.46, '#3E9A8A'),
+      upArrow(px + 21, 41.5, 0.46, '#3E9A8A'),
+    );
+  }
+  if (lv === 1) {
+    // Parcel crate as a table, one big roll
+    append(
+      svg,
+      el('ellipse', { cx: 138, cy: 96.5, rx: 20, ry: 2.6, fill: PAL.shadow, opacity: 0.26, stroke: 'none' }),
+      softRect(122, 76, 32, 19, PAL.kraftTop, { rx: 1, shadowOpacity: 0.24 }),
+      el('rect', { x: 122, y: 76, width: 32, height: 4, rx: 1, fill: PAL.floorWood, stroke: 'none' }),
+      el('rect', { x: 134.5, y: 76, width: 7, height: 19, fill: t.tint, opacity: 0.85, stroke: 'none' }),
+      upArrow(147.8, 87.4, 0.62, PAL.woodDark),
+      tapeRoll(132, 66.6, 9.4, t.tint, t.mid),
+      el('path', { d: 'M132 74H148.500L147 76H132Z', fill: t.tint, stroke: 'none' }),
+    );
+    return;
+  }
+  // Steel trolley with tape rolls on pegs
+  append(
+    svg,
+    el('ellipse', { cx: 143, cy: 97, rx: 22, ry: 2.6, fill: PAL.shadow, opacity: 0.26, stroke: 'none' }),
+    [127, 159].map((x) => el('circle', { cx: x, cy: 94.6, r: 2.4, fill: t.deep, stroke: 'none' })),
+    softRect(123, 74, 40, 18, PAL.steelLight, { rx: 2, shadowOpacity: 0.24 }),
+    el('rect', { x: 125.5, y: 79, width: 35, height: 5, rx: 1, fill: t.mid, stroke: 'none' }),
+    el('rect', { x: 125.5, y: 85.4, width: 35, height: 5, rx: 1, fill: t.mid, stroke: 'none' }),
+    el('rect', { x: 139, y: 80.8, width: 8, height: 1.3, rx: 0.6, fill: t.deep, stroke: 'none' }),
+    el('rect', { x: 139, y: 87.2, width: 8, height: 1.3, rx: 0.6, fill: t.deep, stroke: 'none' }),
+    softRect(121, 72.4, 44, 3.2, PAL.cream, { rx: 1.4, shadowOpacity: 0.2 }),
+    tapeRoll(131, 64.6, 7.8, t.tint, t.mid),
+    tapeRoll(150, 66.4, 6, '#F2B25E', '#C07C2C'),
   );
 }
 
