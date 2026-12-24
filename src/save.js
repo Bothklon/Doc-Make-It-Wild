@@ -213,6 +213,7 @@ export function normalizeState(raw, data = null) {
         gradeName: String(d?.gradeName || 'ของหิ้ว'),
         courseName: String(d?.courseName || 'คอร์สคลินิก'),
         severity: d?.severity === 'high' ? 'high' : 'medium',
+        claim: Math.max(0, Math.round(safeNum(d?.claim, 0))),
         mode: MODES.includes(d?.mode) ? d.mode : null,
         ...normalizeGender(d),
       }))
@@ -234,6 +235,7 @@ export function normalizeState(raw, data = null) {
     lastResult: raw.lastResult && typeof raw.lastResult === 'object' ? normalizeIdentityRecord(raw.lastResult) : null,
     dailyRepDeal: raw.dailyRepDeal && typeof raw.dailyRepDeal === 'object' ? raw.dailyRepDeal : base.dailyRepDeal,
     seenRepDealDay: Math.max(0, Math.floor(safeNum(raw.seenRepDealDay, 0))),
+    clientsToday: clamp(Math.floor(safeNum(raw.clientsToday, 0)), 0, 99),
     stats: {
       casesDone: Math.max(0, Math.floor(safeNum(raw.stats?.casesDone, 0))),
       perfectCases: Math.max(0, Math.floor(safeNum(raw.stats?.perfectCases, 0))),
@@ -255,6 +257,7 @@ export function serializeState(state) {
     if (rec.displayName && rec.clientName === rec.displayName) delete rec.clientName;
     for (const key of ['archetypeId', 'lookSeed']) if (rec[key] === null) delete rec[key];
   }
+  for (const rec of clean.delayedReviews) if (!rec.claim) delete rec.claim;
   for (const rec of clean.album) {
     for (const key of ['courseId', 'gradeId', 'trickIds', 'score', 'swapped']) if (rec[key] === null) delete rec[key];
   }

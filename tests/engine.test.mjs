@@ -5,6 +5,9 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { resolve, dirname, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import * as engine from '../src/engine.js';
+import { serializeState } from '../src/save.js';
+import { createTapRule } from '../src/tap-guard.js';
 import { loadDataInNode } from '../src/data-store.js';
 import {
   GAME_TITLE,
@@ -127,7 +130,7 @@ test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () 
   const a = createInitialState(20261225, data);
   const b = createInitialState(20261225, data);
   assert.deepEqual(a, b);
-  assert.equal(a.gameVersion, '0.3.1');
+  assert.equal(a.gameVersion, '0.3.2');
   assert.equal(GAME_TITLE, 'หมอ....ทำหน้าให้มันส์หน่อย');
   assert.equal(GAME_TITLE_EN, 'Doc, Make It Wild!');
   assert.ok(Number.isFinite(a.cash) && a.cash > 0);
@@ -444,15 +447,15 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   const sw = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
-  assert.equal(pkg.version, '0.3.1');
-  assert.equal(ver.version, '0.3.1');
-  assert.equal(wn.version, '0.3.1');
-  assert.equal(GAME_VERSION, '0.3.1');
-  assert.ok(html.includes('content="0.3.1"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.3.1'"));
-  assert.equal(ver.cache, 'dmiw-v0.3.1');
-  assert.equal(wn.cache, 'dmiw-v0.3.1');
-  assert.ok(html.includes('?v=0.3.1'));
+  assert.equal(pkg.version, '0.3.2');
+  assert.equal(ver.version, '0.3.2');
+  assert.equal(wn.version, '0.3.2');
+  assert.equal(GAME_VERSION, '0.3.2');
+  assert.ok(html.includes('content="0.3.2"'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.3.2'"));
+  assert.equal(ver.cache, 'dmiw-v0.3.2');
+  assert.equal(wn.cache, 'dmiw-v0.3.2');
+  assert.ok(html.includes('?v=0.3.2'));
   assert.ok(sw.includes('./src/clinic-svg.js'));
   assert.ok(sw.includes('./src/dialogue.js'));
   assert.ok(sw.includes('./src/character-gen.js'));
@@ -2342,4 +2345,121 @@ test('52. walking clients use finite animations only and are available offline',
     assert.ok(read('sw.js').includes(`./${f}`), f);
   }
   assert.match(read('src/visitors.js'), /prefers-reduced-motion/);
+});
+
+/* v0.3.2 FIXES FROM THE QA ROUND */
+const playOne = (s, gradeId = 'clinic_std', courseId = 'inj_gold', score = 95) => {
+  startConsult(s, data, 'cli_office_bride');
+  const c = s.activeConsult;
+  s.activeConsult = null;
+  s.activeCase = { caseId: `t_${s.stats.casesDone}`, clientId: c.clientId, displayName: c.displayName, mode: 'inject', courseId, courseName: 'x', agreedPrice: 5000, expectedGrade: courseId === 'inj_gold' ? 5 : 4, expectedStars: 4, revealedSecrets: [], loadout: null };
+  s.stock.inject[gradeId] = 9;
+  assert.equal(selectCabinetLoadout(s, data, { gradeId, tricks: [] }).ok, true);
+  return completeProcedure(s, data, { score });
+};
+
+test('53. clients per day are limited by reputation and page, and a new day opens the door again', () => {
+  const s = createInitialState(7, data);
+  const { limit } = engine.getClientFlow(s);
+  assert.equal(limit, 5);
+  for (let i = 0; i < limit; i += 1) {
+    assert.ok(startConsult(s, data).consult);
+    s.activeConsult = null;
+  }
+  const before = JSON.stringify(s);
+  assert.deepEqual(startConsult(s, data), { ok: false, error: 'DAILY_LIMIT' });
+  assert.equal(JSON.stringify(s), before, 'a refused start changes nothing');
+  assert.equal(peekNextClient(s, data), null);
+  advanceDay(s, data);
+  assert.equal(engine.getClientFlow(s).seen, 0);
+  const flow = (reputation, pageRisk) => engine.getClientFlow({ reputation, pageRisk, clientsToday: 0 }).limit;
+  assert.deepEqual([flow(5, 0), flow(5, 45), flow(5, 75), flow(1, 100), flow(NaN, NaN)], [7, 6, 5, 3, 5]);
+  assert.ok(engine.getTrustBonus({ reputation: 1, pageRisk: 100 }) < -20);
+  assert.equal(engine.getTrustBonus({ reputation: 3.8, pageRisk: 0 }), 0);
+});
+
+test('54. a case left half way survives saving, is paid once, and blocks a second one', () => {
+  let s = createInitialState(9, data);
+  startConsult(s, data, 'cli_office_bride');
+  while (!s.activeCase) { if (!s.activeConsult) startConsult(s, data, 'cli_office_bride'); s.activeConsult.patience = 100; pitchCourse(s, data, 'inj_std', 'direct'); }
+  assert.equal(selectCabinetLoadout(s, data, { gradeId: 'clinic_std', tricks: [] }).ok, true);
+  const stock = s.stock.inject.clinic_std;
+  s = normalizeState(JSON.parse(serializeState(s)), data);
+  const left = engine.getResumableCase(s);
+  assert.ok(left?.loadout);
+  assert.equal(s.stock.inject.clinic_std, stock);
+  assert.deepEqual(startConsult(s, data), { ok: false, error: 'CASE_IN_PROGRESS' });
+  const cash = s.cash;
+  const done = completeProcedure(s, data, { score: 80 });
+  assert.equal(s.cash, cash + done.result.revenue);
+  assert.equal(engine.getResumableCase(s), null);
+  assert.equal(completeProcedure(s, data, { score: 80 }).ok, false);
+  for (const bad of [null, {}, { mode: 'x' }, { mode: 'inject', clientId: 'a', agreedPrice: NaN }, { mode: 'inject', clientId: 'a', agreedPrice: 10, fixingPendingId: 'gone' }]) {
+    assert.equal(engine.getResumableCase({ activeCase: bad, pendingReviews: [] }), null);
+  }
+});
+
+test('55. ignoring bad posts and notices costs, answering them does not', () => {
+  const s = createInitialState(11, data);
+  s.reviews = [
+    { id: 'a', day: s.day, stars: 1, type: 'fail', text: 'x', resolved: false },
+    { id: 'b', day: s.day, stars: 1, profile: 'inspection', text: 'x', resolved: false },
+  ];
+  const cost = engine.getIgnoredReviewCost(s);
+  assert.deepEqual([cost.pageRisk, cost.fineDue], [2, 2500]);
+  const answered = structuredClone(s);
+  answered.reviews.forEach((r) => { r.resolved = true; });
+  assert.deepEqual(engine.getIgnoredReviewCost(answered), { pageRisk: 0, fineDue: 0, notices: [] });
+  const a = advanceDay(s, data);
+  const b = advanceDay(answered, data);
+  assert.equal(a.finePaid, cost.fineDue);
+  assert.equal(b.finePaid, 0);
+  s.reviews = [{ id: 'old', day: s.day - 3, stars: 1, type: 'fail', text: 'x', resolved: false }];
+  assert.equal(engine.getIgnoredReviewCost(s).pageRisk, 0);
+});
+
+test('56. gold box: real gold supply earns a tip, a cheaper one risks a claim that is really paid', () => {
+  const premium = playOne(createInitialState(3, data), 'premium_vip').result;
+  assert.equal(premium.matchTip, 500);
+  assert.equal(playOne(createInitialState(3, data), 'premium_vip', 'inj_gold', 20).result.matchTip, 0);
+  assert.equal(playOne(createInitialState(3, data), 'clinic_std', 'inj_std').result.matchTip, 0);
+  let claims = 0;
+  for (let seed = 1; seed <= 200; seed += 1) {
+    const s = createInitialState(seed, data);
+    assert.equal(playOne(s).result.matchTip, 0);
+    if (!s.delayedReviews.length) continue;
+    claims += 1;
+    assert.equal(s.delayedReviews[0].claim, 2500);
+    const back = normalizeState(JSON.parse(serializeState(s)), data);
+    assert.equal(back.delayedReviews[0].claim, 2500);
+    back.day = back.delayedReviews[0].dueDay - 1;
+    assert.equal(advanceDay(back, data).claimPaid, 2500);
+  }
+  assert.ok(claims > 35 && claims < 90, String(claims));
+});
+
+test('57. saves from before the daily limit load with an open door and no broken numbers', () => {
+  const old = JSON.parse(serializeState(createInitialState(5, data)));
+  delete old.clientsToday;
+  old.delayedReviews = [{ id: 'd', dueDay: 3, clientId: 'cli_office_bride', courseName: 'x', severity: 'high' }];
+  const s = normalizeState(old, data);
+  assert.equal(s.clientsToday, 0);
+  s.day = 2;
+  assert.equal(advanceDay(s, data).claimPaid, 0);
+  assert.ok(Number.isFinite(s.cash));
+});
+
+test('58. the second half of a double tap is swallowed, other taps are not', () => {
+  const r = createTapRule();
+  assert.equal(r.press(100, 100, 0), false);
+  assert.equal(r.press(100, 100, 100), false, 'no screen change, fast taps count');
+  r.arm(100);
+  assert.equal(r.press(300, 100, 150), false, 'another place');
+  assert.equal(r.press(300, 100, 160), false);
+  r.arm(200);
+  assert.equal(r.press(310, 105, 450), true);
+  assert.equal(r.press(310, 105, 800), true);
+  assert.equal(r.press(310, 105, 1190), true);
+  assert.equal(r.press(310, 105, 1450), false, 'never blocks for long');
+  assert.ok(readFileSync(new URL('../sw.js', import.meta.url), 'utf8').includes('./src/tap-guard.js'));
 });

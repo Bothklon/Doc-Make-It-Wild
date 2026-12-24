@@ -3,6 +3,7 @@
  * Zero innerHTML, zero emojis, >=44px tap targets, >=16px inputs.
  */
 
+import { mountTapGuard } from './tap-guard.js';
 import {
   GAME_TITLE,
   GAME_TITLE_EN,
@@ -28,6 +29,12 @@ import {
   buildRoom,
   upgradeRoom,
   startConsult,
+  getClientFlow,
+  getResumableCase,
+  getIgnoredReviewCost,
+  IGNORED_NOTICE_FINE,
+  IGNORED_POST_RISK,
+  IGNORED_POST_DAYS,
   inspectClue,
   getAvailableConsultTopics,
   askConsultTopic,
@@ -155,6 +162,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
   let hasSave = initialHasSave;
   let scene = 'start'; // 'start' | 'hub' | 'consult' | 'cabinet_prep' | 'minigame' | 'result'
   let consultPitchOpen = false;
+  const tapGuard = mountTapGuard(window);
+  let shownView = '';
   let selectedCourseId = null;
   let selectedPitchId = 'direct';
   let selectedGradeId = 'clinic_std';
@@ -175,6 +184,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
   const dockEl = document.getElementById('dock');
   const toastEl = document.getElementById('toast');
   const modalEl = document.getElementById('modal-sheet');
+  modalEl?.addEventListener('close', () => tapGuard.arm());
 
   function persist() {
     if (typeof onPersist === 'function') onPersist(state);
@@ -229,7 +239,10 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
       closeBtn,
     ]);
     modalEl.append(head, ...bodyNodes);
-    if (!modalEl.open) modalEl.showModal();
+    if (!modalEl.open) {
+      tapGuard.arm();
+      modalEl.showModal();
+    }
   }
 
   /* ==================== HUD & DOCK ==================== */
@@ -554,15 +567,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
         text: 'ขึ้นวันใหม่',
         onClick: () => {
           audio.play('click');
-          const res = advanceDay(state, data);
-          nextClientWalksIn = true;
-          persist();
-          let msg = `เช้าวันที่ ${res.day}`;
-          if (res.newPendingCount > 0) msg += ` · ลูกน้องส่งงานรอตรวจ ${res.newPendingCount} เคส`;
-          if (res.triggeredBacklashCount > 0) msg += ` · มีรีวิวแฉย้อนหลัง ${res.triggeredBacklashCount} เคส!`;
-          if (res.autoQuitStaff.length > 0) msg += ` · เงินไม่พอจ่ายค่าแรง พนักงานออก ${res.autoQuitStaff.length} คน`;
-          showToast(msg);
-          render();
+          startNextDay();
         },
       }),
     ]);
@@ -584,6 +589,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
     const lookOfClient = (record) => (record ? resolveClientLook(record, data?.clients, data?.archetypes) : null);
     const lookOfStaff = (member) => (member ? resolveStaffLook(member, data?.archetypes, data?.staff?.nameGender) : null);
     const nextLook = lookOfClient(peekNextClient(state, data));
+    const flow = getClientFlow(state);
+    const unfinished = getResumableCase(state);
     const slotRows = [];
     for (let i = 0; i < floorSlots.length; i += 2) slotRows.push(floorSlots.slice(i, i + 2));
     const rowTargets = slotRows.map((_, rowIdx) => {
@@ -667,7 +674,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
               isCounter
                 ? h('span', {
                   class: 'room-status-chip',
-                  text: pendingCount > 0 ? `คิวรอ ${pendingCount}` : 'พร้อมรับเคส',
+                  text: unfinished ? 'ทำเคสค้าง' : (state.activeConsult ? 'กำลังคุย' : (flow.left > 0 ? `รับได้อีก ${flow.left}` : 'วันนี้ครบแล้ว')),
                 })
                 : (roomPending.length > 0
                   ? h('span', { class: 'room-bubble room-bubble-cutaway', text: `รอตรวจ ${roomPending.length}` })
@@ -726,17 +733,23 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
     ]);
 
     // 5. Single clear primary CTA below the building
+    const dayIsFull = !unfinished && !state.activeConsult && flow.left <= 0;
     const ctaRow = h('div', { class: 'row-btns clinic-cta-row' }, [
       h('button', {
         type: 'button',
-        class: 'btn btn-primary paper-press',
-        'data-act': 'start-consult',
-        text: 'รับลูกค้าเข้าคุย',
+        class: 'btn btn-primary paper-press clinic-main-cta',
+        'data-act': dayIsFull ? 'next-day' : (unfinished ? 'resume-case' : 'start-consult'),
         onClick: () => {
           audio.play('click');
-          enterConsultScene();
+          if (dayIsFull) startNextDay();
+          else enterConsultScene();
         },
-      }),
+      }, [
+        h('span', { text: unfinished
+          ? `ทำเคสต่อ · ${shortNameOf(unfinished)}`
+          : (state.activeConsult ? `คุยต่อ · ${shortNameOf(state.activeConsult)}` : (dayIsFull ? 'รับครบแล้ว · ขึ้นวันใหม่' : 'รับลูกค้าเข้าคุย')) }),
+        unfinished || state.activeConsult ? null : createClientFlowLine(flow, pendingCount > 0),
+      ]),
       pendingCount > 0 ? h('button', {
         type: 'button',
         class: 'btn btn-coral paper-press',
@@ -759,6 +772,41 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
     playVisitors(buildingShell, occupancy, lookOfClient, nextLook);
   }
 
+  function startNextDay() {
+    const res = advanceDay(state, data);
+    nextClientWalksIn = true;
+    tapGuard.arm();
+    persist();
+    let msg = `เช้าวันที่ ${res.day}`;
+    if (res.newPendingCount > 0) msg += ` · ลูกน้องส่งงานรอตรวจ ${res.newPendingCount} เคส`;
+    if (res.triggeredBacklashCount > 0) msg += ` · มีรีวิวแฉย้อนหลัง ${res.triggeredBacklashCount} เคส!`;
+    if (res.claimPaid > 0) msg += ` · ลูกค้าเคลมเงินคืน ${fmtMoney(res.claimPaid)}`;
+    if (res.finePaid > 0) msg += ` · ไม่ตอบใบเตือน โดนปรับ ${fmtMoney(res.finePaid)}`;
+    if (res.ignoredPageRisk > 0) msg += ` · โพสต์ที่ไม่ตอบดันเพจแฉ +${res.ignoredPageRisk}%`;
+    if (res.autoQuitStaff.length > 0) msg += ` · เงินไม่พอจ่ายค่าแรง พนักงานออก ${res.autoQuitStaff.length} คน`;
+    showToast(msg);
+    render();
+  }
+
+  const shortNameOf = (record) => String(record?.displayName || getClientById(data, record?.clientId)?.name || 'ลูกค้า').split('·')[0].trim();
+
+  /** Back into a paid case that was left half way. The mini game starts over, the price and supply stay. */
+  function resumeCase() {
+    cleanupMinigame();
+    clearToast();
+    scene = state.activeCase.loadout ? 'minigame' : 'cabinet_prep';
+    render();
+  }
+
+  /** Second line of the main button: how many clients are left today and what decides the number. */
+  function createClientFlowLine(flow, short) {
+    let why = '';
+    if (flow.lostToPage > 0) why = `เพจแฉไล่ไป ${flow.lostToPage}`;
+    else if (flow.limit < 7) why = 'ชื่อเสียงขึ้น คนมาเพิ่ม';
+    const count = flow.left > 0 ? `เหลือ ${flow.left} จาก ${flow.limit} คน` : `วันนี้ครบ ${flow.limit} คน`;
+    return h('span', { class: 'client-flow-line', 'data-client-flow': `${flow.left}/${flow.limit}`, text: short || !why ? count : `${count} · ${why}` });
+  }
+
   /** Compares the rooms with the last time they were drawn: finished cases walk out, new cases walk in. */
   function playVisitors(shell, occupancy, lookOfClient, nextLook) {
     const before = shownCases;
@@ -778,7 +826,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
     }
     const room = waiting ? 3 : 4;
     const list = visits.slice(0, room);
-    if (waiting) list.push({ kind: 'wait', look: nextLook, color: '#DF745C', label: 'รอคุณหมอ' });
+    if (waiting && nextLook) list.push({ kind: 'wait', look: nextLook, color: '#DF745C', label: 'รอคุณหมอ' });
     stopVisitors = mountVisitors(shell, list, { onDone: () => { stopVisitors = null; } });
   }
 
@@ -1266,7 +1314,11 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
     const open = specs.filter((sp) => !sp.disabled);
     // The weekly pin limit is worth explaining only while the post is still unanswered
     const shown = item.resolved ? open : specs.filter((sp) => !(sp.id === 'pin_review' && item.pinned));
+    const cost = getIgnoredReviewCost({ day: state.day, reviews: [item] });
+    const ignoreText = cost.fineDue > 0 ? `ไม่ตอบวันนี้ โดนปรับ ${fmtMoney(IGNORED_NOTICE_FINE)}`
+      : (cost.pageRisk > 0 ? `ไม่ตอบ เพจแฉ +${IGNORED_POST_RISK}% ต่อวัน นาน ${IGNORED_POST_DAYS} วัน` : '');
     return h('div', { class: 'reviews-actions-wrap' }, [
+      ignoreText ? h('div', { class: 'reviews-ignore-note', text: ignoreText }) : null,
       item.resolved || item.pinned ? h('div', { class: 'reviews-done', text: doneText }) : null,
       shown.length ? h('div', { class: `reviews-actions ${shown.length === 1 ? 'is-single' : ''}` }, shown.map((sp) => {
         const p = getReviewActionPreview(state, data, item, sp);
@@ -1442,8 +1494,20 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
   function enterConsultScene(clientId = null, consultOpts = {}) {
     cleanupMinigame();
     clearToast();
+    if (!clientId && getResumableCase(state)) {
+      resumeCase();
+      return;
+    }
     if (!state.activeConsult || clientId) {
-      startConsult(state, data, clientId, consultOpts);
+      const started = startConsult(state, data, clientId, consultOpts);
+      if (started.ok === false) {
+        activeTab = 'clinic';
+        scene = 'hub';
+        persist();
+        render();
+        showToast('วันนี้รับลูกค้าครบแล้ว กดขึ้นวันใหม่เพื่อรับเพิ่ม');
+        return;
+      }
     }
     consultPitchOpen = false;
     const mode = state.activeConsult?.mode || 'inject';
@@ -2137,6 +2201,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
           text: est.riskLabel,
         }),
       ]),
+      createDealHint(est),
       h('button', {
         type: 'button',
         class: `btn ${isRiskyAction ? 'btn-coral' : 'btn-primary'} paper-press cabinet-go-btn`,
@@ -2166,6 +2231,13 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
     ]);
 
     sceneRoot.append(h('div', { class: 'cabinet-prep-stage', 'data-cabinet-stage': 'true' }, [dealBar, body, footer]));
+  }
+
+  /** One line on what the picked supply does to this deal later on. */
+  function createDealHint(est) {
+    if (est.matchTip > 0) return h('div', { class: 'cabinet-deal-hint is-good', 'data-deal-hint': 'tip', text: `ของตรงปก · ได้ 4 ดาวขึ้นไป ทิปเพิ่ม ${fmtMoney(est.matchTip)}` });
+    if (est.lateRiskPct > 0) return h('div', { class: 'cabinet-deal-hint is-warn', 'data-deal-hint': 'late', text: `เสี่ยง ${est.lateRiskPct}% โดนแฉทีหลังและเคลมเงินคืนครึ่งหนึ่ง` });
+    return null;
   }
 
   function renderMinigameScene() {
@@ -2402,13 +2474,14 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
       .map((tid) => (data?.supplies?.tricks || []).find((t) => t.id === tid)?.shortName)
       .filter(Boolean);
 
+    const bonusTotal = Number(res.vipTip || 0) + Number(res.fixBonus || 0) + Number(res.matchTip || 0);
     const revenue = Number.isFinite(Number(res.revenue))
       ? Number(res.revenue)
-      : (Number(res.agreedPrice || 0) + Number(res.vipTip || 0) + Number(res.fixBonus || 0));
+      : (Number(res.agreedPrice || 0) + bonusTotal);
     const effectiveCost = Math.max(0, Math.round(Number(res.effectiveCost || 0)));
     const profit = Number.isFinite(Number(res.profit)) ? Math.round(Number(res.profit)) : (revenue - effectiveCost);
-    const bonusNote = (Number(res.vipTip || 0) + Number(res.fixBonus || 0)) > 0
-      ? `รวมโบนัส +${fmtMoney(Number(res.vipTip || 0) + Number(res.fixBonus || 0))}`
+    const bonusNote = bonusTotal > 0
+      ? `รวมโบนัส +${fmtMoney(bonusTotal)}`
       : 'รับสดเข้ากระเป๋า';
     // Built from the case itself, so results stored by older versions get the same wording
     const costNoteLines = getCostSourceNote(res.trickIds) === 'หักสต็อก + ทริก'
@@ -2874,7 +2947,10 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
         ], () => {
           const r = startFixPendingReview(state, data, item.id);
           modalEl.close();
-          if (!r.ok) return;
+          if (!r.ok) {
+            if (r.error === 'CASE_IN_PROGRESS') showToast('ทำเคสที่ค้างอยู่ให้เสร็จก่อน');
+            return;
+          }
           audio.play('click');
           scene = 'minigame';
           persist();
@@ -3037,6 +3113,9 @@ export function createAppUI({ state: initialState, data, audio, onPersist, hasSa
   /* ==================== MAIN RENDER ==================== */
 
   function render() {
+    const view = `${scene}:${consultPitchOpen}:${state.activeConsult?.lookSeed ?? ''}`;
+    if (shownView && view !== shownView) tapGuard.arm();
+    shownView = view;
     cleanupVisitors();
     renderHud();
     renderDock();

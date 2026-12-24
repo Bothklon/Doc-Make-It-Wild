@@ -20,7 +20,7 @@ import {
 
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
-export const GAME_VERSION = '0.3.1';
+export const GAME_VERSION = '0.3.2';
 export const SAVE_VERSION = 1;
 export const DEFAULT_CLINIC_NAME = 'คลินิกความงาม';
 export const MAX_CLINIC_NAME_LENGTH = 30;
@@ -35,6 +35,14 @@ export const GRADE_IDS = Object.freeze([
 ]);
 
 export const MODES = Object.freeze(['inject', 'incision', 'surgery', 'laser']);
+
+export const MATCH_TIP_RATIO = 0.1;
+/** Share of the price a client claims back when the late complaint comes in. */
+export const LATE_CLAIM_RATIO = 0.5;
+export const IGNORED_NOTICE_FINE = 2500;
+export const IGNORED_POST_RISK = 2;
+export const IGNORED_POST_CAP = 6;
+export const IGNORED_POST_DAYS = 3;
 
 /** Share of guests who ask for the laser instead of their usual treatment, once a laser room exists. */
 export const ALT_MODE_CHANCE = 0.4;
@@ -229,6 +237,7 @@ export function createInitialState(seed = 20261225, data = null) {
     lastResult: null,
     dailyRepDeal: null,
     seenRepDealDay: 0,
+    clientsToday: 0,
     stats: {
       casesDone: 0,
       perfectCases: 0,
@@ -426,9 +435,39 @@ function getUnlockedAltMode(client, unlockedModes) {
   return (Array.isArray(client?.altModes) ? client.altModes : []).find((m) => unlockedModes.includes(m)) || null;
 }
 
+/** How many walk-in clients come today: a good name brings more people, an angry page sends some away. */
+export function getClientFlow(state) {
+  const reputation = clamp(safeNum(state?.reputation, 3.8), 1, 5);
+  const pageRisk = clamp(safeNum(state?.pageRisk, 0), 0, 100);
+  const lostToPage = pageRisk >= 75 ? 2 : (pageRisk >= PAGE_WARN_RISK ? 1 : 0);
+  const limit = Math.max(3, 2 + Math.floor(reputation) - lostToPage);
+  const seen = Math.max(0, Math.floor(safeNum(state?.clientsToday, 0)));
+  return { limit, seen, left: Math.max(0, limit - seen), lostToPage };
+}
+
+/** Points added to the chance that a client says yes. Zero around the starting reputation with a quiet page. */
+export function getTrustBonus(state) {
+  const rep = clamp((safeNum(state?.reputation, 3.8) - 3.8) * 8, -20, 8);
+  const page = Math.max(0, safeNum(state?.pageRisk, 0) - PAGE_WARN_RISK) * 0.3;
+  return Math.round(rep - page);
+}
+
+/** The paid case that was left half way (page closed, reload), or null. A broken or outdated record is never offered. */
+export function getResumableCase(state) {
+  const c = state?.activeCase;
+  if (!c || typeof c !== 'object' || !MODES.includes(c.mode) || typeof c.clientId !== 'string') return null;
+  if (!Number.isFinite(c.agreedPrice) || c.agreedPrice <= 0) return null;
+  if (c.fixingPendingId && !(state.pendingReviews || []).some((p) => p.id === c.fixingPendingId)) return null;
+  return c;
+}
+
 export function startConsult(state, data, preferredClientId = null, { gender = null } = {}) {
   const clients = data?.clients?.clients || [];
   if (!clients.length) return { ok: false, error: 'NO_CLIENTS' };
+  if (!preferredClientId) {
+    if (getResumableCase(state)) return { ok: false, error: 'CASE_IN_PROGRESS' };
+    if (getClientFlow(state).left <= 0) return { ok: false, error: 'DAILY_LIMIT' };
+  }
 
   const unlockedModes = getUnlockedModes(state);
   let chosen = preferredClientId ? getClientById(data, preferredClientId) : null;
@@ -497,6 +536,7 @@ export function startConsult(state, data, preferredClientId = null, { gender = n
   state.activeConsult.lastReply = client.openingLine;
   state.activeConsult.lastDialogue = client.openingLine;
   state.activeCase = null;
+  state.clientsToday = Math.max(0, Math.floor(safeNum(state.clientsToday, 0))) + 1;
 
   return { ok: true, consult: state.activeConsult, client, appearance };
 }
@@ -649,7 +689,9 @@ export function pitchCourse(state, data, courseId, pitchStyleId = 'direct') {
   if ((client.secrets || []).includes('tight_budget') && budgetRatio > 1.15) acceptChance -= 35;
   if (budgetRatio > 1.5) acceptChance -= 25;
   if (consult.patience < 30) acceptChance -= 15;
-  if ((style?.id === 'direct') && budgetRatio <= 1.0 && consult.patience >= 30) {
+  acceptChance += getTrustBonus(state);
+  const trusted = safeNum(state.reputation, 3.8) >= 3 && safeNum(state.pageRisk, 0) < PAGE_WARN_RISK;
+  if ((style?.id === 'direct') && budgetRatio <= 1.0 && consult.patience >= 30 && trusted) {
     acceptChance = 100;
   }
   acceptChance = clamp(acceptChance, 15, 100);
@@ -762,6 +804,12 @@ export function computeCabinetEstimate(data, activeCase, { gradeId = 'clinic_std
   const gradeNum = safeNum(gradeSpec?.grade, 4);
   const isGradeLower = !useMystery && gradeNum < expectedGrade;
   const isSwappedDown = useMystery || isGradeLower || gradeNum <= 2 || validTricks.length > 0;
+  const lateRisk = useMystery ? 0 : Math.max(
+    safeNum(gradeSpec?.delayedChance, 0),
+    getGradeGapBacklash(gradeNum, expectedGrade),
+    ...validTricks.map((t) => safeNum(t.delayedChance, 0))
+  );
+  const matchTip = useMystery ? 0 : getMatchTip(agreedPrice, gradeNum, expectedGrade);
   const revealed = Array.isArray(activeCase?.revealedSecrets) ? activeCase.revealedSecrets : [];
   const knowsBoxWatch = revealed.includes('box_checker') || revealed.includes('undercover_inspector');
 
@@ -785,9 +833,22 @@ export function computeCabinetEstimate(data, activeCase, { gradeId = 'clinic_std
     isGradeLower,
     isSwappedDown,
     knowsBoxWatch,
+    lateRiskPct: Math.round(lateRisk * 100),
+    matchTip,
     riskLevel,
     riskLabel,
   };
+}
+
+/** Selling a better grade than the one used invites late complaints, more so the wider the gap. */
+export function getGradeGapBacklash(gradeNum, expectedGrade) {
+  return Math.min(0.6, Math.max(0, safeNum(expectedGrade, 4) - safeNum(gradeNum, 4)) * 0.3);
+}
+
+/** A gold course done with real gold-grade supply earns a tip when the result is good. */
+export function getMatchTip(agreedPrice, gradeNum, expectedGrade) {
+  if (safeNum(expectedGrade, 4) < 5 || safeNum(gradeNum, 4) < safeNum(expectedGrade, 4)) return 0;
+  return Math.round((Math.max(0, safeNum(agreedPrice, 0)) * MATCH_TIP_RATIO) / 50) * 50;
 }
 
 export function getSupplyUnitCost(data, mode, gradeId, emergency = false) {
@@ -1032,7 +1093,11 @@ export function selectCabinetLoadout(state, data, { gradeId = 'clinic_std', tric
     corridorScale: clamp(1 - safeNum(gradeSpec.jitter, 0) * 0.45 + nurseAssistBonus, 0.58, 1.35),
     pageRisk: safeNum(gradeSpec.pageRisk, 0) + trickPageRisk,
     inspectRisk: safeNum(gradeSpec.inspectRisk, 0) + trickInspectRisk,
-    delayedChance: Math.max(safeNum(gradeSpec.delayedChance, 0), trickDelayedChance),
+    delayedChance: Math.max(
+      safeNum(gradeSpec.delayedChance, 0),
+      trickDelayedChance,
+      getGradeGapBacklash(gradeSpec.grade, activeCase.expectedGrade)
+    ),
     boxCaught,
     boxCheckMessage,
   };
@@ -1446,7 +1511,8 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
   const isFixJob = Boolean(activeCase.fixingPendingId);
   const fixBonus = isFixJob && stars >= 4 ? 800 : 0;
   const vipTip = client?.tier === 'vip' && stars >= 4 ? 1200 : (stars === 5 ? 450 : 0);
-  const revenue = activeCase.agreedPrice + vipTip + fixBonus;
+  const matchTip = !isFixJob && stars >= 4 ? getMatchTip(activeCase.agreedPrice, loadout.gradeNum, activeCase.expectedGrade) : 0;
+  const revenue = activeCase.agreedPrice + vipTip + fixBonus + matchTip;
   const effectiveCost = Math.max(80, Math.round(safeNum(loadout.effectiveCost, defaultUnitCost)));
   const flatFees = Math.max(0, Math.round(safeNum(loadout.flatFees, 0)));
   const profit = revenue - effectiveCost;
@@ -1563,6 +1629,7 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
       gradeName: loadout.gradeName,
       courseName: resolvedCourseLabel,
       severity: loadout.gradeNum <= 2 ? 'high' : 'medium',
+      claim: Math.round((activeCase.agreedPrice * LATE_CLAIM_RATIO) / 10) * 10,
       mode: safeMode,
       ...genderField(activeCase),
     });
@@ -1623,6 +1690,7 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
     costSourceNote,
     vipTip,
     fixBonus,
+    matchTip,
     revenue,
     cashDelta: revenue,
     profit,
@@ -1964,8 +2032,10 @@ export function getRoomOccupancy(state) {
 
 /** The client the player will meet next, without touching the save or its dice */
 export function peekNextClient(state, data) {
+  const unfinished = getResumableCase(state);
+  if (unfinished && !unfinished.fixingPendingId) return unfinished;
   if (state.activeConsult) return state.activeConsult;
-  return startConsult(JSON.parse(JSON.stringify(state)), data).consult || null;
+  return startConsult({ ...JSON.parse(JSON.stringify(state)), activeCase: null }, data).consult || null;
 }
 
 /** Staff may save a fail look from another mode, so the album keeps only one that fits this mode. */
@@ -2050,6 +2120,9 @@ export function approveAllGoodPending(state, data) {
 export function startFixPendingReview(state, data, pendingId) {
   const item = (state.pendingReviews || []).find((p) => p.id === pendingId);
   if (!item) return { ok: false, error: 'PENDING_NOT_FOUND' };
+  const unfinished = getResumableCase(state);
+  if (unfinished?.fixingPendingId === item.id) return { ok: true, activeCase: unfinished };
+  if (unfinished) return { ok: false, error: 'CASE_IN_PROGRESS' };
 
   const gradeSpec = getGradeSpec(data, 'clinic_std');
   state.activeConsult = null;
@@ -2104,9 +2177,37 @@ export function excusePendingReview(state, data, pendingId, excuseId = 'free_fix
   return { ok: true, item, excuseId, net };
 }
 
+/** What an unanswered post costs when the next day starts. Bad posts count for three days, a notice for one. */
+export function getIgnoredReviewCost(state) {
+  let angry = 0;
+  let fineDue = 0;
+  const notices = [];
+  for (const r of state?.reviews || []) {
+    if (!r || r.resolved) continue;
+    const age = safeNum(state.day, 1) - safeNum(r.day, 0);
+    const profile = getReviewActionProfile(r);
+    if ((profile === 'complaint' || profile === 'delayed_backlash') && age >= 0 && age < IGNORED_POST_DAYS) angry += 1;
+    if (profile === 'inspection' && age === 0) {
+      notices.push(r);
+      fineDue += IGNORED_NOTICE_FINE;
+    }
+  }
+  return { pageRisk: Math.min(IGNORED_POST_CAP, angry * IGNORED_POST_RISK), fineDue, notices };
+}
+
 export function advanceDay(state, data) {
+  const ignored = getIgnoredReviewCost(state);
+  state.pageRisk = clamp(state.pageRisk + ignored.pageRisk, 0, 100);
+  const finePaid = Math.min(Math.max(0, state.cash), ignored.fineDue);
+  state.cash = Math.round(state.cash - finePaid);
+  for (const notice of ignored.notices) {
+    notice.resolved = true;
+    state.inspectRisk = clamp(state.inspectRisk - 14, 0, 100);
+  }
+
   state.day += 1;
   state.dayOfWeek += 1;
+  state.clientsToday = 0;
 
   // PR Admin daily risk reduction
   const prAdmins = (state.staff || []).filter((s) => s.roleId === 'pr_admin').length;
@@ -2128,10 +2229,15 @@ export function advanceDay(state, data) {
   }
   state.delayedReviews = remaining;
 
+  let claimPaid = 0;
   for (const d of due) {
+    const claim = Math.min(Math.max(0, state.cash), Math.max(0, Math.round(safeNum(d.claim, 0))));
+    state.cash = Math.round(state.cash - claim);
+    claimPaid += claim;
     const tpls = data?.reviews?.templates?.delayed_backlash || ['ผลสลายไวมาก ขอแฉลงกลุ่ม!'];
     const line = formatClientLine(data, d, tpls[nextInt(state, 0, tpls.length - 1)]);
-    const txt = `${line} (${d.courseName})`;
+    const claimNote = claim > 0 ? ` · เคลมเงินคืน ${claim.toLocaleString('th-TH')} บ.` : '';
+    const txt = `${line} (${d.courseName}${claimNote})`;
     state.reviews.unshift({
       id: nextId(state, 'rev'),
       day: state.day,
@@ -2199,6 +2305,9 @@ export function advanceDay(state, data) {
     week: state.week,
     newPendingCount: newPending.length,
     triggeredBacklashCount: due.length,
+    ignoredPageRisk: ignored.pageRisk,
+    finePaid,
+    claimPaid,
     payrollPaid,
     autoQuitStaff,
   };

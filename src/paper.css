@@ -4880,3 +4880,82 @@ body {
   align-items: center;
   gap: 6px;
 }
+
+/* v0.3.2 daily clients, deal hints and small phones */
+.clinic-cta-row .clinic-main-cta {
+  flex-direction: column;
+  gap: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: 1.55;
+}
+
+.client-flow-line {
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+/* A message must never block the button it covers */
+.toast-pill {
+  pointer-events: none;
+}
+
+.cabinet-deal-hint {
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.55;
+}
+
+.cabinet-deal-hint.is-good {
+  color: var(--sage-dark);
+}
+
+.cabinet-deal-hint.is-warn {
+  color: var(--coral-dark);
+}
+
+.reviews-ignore-note {
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.55;
+  color: var(--coral-dark);
+}
+
+@media (max-width: 374px) {
+  .cabinet-profit-math {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.55;
+  }
+
+  .cabinet-deal-course {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  .stock-card-head,
+  .stock-card-meta {
+    flex-wrap: wrap;
+  }
+
+  .stock-card-name {
+    white-space: normal;
+  }
+
+  .stock-card,
+  .stock-card-head > * {
+    min-width: 0;
+  }
+
+  .staff-card-foot {
+    flex-wrap: wrap;
+  }
+
+  .staff-btn.is-go {
+    flex: 1 1 128px;
+  }
+}

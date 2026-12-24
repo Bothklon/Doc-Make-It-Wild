@@ -166,9 +166,9 @@
       "tone": "red",
       "priceMult": 1.55,
       "expectDelta": 0.65,
-      "acceptBonus": -18,
+      "acceptBonus": -3,
       "pageRiskDelta": 6,
-      "note": "ฟันราคา +55% แต่เสี่ยงโดนแฉถ้างานไม่เป๊ะ"
+      "note": "ฟันราคา +55% แต่เพจแฉขึ้นไวและลูกค้าหวังสูง"
     }
   ]
 }
