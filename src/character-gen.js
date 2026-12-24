@@ -236,6 +236,16 @@ export function pushRecentSpawnKeys(recentSpawnKeys, entryKeys, maxLen = MAX_REC
   return list;
 }
 
+/** Marks a guest who always looks the same, so the same person does not walk in again right away. */
+export const getFixedGuestKey = (clientId) => `id:${clientId}`;
+
+/** The guests who were not here a moment ago. Falls back to everyone when that leaves nobody. */
+export function withoutRecentGuests(clients, recentSpawnKeys) {
+  const recent = new Set(Array.isArray(recentSpawnKeys) ? recentSpawnKeys : []);
+  const fresh = clients.filter((c) => !recent.has(getFixedGuestKey(c.id)));
+  return fresh.length ? fresh : clients;
+}
+
 /**
  * Picks deterministic client appearance & display identity for a spawned client.
  * - Fixed heroes (fixedLook === true, tier === 'vip', or festive === true) always return their exact original look & name.

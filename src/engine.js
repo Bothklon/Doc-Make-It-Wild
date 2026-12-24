@@ -7,6 +7,8 @@ import {
   deriveSeed,
   pickClientAppearance,
   pushRecentSpawnKeys,
+  getFixedGuestKey,
+  withoutRecentGuests,
   MAX_RECENT_SPAWN_KEYS,
   resolveClientLook,
   buildArchetypesById,
@@ -21,7 +23,7 @@ import { BRAG_PATIENCE, createStory, isBragDay, takeReturningRequest } from './g
 
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
-export const GAME_VERSION = '0.5.0';
+export const GAME_VERSION = '0.5.1';
 export const SAVE_VERSION = 1;
 export const DEFAULT_CLINIC_NAME = 'คลินิกความงาม';
 export const MAX_CLINIC_NAME_LENGTH = 30;
@@ -634,7 +636,7 @@ export function startConsult(state, data, preferredClientId = null, { gender = n
   if (!chosen) {
     // Prioritize eligible clients whose mode is unlocked; fallback to all clients
     const eligible = clients.filter((c) => unlockedModes.includes(c.preferredMode) || getUnlockedAltModes(c, unlockedModes).length > 0);
-    const pool = eligible.length ? eligible : clients;
+    const pool = withoutRecentGuests(eligible.length ? eligible : clients, state.recentSpawnKeys);
     // Slight boost for uncompleted Christmas clients
     const pendingXmas = pool.filter((c) => c.festive && !state.christmasCompletedIds.includes(c.id));
     if (pendingXmas.length && nextRng(state) < 0.35) {
@@ -672,10 +674,10 @@ export function startConsult(state, data, preferredClientId = null, { gender = n
     state.recentSpawnKeys,
     { gender }
   );
-  if (!appearance.isFixedHero) {
+  if (!appearance.isFixedHero || !preferredClientId) {
     state.recentSpawnKeys = pushRecentSpawnKeys(
       state.recentSpawnKeys,
-      [appearance.spawnKey, appearance.nameKey],
+      appearance.isFixedHero ? getFixedGuestKey(chosen.id) : [appearance.spawnKey, appearance.nameKey],
       MAX_RECENT_SPAWN_KEYS
     );
   }
@@ -2277,7 +2279,8 @@ export function generateStaffPendingWork(state, data) {
     if (state.pendingReviews.length >= 8) break;
     const mode = MODES.find((m) => doc.roomType === `${m}_room`) || 'inject';
     const course = courses.find((c) => c.mode === mode && c.tier === 'standard') || courses[0];
-    const client = normalClients[nextInt(state, 0, Math.max(0, normalClients.length - 1))];
+    const guests = withoutRecentGuests(normalClients, state.recentSpawnKeys);
+    const client = guests[nextInt(state, 0, Math.max(0, guests.length - 1))];
     const trait = traits.find((t) => t.id === doc.traitId) || traits[0];
 
     // Check cheap_swapper trait!
@@ -2296,13 +2299,11 @@ export function generateStaffPendingWork(state, data) {
 
     const staffSpawnSeed = deriveSeed(nextInt(state, 1, 0x7fffffff), `pending:${client?.id || 'cli_office_bride'}`);
     const appearance = pickClientAppearance(client, data?.archetypes, staffSpawnSeed, state.recentSpawnKeys);
-    if (!appearance.isFixedHero) {
-      state.recentSpawnKeys = pushRecentSpawnKeys(
-        state.recentSpawnKeys,
-        [appearance.spawnKey, appearance.nameKey],
-        MAX_RECENT_SPAWN_KEYS
-      );
-    }
+    state.recentSpawnKeys = pushRecentSpawnKeys(
+      state.recentSpawnKeys,
+      appearance.isFixedHero ? getFixedGuestKey(client?.id) : [appearance.spawnKey, appearance.nameKey],
+      MAX_RECENT_SPAWN_KEYS
+    );
 
     const item = {
       id: nextId(state, 'pnd'),
