@@ -34,8 +34,10 @@ import {
   getAvailableConsultTopics,
   askConsultTopic,
   rejectClient,
+  cancelActiveCase,
   pitchCourse,
   buySupply,
+  claimEmergencyBackupSupply,
   buyRepDeal,
   getStockOverview,
   getRepDealOffer,
@@ -138,7 +140,7 @@ test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () 
   const a = createInitialState(20261225, data);
   const b = createInitialState(20261225, data);
   assert.deepEqual(a, b);
-  assert.equal(a.gameVersion, '0.5.4');
+  assert.equal(a.gameVersion, '0.5.5');
   assert.equal(GAME_TITLE, 'หมอ....ทำหน้าให้มันส์หน่อย');
   assert.equal(GAME_TITLE_EN, 'Doc, Make It Wild!');
   assert.ok(Number.isFinite(a.cash) && a.cash > 0);
@@ -454,15 +456,15 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   const sw = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
-  assert.equal(pkg.version, '0.5.4');
-  assert.equal(ver.version, '0.5.4');
-  assert.equal(wn.version, '0.5.4');
-  assert.equal(GAME_VERSION, '0.5.4');
-  assert.ok(html.includes('content="0.5.4"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.5.4'"));
-  assert.equal(ver.cache, 'dmiw-v0.5.4');
-  assert.equal(wn.cache, 'dmiw-v0.5.4');
-  assert.ok(html.includes('?v=0.5.4'));
+  assert.equal(pkg.version, '0.5.5');
+  assert.equal(ver.version, '0.5.5');
+  assert.equal(wn.version, '0.5.5');
+  assert.equal(GAME_VERSION, '0.5.5');
+  assert.ok(html.includes('content="0.5.5"'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.5.5'"));
+  assert.equal(ver.cache, 'dmiw-v0.5.5');
+  assert.equal(wn.cache, 'dmiw-v0.5.5');
+  assert.ok(html.includes('?v=0.5.5'));
   assert.ok(sw.includes('./src/clinic-svg.js'));
   assert.ok(sw.includes('./src/dialogue.js'));
   assert.ok(sw.includes('./src/character-gen.js'));
@@ -3087,4 +3089,71 @@ test('55. own reviews stay out of other rooms and other clients, and never move 
       assert.deepEqual(run.s, playOwnCase({ clientId: other.id, score, clients: bare }).s);
     }
   }
+});
+
+test('56. cancelActiveCase: exits cabinet before loadout, blocks after start, keeps fix tray intact', () => {
+  const s = createInitialState(5601, data);
+  assert.equal(cancelActiveCase(s).ok, false);
+
+  startConsult(s, data);
+  const course = data.treatments.courses.find((c) => c.mode === s.activeConsult.mode);
+  assert.equal(pitchCourse(s, data, course.id, 'direct').ok, true);
+  assert.ok(s.activeCase);
+
+  const beforeRej = s.stats.rejectedCases || 0;
+  const cancelled = cancelActiveCase(s);
+  assert.equal(cancelled.ok, true);
+  assert.equal(cancelled.wasFixJob, false);
+  assert.equal(s.activeCase, null);
+  assert.equal(s.stats.rejectedCases, beforeRej + 1);
+
+  // Cannot cancel after loadout has already consumed stock
+  startConsult(s, data);
+  const c2 = data.treatments.courses.find((c) => c.mode === s.activeConsult.mode);
+  assert.equal(pitchCourse(s, data, c2.id, 'direct').ok, true);
+  s.stock[c2.mode].clinic_std = Math.max(1, s.stock[c2.mode].clinic_std || 0);
+  assert.equal(selectCabinetLoadout(s, data, { gradeId: 'clinic_std' }).ok, true);
+  assert.deepEqual(cancelActiveCase(s), { ok: false, error: 'ALREADY_STARTED' });
+
+  // Cancelling a fix job does not increment rejectedCases
+  s.activeCase = { caseId: 'fix_1', clientId: 'cli_01', mode: 'inject', fixingPendingId: 'pend_1', loadout: null };
+  const rejBeforeFix = s.stats.rejectedCases;
+  const fixCancel = cancelActiveCase(s);
+  assert.equal(fixCancel.ok, true);
+  assert.equal(fixCancel.wasFixJob, true);
+  assert.equal(s.activeCase, null);
+  assert.equal(s.stats.rejectedCases, rejBeforeFix);
+});
+
+test('57. claimEmergencyBackupSupply: prevents broke + out-of-stock softlock without exploit', () => {
+  const s = createInitialState(5701, data);
+  const mode = 'inject';
+  const cheapest = getSupplyUnitCost(data, mode, 'counterfeit', false);
+
+  // Blocked while any unlocked stock exists
+  s.cash = 0;
+  assert.equal(claimEmergencyBackupSupply(s, data, mode).error, 'STOCK_AVAILABLE');
+
+  // Drain all stock for mode
+  for (const g of Object.keys(s.stock[mode])) s.stock[mode][g] = 0;
+
+  // Blocked while mystery crate for this mode exists
+  s.mysteryCrates = [{ id: 'mc1', mode, possibleGrades: ['counterfeit'] }];
+  assert.equal(claimEmergencyBackupSupply(s, data, mode).error, 'STOCK_AVAILABLE');
+  s.mysteryCrates = [];
+
+  // Blocked when player can afford the cheapest grade
+  s.cash = cheapest;
+  assert.equal(claimEmergencyBackupSupply(s, data, mode).error, 'CAN_AFFORD_CHEAPEST');
+
+  // Succeeds when truly broke + zero stock
+  s.cash = Math.max(0, cheapest - 1);
+  const res = claimEmergencyBackupSupply(s, data, mode);
+  assert.equal(res.ok, true);
+  assert.equal(res.gradeId, 'counterfeit');
+  assert.equal(res.totalCost, 0);
+  assert.equal(s.stock[mode].counterfeit, 1);
+
+  // Second call immediately blocked because stock is now 1
+  assert.equal(claimEmergencyBackupSupply(s, data, mode).error, 'STOCK_AVAILABLE');
 });

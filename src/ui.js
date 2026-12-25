@@ -44,8 +44,10 @@ import {
   getAvailableConsultTopics,
   askConsultTopic,
   rejectClient,
+  cancelActiveCase,
   pitchCourse,
   buySupply,
+  claimEmergencyBackupSupply,
   buyRepDeal,
   getStockOverview,
   getRepDealOffer,
@@ -2433,6 +2435,13 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     const allTricks = data?.supplies?.tricks || [];
     const mysteryCount = (state.mysteryCrates || []).filter((m) => m.mode === mode).length;
     const emergencyPrice = getSupplyUnitCost(data, mode, 'clinic_std', true);
+    const totalUnlockedStock = grades.reduce((sum, g) => (
+      isGradeUnlockedForMode(state, data, mode, g.id) ? sum + Math.max(0, state.stock?.[mode]?.[g.id] || 0) : sum
+    ), 0);
+    const isOutOfAllStock = totalUnlockedStock <= 0 && mysteryCount <= 0;
+    const cheapestCost = getSupplyUnitCost(data, mode, 'counterfeit', false);
+    const canAffordEmergency = (state.cash || 0) >= emergencyPrice;
+    const canAffordCheapest = (state.cash || 0) >= cheapestCost;
 
     // Ensure selectedGradeId points to an available stock grade if current has 0 stock (unless using mystery)
     if (!useMysteryCrate && (state.stock?.[mode]?.[selectedGradeId] || 0) <= 0) {
@@ -2495,7 +2504,13 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
           'data-act': 'emergency-buy',
           onClick: () => {
             const r = buySupply(state, data, mode, 'clinic_std', 1, true);
-            if (!r.ok) { audio.play('deny'); showToast('เงินสดไม่พอสั่งของด่วน'); return; }
+            if (!r.ok) {
+              audio.play('deny');
+              showToast(isOutOfAllStock
+                ? 'เงินไม่พอสั่งด่วน ใช้ปุ่มช่วยด้านล่างหรือกลับไปซื้อของถูกที่แท็บคลังได้'
+                : 'เงินสดไม่พอสั่งของด่วน เลือกของที่มีในตู้หรือกลับไปแท็บคลังได้');
+              return;
+            }
             audio.play('coin');
             selectedGradeId = 'clinic_std';
             useMysteryCrate = false;
@@ -2509,6 +2524,18 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
         ]),
       ]),
       h('div', { class: 'cabinet-deal-flags' }, [
+        h('button', {
+          type: 'button',
+          class: 'btn btn-secondary paper-press cabinet-back-btn',
+          'data-act': 'cabinet-back-hub',
+          onClick: () => {
+            audio.play('click');
+            clearToast();
+            scene = 'hub';
+            activeTab = 'clinic';
+            render();
+          },
+        }, [createIcon('back', 14), h('span', { text: 'กลับหน้าร้าน' })]),
         h('span', { class: 'cabinet-expect-pill', text: `คาดหวังเกรด ${activeCase.expectedGrade}+` }),
         ...clueBadgeNodes,
       ]),
@@ -2608,7 +2635,71 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
       ]);
     }));
 
+    const rescueBox = isOutOfAllStock && !canAffordEmergency
+      ? h('div', { class: 'cabinet-rescue-box', 'data-cabinet-rescue': 'true' }, [
+          h('div', {
+            class: 'cabinet-rescue-text',
+            text: canAffordCheapest
+              ? `ของห้องนี้หมด และเงินไม่พอสั่งของแท้ด่วน ซื้อของเกรดถูกสุด (${fmtMoney(cheapestCost)}) หรือยกเลิกเคสนี้ได้`
+              : 'ของห้องนี้หมดและเงินไม่พอซื้อของ งัดของเหลือท้ายตู้ฟรี (เกรดต่ำสุด) มาแก้ขัด หรือยกเลิกเคสนี้ได้',
+          }),
+          h('div', { class: 'cabinet-rescue-actions' }, [
+            canAffordCheapest
+              ? h('button', {
+                  type: 'button',
+                  class: 'btn btn-gold paper-press cabinet-rescue-btn',
+                  'data-act': 'cabinet-buy-cheapest',
+                  text: `ซื้อถูกสุด +1 (${fmtMoney(cheapestCost)})`,
+                  onClick: () => {
+                    const r = buySupply(state, data, mode, 'counterfeit', 1, false);
+                    if (!r.ok) { audio.play('deny'); showToast('เงินสดไม่พอซื้อของเกรดถูกสุด'); return; }
+                    audio.play('coin');
+                    selectedGradeId = 'counterfeit';
+                    useMysteryCrate = false;
+                    persist();
+                    showToast('ซื้อของเกรดถูกสุดเข้าตู้ยาแล้ว!');
+                    render();
+                  },
+                })
+              : h('button', {
+                  type: 'button',
+                  class: 'btn btn-gold paper-press cabinet-rescue-btn',
+                  'data-act': 'cabinet-claim-backup',
+                  text: 'งัดของเหลือท้ายตู้ +1 (ฟรี)',
+                  onClick: () => {
+                    const r = claimEmergencyBackupSupply(state, data, mode);
+                    if (!r.ok) { audio.play('deny'); showToast('ยังใช้ของที่มีหรือซื้อของในคลังได้อยู่'); return; }
+                    audio.play('coin');
+                    selectedGradeId = 'counterfeit';
+                    useMysteryCrate = false;
+                    persist();
+                    showToast('งัดของเหลือท้ายตู้มาแก้ขัด 1 ชุดแล้ว (ระวังเสี่ยงแฉ!)');
+                    render();
+                  },
+                }),
+            h('button', {
+              type: 'button',
+              class: 'btn btn-secondary paper-press cabinet-rescue-btn',
+              'data-act': 'cabinet-cancel-case',
+              text: 'ยกเลิกเคสนี้',
+              onClick: () => {
+                const r = cancelActiveCase(state);
+                if (!r.ok) { audio.play('deny'); return; }
+                audio.play('click');
+                clearToast();
+                scene = 'hub';
+                activeTab = 'clinic';
+                persist();
+                showToast(r.wasFixJob ? 'พักเคสงานแก้ไว้ก่อน กลับหน้าร้านแล้ว' : 'ยกเลิกเคสนี้แล้ว กลับหน้าร้านได้เลย');
+                render();
+              },
+            }),
+          ]),
+        ])
+      : null;
+
     const body = h('div', { class: 'cabinet-prep-body', 'data-cabinet-scroll': 'true' }, [
+      rescueBox,
       gradeGrid,
       h('div', { class: 'cabinet-tricks-section' }, [
         h('div', { class: 'cabinet-section-head' }, [

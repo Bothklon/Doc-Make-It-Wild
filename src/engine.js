@@ -23,7 +23,7 @@ import { BRAG_PATIENCE, createStory, isBragDay, takeReturningRequest } from './g
 
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
-export const GAME_VERSION = '0.5.4';
+export const GAME_VERSION = '0.5.5';
 export const SAVE_VERSION = 1;
 export const DEFAULT_CLINIC_NAME = 'คลินิกความงาม';
 export const MAX_CLINIC_NAME_LENGTH = 30;
@@ -864,6 +864,20 @@ export function rejectClient(state) {
   return { ok: true, rejectedClientId: clientId };
 }
 
+export function cancelActiveCase(state) {
+  const activeCase = state?.activeCase;
+  if (!activeCase) return { ok: false, error: 'NO_ACTIVE_CASE' };
+  if (activeCase.loadout) return { ok: false, error: 'ALREADY_STARTED' };
+  const mode = activeCase.mode || 'inject';
+  const wasFixJob = Boolean(activeCase.fixingPendingId);
+  state.activeCase = null;
+  if (!wasFixJob) {
+    if (!state.stats || typeof state.stats !== 'object') state.stats = {};
+    state.stats.rejectedCases = Math.max(0, safeNum(state.stats.rejectedCases, 0)) + 1;
+  }
+  return { ok: true, mode, wasFixJob };
+}
+
 export function pitchCourse(state, data, courseId, pitchStyleId = 'direct') {
   const consult = state.activeConsult;
   if (!consult || consult.walkedOut) return { ok: false, error: 'NO_ACTIVE_CONSULT' };
@@ -1078,6 +1092,26 @@ export function buySupply(state, data, mode, gradeId, qty = 1, emergency = false
   if (!state.stock[mode]) state.stock[mode] = {};
   state.stock[mode][gradeId] = Math.max(0, safeNum(state.stock[mode][gradeId], 0)) + count;
   return { ok: true, mode, gradeId, qty: count, totalCost, stockNow: state.stock[mode][gradeId] };
+}
+
+export function claimEmergencyBackupSupply(state, data, mode) {
+  if (!MODES.includes(mode)) return { ok: false, error: 'INVALID_MODE' };
+  const grades = data?.supplies?.grades || [];
+  const totalUnlockedStock = grades.reduce((sum, g) => {
+    if (!isGradeUnlockedForMode(state, data, mode, g.id)) return sum;
+    return sum + Math.max(0, Math.floor(safeNum(state?.stock?.[mode]?.[g.id], 0)));
+  }, 0);
+  const mysteryCount = (state?.mysteryCrates || []).filter((m) => m.mode === mode).length;
+  if (totalUnlockedStock > 0 || mysteryCount > 0) {
+    return { ok: false, error: 'STOCK_AVAILABLE' };
+  }
+  const cheapestCost = getSupplyUnitCost(data, mode, 'counterfeit', false);
+  if (safeNum(state?.cash, 0) >= cheapestCost) {
+    return { ok: false, error: 'CAN_AFFORD_CHEAPEST', cheapestCost };
+  }
+  if (!state.stock[mode]) state.stock[mode] = {};
+  state.stock[mode].counterfeit = Math.max(0, safeNum(state.stock[mode].counterfeit, 0)) + 1;
+  return { ok: true, mode, gradeId: 'counterfeit', qty: 1, totalCost: 0, stockNow: state.stock[mode].counterfeit };
 }
 
 /** Pure read-only helper: per-mode stock totals, room level, and standard-grade low flag for the stock tab. */

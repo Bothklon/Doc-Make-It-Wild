@@ -1,10 +1,10 @@
 /**
- * Service Worker — Doc, Make It Wild! (v0.5.4 / dmiw-v0.5.4)
+ * Service Worker — Doc, Make It Wild! (v0.5.5 / dmiw-v0.5.5)
  * Network-first with offline cache fallback for same-origin static assets.
  * Bypasses non-GET, cross-origin, version.json, /auth/, and /rest/ requests.
  */
 
-const CACHE_NAME = 'dmiw-v0.5.4';
+const CACHE_NAME = 'dmiw-v0.5.5';
 const CACHE_PREFIX = 'dmiw-';
 
 const PRECACHE_URLS = [
@@ -18,11 +18,11 @@ const PRECACHE_URLS = [
   './icons/icon-maskable-512.png',
   './icons/apple-touch-icon.png',
   './src/core/paper-base.css',
-  './src/core/paper-base.css?v=0.5.4',
+  './src/core/paper-base.css?v=0.5.5',
   './src/paper.css',
-  './src/paper.css?v=0.5.4',
+  './src/paper.css?v=0.5.5',
   './src/main.js',
-  './src/main.js?v=0.5.4',
+  './src/main.js?v=0.5.5',
   './src/dialogue.js',
   './src/character-gen.js',
   './src/consult-svg.js',

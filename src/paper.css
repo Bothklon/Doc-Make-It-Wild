@@ -2234,6 +2234,49 @@ body {
   gap: 5px;
 }
 
+.cabinet-back-btn {
+  min-height: 44px;
+  padding: 4px 10px;
+  font-size: 12px;
+  line-height: 1.55;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.cabinet-rescue-box {
+  background: #FFF6EE;
+  border: 1.5px solid #D8A28E;
+  border-radius: 12px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 6px;
+}
+
+.cabinet-rescue-text {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.55;
+}
+
+.cabinet-rescue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cabinet-rescue-btn {
+  min-height: 44px;
+  flex: 1 1 130px;
+  padding: 6px 10px;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
 .cabinet-expect-pill {
   background: #EFE7D6;
   border: 1px solid #CBB99F;
