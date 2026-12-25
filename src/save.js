@@ -251,6 +251,35 @@ export function normalizeState(raw, data = null) {
     dailyRepDeal: raw.dailyRepDeal && typeof raw.dailyRepDeal === 'object' ? raw.dailyRepDeal : base.dailyRepDeal,
     seenRepDealDay: Math.max(0, Math.floor(safeNum(raw.seenRepDealDay, 0))),
     clientsToday: clamp(Math.floor(safeNum(raw.clientsToday, 0)), 0, 99),
+    achievements: Array.isArray(raw.achievements)
+      ? [...new Set(raw.achievements.map(String).filter(Boolean))].slice(0, 24)
+      : [],
+    clinicTitleId: typeof raw.clinicTitleId === 'string' && raw.clinicTitleId ? raw.clinicTitleId : null,
+    dailyChallenge: raw.dailyChallenge && typeof raw.dailyChallenge === 'object'
+      ? {
+        dateKey: typeof raw.dailyChallenge.dateKey === 'string' ? raw.dailyChallenge.dateKey : '',
+        id: typeof raw.dailyChallenge.id === 'string' ? raw.dailyChallenge.id : '',
+        progress: Math.max(0, Math.floor(safeNum(raw.dailyChallenge.progress, 0))),
+        streak: Math.max(0, Math.floor(safeNum(raw.dailyChallenge.streak, 0))),
+        completed: Boolean(raw.dailyChallenge.completed),
+        claimed: Boolean(raw.dailyChallenge.claimed),
+        totalCompleted: Math.max(0, Math.floor(safeNum(raw.dailyChallenge.totalCompleted, 0))),
+      }
+      : { ...base.dailyChallenge },
+    rival: raw.rival && typeof raw.rival === 'object'
+      ? {
+        lastDay: Math.max(0, Math.floor(safeNum(raw.rival.lastDay, 0))),
+        wins: Math.max(0, Math.floor(safeNum(raw.rival.wins, 0))),
+        activeEventId: typeof raw.rival.activeEventId === 'string' && raw.rival.activeEventId ? raw.rival.activeEventId : null,
+        bonusClientsToday: clamp(Math.floor(safeNum(raw.rival.bonusClientsToday, 0)), 0, 5),
+      }
+      : { ...base.rival },
+    decor: raw.decor && typeof raw.decor === 'object'
+      ? {
+        owned: Array.isArray(raw.decor.owned) ? [...new Set(raw.decor.owned.map(String).filter(Boolean))].slice(0, 12) : [],
+        equipped: Array.isArray(raw.decor.equipped) ? [...new Set(raw.decor.equipped.map(String).filter(Boolean))].slice(0, 12) : [],
+      }
+      : { owned: [], equipped: [] },
     stats: {
       casesDone: Math.max(0, Math.floor(safeNum(raw.stats?.casesDone, 0))),
       perfectCases: Math.max(0, Math.floor(safeNum(raw.stats?.perfectCases, 0))),
@@ -259,6 +288,9 @@ export function normalizeState(raw, data = null) {
       totalRevenue: Math.max(0, Math.round(safeNum(raw.stats?.totalRevenue, 0))),
       totalProfit: Math.round(safeNum(raw.stats?.totalProfit, 0)),
       staffFixedCases: Math.max(0, Math.floor(safeNum(raw.stats?.staffFixedCases, 0))),
+      excuseWins: Math.max(0, Math.floor(safeNum(raw.stats?.excuseWins, 0))),
+      fiveStarStreak: Math.max(0, Math.floor(safeNum(raw.stats?.fiveStarStreak, 0))),
+      brokeRescues: Math.max(0, Math.floor(safeNum(raw.stats?.brokeRescues, 0))),
     },
   };
   out.story = normalizeStory(raw.story, out);

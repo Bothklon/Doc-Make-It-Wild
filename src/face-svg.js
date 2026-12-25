@@ -145,6 +145,15 @@ export function resolveDefectType(procedureMode, defectHint = null) {
   if (procedureMode === 'lift') {
     return 'over_tight';
   }
+  if (procedureMode === 'hair') {
+    return 'hair_patchy';
+  }
+  if (procedureMode === 'brow') {
+    return 'brow_leech';
+  }
+  if (procedureMode === 'lip') {
+    return 'lip_duck';
+  }
   if (defectHint === 'stiff_smile' || defectHint === 'one_cheek' || defectHint === 'uneven_brow' || defectHint === 'crooked_nose') {
     return defectHint;
   }

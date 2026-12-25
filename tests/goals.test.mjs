@@ -7,7 +7,7 @@ import * as G from '../src/goals.js';
 
 const data = await loadDataInNode();
 const reload = (s) => normalizeState(JSON.parse(JSON.stringify(s)), data);
-const ORDER = ['mask_room', 'incision_room', 'laser_room', 'stairs_f2', 'surgery_room', 'whiten_room', 'lift_room', 'photo_studio', 'vip_lounge', 'stairs_f3', 'recovery_ward'];
+const ORDER = ['mask_room', 'incision_room', 'laser_room', 'stairs_f2', 'surgery_room', 'whiten_room', 'lift_room', 'photo_studio', 'vip_lounge', 'stairs_f3', 'recovery_ward', 'hair_room', 'brow_room', 'lip_room'];
 
 function clinic(seed = 7) {
   const s = createInitialState(seed, data);
@@ -18,7 +18,11 @@ function clinic(seed = 7) {
 }
 const freeSlot = (s, floor) => s.buildings[0].floors[floor - 1].slots.find((x) => !x.roomType).slotId;
 function build(s, id) {
-  const floor = id === 'recovery_ward' ? 3 : id === 'stairs_f3' ? 2 : (id === 'stairs_f2' || s.buildings[0].floors[0].slots.filter((x) => !x.roomType).length > 1 ? 1 : 2);
+  const floor = id === 'stairs_f2'
+    ? 1
+    : id === 'stairs_f3'
+      ? 2
+      : (s.buildings[0].floors.find((f) => f.unlocked && f.slots.some((x) => !x.roomType))?.floor || 1);
   assert.ok(buildRoom(s, data, floor, freeSlot(s, floor), id).ok, id);
 }
 
@@ -83,7 +87,7 @@ test('goals 3. requests come one at a time, in order, and the same person return
     const { consult } = startConsult(s, data);
     assert.equal(consult.askId, id);
     for (const k of ['clientId', 'archetypeId', 'lookSeed', 'displayName']) assert.equal(consult[k], who[k], `${id}.${k}`);
-    if (['mask_room', 'incision_room', 'laser_room', 'surgery_room', 'whiten_room', 'lift_room'].includes(id)) assert.equal(`${consult.mode}_room`, id);
+    if (['mask_room', 'incision_room', 'laser_room', 'surgery_room', 'whiten_room', 'lift_room', 'hair_room', 'brow_room', 'lip_room'].includes(id)) assert.equal(`${consult.mode}_room`, id);
     assert.equal(consult.lastReply, formatClientLine(data, consult, visitor.back));
     rejectClient(s);
     assert.equal(G.getVisitor(s, data), null, 'one a day');

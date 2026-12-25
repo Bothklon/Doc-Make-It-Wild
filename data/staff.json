@@ -3,7 +3,7 @@
     {
       "id": "junior_doc",
       "name": "หมอลูกมือ",
-      "assignedRoomTypes": ["inject_room", "incision_room", "surgery_room", "laser_room", "mask_room", "whiten_room", "lift_room"],
+      "assignedRoomTypes": ["inject_room", "incision_room", "surgery_room", "laser_room", "mask_room", "whiten_room", "lift_room", "hair_room", "brow_room"],
       "hireCost": 2800,
       "weeklyWage": 1200,
       "effect": "เคลียร์คิวธรรมดาลงถาดรอตรวจให้เจ้าของเช็กก่อนปล่อย"
@@ -19,7 +19,7 @@
     {
       "id": "nurse_assist",
       "name": "ผู้ช่วย/พยาบาล",
-      "assignedRoomTypes": ["inject_room", "incision_room", "surgery_room", "laser_room", "mask_room", "whiten_room", "lift_room", "photo_studio", "recovery_ward"],
+      "assignedRoomTypes": ["inject_room", "incision_room", "surgery_room", "laser_room", "mask_room", "whiten_room", "lift_room", "hair_room", "brow_room", "photo_studio", "recovery_ward"],
       "hireCost": 2000,
       "weeklyWage": 850,
       "effect": "ช่วยจับมือตอนเล่นมินิเกม เป้าช้าลงและแนวเส้นกว้างขึ้น"

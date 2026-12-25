@@ -23,7 +23,7 @@ import { BRAG_PATIENCE, createStory, isBragDay, takeReturningRequest } from './g
 
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
-export const GAME_VERSION = '0.5.5';
+export const GAME_VERSION = '0.6.0';
 export const SAVE_VERSION = 1;
 export const DEFAULT_CLINIC_NAME = 'คลินิกความงาม';
 export const MAX_CLINIC_NAME_LENGTH = 30;
@@ -37,7 +37,7 @@ export const GRADE_IDS = Object.freeze([
   'secret_lab',
 ]);
 
-export const MODES = Object.freeze(['inject', 'incision', 'surgery', 'laser', 'mask', 'whiten', 'lift']);
+export const MODES = Object.freeze(['inject', 'incision', 'surgery', 'laser', 'mask', 'whiten', 'lift', 'hair', 'brow', 'lip']);
 
 export const MATCH_TIP_RATIO = 0.1;
 /** Share of the price a client claims back when the late complaint comes in. */
@@ -269,6 +269,27 @@ export function createInitialState(seed = 20261225, data = null) {
     seenRepDealDay: 0,
     clientsToday: 0,
     story: createStory(),
+    achievements: [],
+    clinicTitleId: null,
+    dailyChallenge: {
+      dateKey: '',
+      id: '',
+      progress: 0,
+      streak: 0,
+      completed: false,
+      claimed: false,
+      totalCompleted: 0,
+    },
+    rival: {
+      lastDay: 0,
+      wins: 0,
+      activeEventId: null,
+      bonusClientsToday: 0,
+    },
+    decor: {
+      owned: [],
+      equipped: [],
+    },
     stats: {
       casesDone: 0,
       perfectCases: 0,
@@ -277,6 +298,9 @@ export function createInitialState(seed = 20261225, data = null) {
       totalRevenue: 0,
       totalProfit: 0,
       staffFixedCases: 0,
+      excuseWins: 0,
+      fiveStarStreak: 0,
+      brokeRescues: 0,
     },
   };
 
@@ -352,7 +376,7 @@ export function isRoomAllowedIn(data, buildingId, roomType) {
 }
 
 export function getMaxRoomLevelForMode(state, mode) {
-  const map = { inject: 'inject_room', incision: 'incision_room', surgery: 'surgery_room', laser: 'laser_room', mask: 'mask_room', whiten: 'whiten_room', lift: 'lift_room' };
+  const map = { inject: 'inject_room', incision: 'incision_room', surgery: 'surgery_room', laser: 'laser_room', mask: 'mask_room', whiten: 'whiten_room', lift: 'lift_room', hair: 'hair_room', brow: 'brow_room', lip: 'lip_room' };
   const targetType = map[mode];
   if (!targetType) return 0;
   let maxLv = 0;
@@ -431,7 +455,8 @@ export function buildRoom(state, data, floorNum, slotId, roomType) {
     if (targetFloor) targetFloor.unlocked = true;
   }
 
-  return { ok: true, slot: { ...slot }, cost, unlockedFloor: spec.unlocksFloor || null };
+  const newlyUnlocked = evaluateAchievements(state, data);
+  return { ok: true, slot: { ...slot }, cost, unlockedFloor: spec.unlocksFloor || null, newlyUnlocked };
 }
 
 export function upgradeRoom(state, data, floorNum, slotId) {
@@ -614,9 +639,11 @@ export function getClientFlow(state) {
   const { extraClients } = getBoothPerk(state, 'unit_3_agency');
   const walkIns = Math.max(3, 2 + Math.floor(reputation) - lostToPage);
   const loungeClients = getRoomLevel(state, 'vip_lounge') >= 3 ? 1 : 0;
-  const limit = walkIns + extraClients + loungeClients;
+  const decorClients = getDecorBuffs(state).extraClients;
+  const rivalClients = Math.max(0, Math.floor(safeNum(state?.rival?.bonusClientsToday, 0)));
+  const limit = walkIns + extraClients + loungeClients + decorClients + rivalClients;
   const seen = Math.max(0, Math.floor(safeNum(state?.clientsToday, 0)));
-  return { limit, seen, left: Math.max(0, limit - seen), lostToPage, extraClients, loungeClients, walkIns };
+  return { limit, seen, left: Math.max(0, limit - seen), lostToPage, extraClients, loungeClients, decorClients, rivalClients, walkIns };
 }
 
 /** Points added to the chance that a client says yes. Zero around the starting reputation with a quiet page. */
@@ -698,7 +725,8 @@ export function startConsult(state, data, preferredClientId = null, { gender = n
   }
 
   const lounge = getLoungePatience(state);
-  const patience = clamp(safeNum(chosen.patience, 90), 20, 100) + lounge;
+  const decorPatience = getDecorBuffs(state).patienceBonus;
+  const patience = clamp(safeNum(chosen.patience, 90), 20, 100) + lounge + decorPatience;
   state.activeConsult = {
     consultId: nextId(state, 'con'),
     clientId: chosen.id,
@@ -796,7 +824,8 @@ export function askConsultTopic(state, data, topicId) {
     return { ok: false, error: 'TOPIC_LOCKED' };
   }
 
-  const cost = Math.max(4, Math.round(safeNum(topic.patienceCost, 12)));
+  const impatientMult = (state.dailyChallenge?.id === 'impatient_day' && !state.dailyChallenge?.completed) ? 2 : 1;
+  const cost = Math.max(4, Math.round(safeNum(topic.patienceCost, 12) * impatientMult));
   consult.patience = clamp(consult.patience - cost, 0, consult.maxPatience);
   if (!consult.askedTopicIds.includes(topicId)) {
     consult.askedTopicIds.push(topicId);
@@ -1111,6 +1140,9 @@ export function claimEmergencyBackupSupply(state, data, mode) {
   }
   if (!state.stock[mode]) state.stock[mode] = {};
   state.stock[mode].counterfeit = Math.max(0, safeNum(state.stock[mode].counterfeit, 0)) + 1;
+  state.stats ||= {};
+  state.stats.brokeRescues = Math.max(0, Math.floor(safeNum(state.stats.brokeRescues, 0))) + 1;
+  if (state.activeCase) state.activeCase.usedFreeRescue = true;
   return { ok: true, mode, gradeId: 'counterfeit', qty: 1, totalCost: 0, stockNow: state.stock[mode].counterfeit };
 }
 
@@ -1297,7 +1329,7 @@ export function selectCabinetLoadout(state, data, { gradeId = 'clinic_std', tric
       state.inspectRisk = clamp(state.inspectRisk + addInsp, 0, 100);
       boxCheckMessage = isInspector
         ? 'โป๊ะแตก! ลูกค้าคือสายตรวจนอกเครื่องแบบ จับได้ว่าแอบสับของกลางห้อง!'
-        : `โป๊ะแตก! ลูกค้าสแกน QR กล่อง${{ laser: 'หัวยิง', mask: 'มาสก์', whiten: 'เจล', lift: 'เทป' }[activeCase.mode] || 'ยา'}แล้วไม่ตรงกับคอร์สที่ขาย!`;
+        : `โป๊ะแตก! ลูกค้าสแกน QR กล่อง${{ laser: 'หัวยิง', mask: 'มาสก์', whiten: 'เจล', lift: 'เทป', hair: 'กอผม', brow: 'หมึกสักคิ้ว' }[activeCase.mode] || 'ยา'}แล้วไม่ตรงกับคอร์สที่ขาย!`;
     } else {
       boxCheckMessage = 'รอดหวุดหวิด! สับกล่องแท้หลบสายตาได้ในรอบแรก แต่ระวังกรรมตามสนองทีหลัง';
     }
@@ -1563,6 +1595,121 @@ export function scoreLiftPull(input = {}, cfg = {}) {
   };
 }
 
+/**
+ * Pure scorer for the Hair Transplant minigame:
+ * - levels: array of 7 spot levels (0 = empty, 1 = sparse, 2 = lush perfect, 3 = over-planted broccoli puff)
+ * - Or explicit { lush, sparse, over, total }
+ * - overGrown (>= 2 over-planted spots) caps score at 48 (always 1-2 stars)
+ */
+export function scoreHairPlant(input = {}, cfg = {}) {
+  const levels = Array.isArray(input?.levels) && input.levels.length > 0 ? input.levels : null;
+  const total = levels ? levels.length : Math.max(1, Math.round(safeNum(input?.total, 7)));
+  let lush = 0;
+  let sparse = 0;
+  let over = 0;
+  if (levels) {
+    for (const lv of levels) {
+      const n = safeNum(lv, 0);
+      if (n >= 3) over += 1;
+      else if (n === 2) lush += 1;
+      else if (n === 1) sparse += 1;
+    }
+  } else {
+    lush = clamp(Math.round(safeNum(input?.lush, 0)), 0, total);
+    sparse = clamp(Math.round(safeNum(input?.sparse, 0)), 0, total);
+    over = clamp(Math.round(safeNum(input?.over, 0)), 0, total);
+  }
+  const overGrown = Boolean(input?.overGrown) || over >= 2;
+  const scoreBonus = safeNum(cfg.scoreBonus, 0);
+  const coverageScore = ((lush + sparse * 0.45) / total) * 100;
+  const overPenalty = over * 22;
+  const raw = coverageScore - overPenalty + (overGrown ? scoreBonus * 0.3 : scoreBonus);
+  const score = clamp(Math.round(raw), 0, overGrown ? 48 : 100);
+  return {
+    score,
+    stars: scoreToStars(score),
+    overGrown,
+    breakdown: { lush, sparse, over, total },
+  };
+}
+
+/**
+ * Pure scorer for the Eyebrow Tattoo minigame:
+ * - left, right: fill level 0..1 (target green zone 0.50..0.75, >0.78 = leech brow)
+ * - leech caps score at 46 (always 1-2 stars)
+ */
+export function scoreBrowDraw(input = {}, cfg = {}) {
+  const left = clamp(safeNum(input?.left, 0), 0, 1);
+  const right = clamp(safeNum(input?.right, 0), 0, 1);
+  const targetLo = 0.5;
+  const targetHi = 0.75;
+  const leechAt = 0.78;
+  const leech = Boolean(input?.leech) || left > leechAt || right > leechAt;
+  const diff = Math.abs(left - right);
+  const skewed = !leech && diff > 0.24;
+
+  const sideScore = (v) => {
+    if (v >= targetLo && v <= targetHi) return 100;
+    if (v < targetLo) return clamp((v / targetLo) * 86, 10, 86);
+    if (v <= leechAt) return 76;
+    return clamp(44 - (v - leechAt) * 120, 12, 44);
+  };
+
+  const base = (sideScore(left) + sideScore(right)) / 2;
+  const symPenalty = diff * 68;
+  const scoreBonus = safeNum(cfg.scoreBonus, 0);
+  const raw = base - symPenalty + (leech ? scoreBonus * 0.25 : scoreBonus);
+  const score = clamp(Math.round(raw), 0, leech ? 46 : 100);
+  return {
+    score,
+    stars: scoreToStars(score),
+    leech,
+    skewed,
+    breakdown: {
+      left: Number(left.toFixed(3)),
+      right: Number(right.toFixed(3)),
+      diff: Number(diff.toFixed(3)),
+    },
+  };
+}
+
+/**
+ * Pure Lip Filler Pump scoring:
+ * - level: 0..1 plump level (target green zone 0.53..0.80, >0.80 = duck/sausage lips)
+ * - duck caps score at 44 (always 1-2 stars)
+ */
+export function scoreLipPump(input = {}, cfg = {}) {
+  const level = clamp(safeNum(input?.level, 0), 0, 1);
+  const taps = Math.max(0, Math.floor(safeNum(input?.taps, 0)));
+  const targetLo = 0.53;
+  const targetHi = 0.8;
+  const duck = Boolean(input?.duck) || level > targetHi;
+  const underfilled = !duck && level < targetLo;
+  let base;
+  if (duck) {
+    base = clamp(42 - (level - targetHi) * 110, 14, 42);
+  } else if (level >= targetLo && level <= targetHi) {
+    const center = (targetLo + targetHi) / 2;
+    const dist = Math.abs(level - center) / ((targetHi - targetLo) / 2);
+    base = Math.round(100 - dist * 8);
+  } else {
+    base = clamp((level / targetLo) * 82, 12, 82);
+  }
+  const scoreBonus = safeNum(cfg.scoreBonus, 0);
+  const raw = base + (duck ? scoreBonus * 0.2 : scoreBonus);
+  const score = clamp(Math.round(raw), 0, duck ? 44 : 100);
+  return {
+    score,
+    stars: scoreToStars(score),
+    duck,
+    underfilled,
+    breakdown: {
+      level: Number(level.toFixed(3)),
+      taps,
+    },
+  };
+}
+
 /* ===========================
  * COMPLETE PROCEDURE, EXCUSES & DELAYED BACKLASH
  * =========================== */
@@ -1575,6 +1722,9 @@ export const MODE_LABELS_TH = Object.freeze({
   mask: 'มาสก์',
   whiten: 'ฟอกฟัน',
   lift: 'ยกกระชับ',
+  hair: 'ปลูกผม',
+  brow: 'สักคิ้ว',
+  lip: 'ปั้นปาก',
 });
 
 export const RESULT_TITLES_BY_MODE = Object.freeze({
@@ -1690,6 +1840,54 @@ export const RESULT_TITLES_BY_MODE = Object.freeze({
       'กะพริบตาแล้วหูขยับ',
     ]),
   }),
+  hair: Object.freeze({
+    perfect: Object.freeze([
+      'ไรผมดกสู้พัดลมเบอร์สาม',
+      'หน้าผากแคบลงแบบไม่พึ่งหมวก',
+      'ผมดกเนียนจนหวีขอยอมแพ้',
+    ]),
+    ok: Object.freeze([
+      'ดกขึ้นนิด ลมพัดแรงยังแอบเสียว',
+      'ไรผมพอไหวถ้าไม่ยืนหน้าพัดลม',
+    ]),
+    funnyFail: Object.freeze([
+      'หัวฟูเป็นพุ่มบรอกโคลี',
+      'ไรผมแหว่งปนพุ่มหญ้า',
+      'ฟูทะลักจนหมวกไม่ลง',
+    ]),
+  }),
+  brow: Object.freeze({
+    perfect: Object.freeze([
+      'คิ้วคมเป๊ะ ไม่ต้องพึ่งดินสอ',
+      'สองข้างเท่ากันจนไม้บรรทัดอาย',
+      'ตื่นมาก็มีคิ้วพร้อมถ่ายรูป',
+    ]),
+    ok: Object.freeze([
+      'คมขึ้นนิด แต่สองข้างยังไม่สนิทกัน',
+      'คิ้วพอไหวถ้าปัดหน้าม้าช่วย',
+    ]),
+    funnyFail: Object.freeze([
+      'คิ้วปลิงหนาเตอะ',
+      'แปะสาหร่ายไว้บนหน้าผาก',
+      'คิ้วซ้ายไปเหนือ คิ้วขวาไปใต้',
+    ]),
+  }),
+  lip: Object.freeze({
+    perfect: Object.freeze([
+      'ปากกระจับฉ่ำสู้กล้องซูม',
+      'ทรงเป๊ะจนลิปสติกขายดี',
+      'อิ่มเนียนพอดี ไม่พึ่งฟิลเตอร์',
+    ]),
+    ok: Object.freeze([
+      'อิ่มขึ้นนิด กระจับยังขี้อาย',
+      'ทรงพอไหวถ้าทาลิปช่วย',
+    ]),
+    funnyFail: Object.freeze([
+      'ปากเป็ดเจ่อเกินพิกัด',
+      'ปากไส้กรอกพร้อมปิ้ง',
+      'ดูดหลอดไม่ได้เพราะปากเด้ง',
+    ]),
+  }),
 });
 
 const FAIL_STYLE_TITLE_MAP = Object.freeze({
@@ -1715,6 +1913,15 @@ const FAIL_STYLE_TITLE_MAP = Object.freeze({
   lift: Object.freeze({
     over_tight: 'ตึงจนยิ้มไม่ลง',
   }),
+  hair: Object.freeze({
+    hair_patchy: 'หัวฟูเป็นพุ่มบรอกโคลี',
+  }),
+  brow: Object.freeze({
+    brow_leech: 'คิ้วปลิงหนาเตอะ',
+  }),
+  lip: Object.freeze({
+    lip_duck: 'ปากเป็ดเจ่อเกินพิกัด',
+  }),
 });
 
 /** Pure helper: guarantees Thai course label with Thai mode suffix (never leaks raw inject/incision/surgery). */
@@ -1725,13 +1932,13 @@ export function resolveCourseDisplayLabel(data, { courseId = null, courseName = 
 
   if (courseId) {
     const matched = courses.find((c) => c.id === courseId);
-    if (matched?.shortName && !/\b(inject|incision|surgery|laser|mask|whiten|lift)\b/i.test(matched.shortName)) {
+    if (matched?.shortName && !/\b(inject|incision|surgery|laser|mask|whiten|lift|hair|brow|lip)\b/i.test(matched.shortName)) {
       return matched.shortName;
     }
   }
 
   const raw = String(courseName || '').trim();
-  const hasRawModeToken = /\b(inject|incision|surgery|laser|mask|whiten|lift)\b/i.test(raw);
+  const hasRawModeToken = /\b(inject|incision|surgery|laser|mask|whiten|lift|hair|brow|lip)\b/i.test(raw);
   if (raw && !hasRawModeToken) {
     return raw.includes(`(${modeTh})`) ? raw : `${raw} (${modeTh})`;
   }
@@ -1773,6 +1980,9 @@ export function resolveModeFailStyle(mode, state = null) {
   if (safeMode === 'mask') return 'brow_off';
   if (safeMode === 'whiten') return 'flash_teeth';
   if (safeMode === 'lift') return 'over_tight';
+  if (safeMode === 'hair') return 'hair_patchy';
+  if (safeMode === 'brow') return 'brow_leech';
+  if (safeMode === 'lip') return 'lip_duck';
   const pool = ['one_cheek', 'stiff_smile'];
   const idx = state ? nextInt(state, 0, pool.length - 1) : 0;
   return pool[idx];
@@ -1846,6 +2056,15 @@ function pickFirstReactionTemplate(safeMode, s, isFestive, isVip) {
     if (safeMode === 'lift') {
       return 'หน้ายกขึ้นเท่ากันสองข้างเลย{ka}หมอ อารมณ์ดีขึ้นตามมุมปากไปด้วย!';
     }
+    if (safeMode === 'hair') {
+      return 'ไรผมดกเนียนมาก{ka}หมอ ลมพัดแรงแค่ไหนก็ไม่เปิดหน้าผากแล้ว!';
+    }
+    if (safeMode === 'brow') {
+      return 'คิ้วคมสวยเท่ากันสองข้างเลย{ka}หมอ พรุ่งนี้ตื่นสายได้อีกครึ่งชั่วโมงแล้ว!';
+    }
+    if (safeMode === 'lip') {
+      return 'ปากกระจับสวยฉ่ำมาก{ka}หมอ ทาลิปนิดเดียวพร้อมขึ้นเวทีเลย!';
+    }
     return 'หน้าตึงใสออร่าพุ่งทันทีเลย{ka}หมอ เพื่อนต้องทักแน่ว่าแอบไปนอนเต็มอิ่มมาจากไหน!';
   }
   if (safeMode === 'surgery') {
@@ -1865,6 +2084,15 @@ function pickFirstReactionTemplate(safeMode, s, isFestive, isVip) {
   }
   if (safeMode === 'lift') {
     return 'ก็ยกขึ้นอยู่{naKa}หมอ แต่แก้มข้างหนึ่งดูตื่นเช้ากว่าอีกข้าง เดี๋ยวถ่ายรูปเอียง ๆ เอา';
+  }
+  if (safeMode === 'hair') {
+    return 'ก็ดกขึ้นอยู่{naKa}หมอ แต่มีบางกอฟูนำเพื่อนไปนิด เดี๋ยวเอาหวีช่วยกดไว้ก่อน';
+  }
+  if (safeMode === 'brow') {
+    return 'ก็เข้มขึ้นอยู่{naKa}หมอ แต่หางคิ้วสองข้างยังสูงต่ำไม่เท่ากันนิดนึง เดี๋ยวเอาคอนซีลเลอร์เก็บเอา';
+  }
+  if (safeMode === 'lip') {
+    return 'ก็อิ่มขึ้นอยู่{naKa}หมอ แต่ยังแอบตึง ๆ นิดนึง เดี๋ยวรอดูตอนยุบอีกวันสองวัน';
   }
   return 'ก็ดูใสขึ้นนิดนึง{naKa}หมอ ยังไม่ว้าวมากแต่พอออกไปเจอเพื่อนได้อยู่{ka}';
 }
@@ -1905,8 +2133,15 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
   const fixBonus = isFixJob && stars >= 4 ? 800 : 0;
   const vipTip = client?.tier === 'vip' && stars >= 4 ? 1200 : (stars === 5 ? 450 : 0);
   const matchTip = !isFixJob && stars >= 4 ? getMatchTip(activeCase.agreedPrice, loadout.gradeNum, activeCase.expectedGrade) : 0;
+  const decorBuffs = getDecorBuffs(state);
+  const decorTip = !isFixJob && stars >= 4 && decorBuffs.tipBonus > 0
+    ? Math.round(activeCase.agreedPrice * decorBuffs.tipBonus)
+    : 0;
+  const decorRevBonus = !isFixJob && stars >= 4 && decorBuffs.revenueBonus > 0
+    ? Math.round(activeCase.agreedPrice * decorBuffs.revenueBonus)
+    : 0;
   const boothTip = !isFixJob && stars >= 4 ? Math.round((activeCase.agreedPrice * getBoothPerk(state, 'unit_2_vip').tipPct) / 100) : 0;
-  const revenue = activeCase.agreedPrice + vipTip + fixBonus + matchTip + boothTip;
+  const revenue = activeCase.agreedPrice + vipTip + fixBonus + matchTip + boothTip + decorTip + decorRevBonus;
   const effectiveCost = Math.max(80, Math.round(safeNum(loadout.effectiveCost, defaultUnitCost)));
   const flatFees = Math.max(0, Math.round(safeNum(loadout.flatFees, 0)));
   const profit = revenue - effectiveCost;
@@ -1918,6 +2153,9 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
   if (stars >= 5) {
     state.story ||= createStory();
     state.story.five += 1;
+    state.stats.fiveStarStreak = Math.max(0, Math.floor(safeNum(state.stats.fiveStarStreak, 0))) + 1;
+  } else {
+    state.stats.fiveStarStreak = 0;
   }
   if (stars >= 4) state.stats.perfectCases += 1;
   if (stars <= 2) state.stats.funnyFails += 1;
@@ -1928,15 +2166,31 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
     state.pendingReviews = (state.pendingReviews || []).filter((p) => p.id !== activeCase.fixingPendingId);
   }
 
-  // Reputation & Risks
+  // Reputation & Risks (including viral client bonus/drama)
   const repBefore = state.reputation;
   const pageBefore = state.pageRisk;
   const inspectBefore = state.inspectRisk;
+  const viralTag = client?.viralTag || null;
+  let viralOutcome = null;
   const repDeltaRaw = stars >= 5 ? 0.16 : stars === 4 ? 0.08 : stars === 3 ? 0 : stars === 2 ? -0.18 : -0.32;
   const recoveryCut = getRecoveryCut(state);
   const step = softenBadCase(state, stars, repDeltaRaw, stars <= 2 ? 8 : stars === 5 ? -3 : 0);
-  state.reputation = Number(clamp(state.reputation + step.rep, 1.0, 5.0).toFixed(2));
-  state.pageRisk = clamp(state.pageRisk + Math.max(-6, loadout.pageRisk) + step.page, 0, 100);
+  let viralRep = 0;
+  let viralPage = 0;
+  if (viralTag) {
+    if (stars >= 4) {
+      viralOutcome = 'boom';
+      viralRep = 0.1;
+      viralPage = -3;
+    } else if (stars <= 2) {
+      viralOutcome = 'drama';
+      viralRep = -0.1;
+      viralPage = 6;
+    }
+  }
+  const repStepBoost = step.rep > 0 && decorBuffs.repBonus > 0 ? Number((step.rep * (1 + decorBuffs.repBonus)).toFixed(3)) : step.rep;
+  state.reputation = Number(clamp(state.reputation + repStepBoost + viralRep, 1.0, 5.0).toFixed(2));
+  state.pageRisk = clamp(state.pageRisk + Math.max(-6, loadout.pageRisk) + step.page + viralPage, 0, 100);
   state.inspectRisk = clamp(state.inspectRisk + Math.max(-5, loadout.inspectRisk), 0, 100);
 
   const repDelta = Number((state.reputation - repBefore).toFixed(2));
@@ -2118,11 +2372,17 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
     delayedScheduled,
     ...(stars <= 2 && recoveryCut ? { recoveryPct: Math.round(recoveryCut * 100) } : {}),
     christmasJustUnlocked,
+    viralTag,
+    viralOutcome,
+    usedFreeRescue: Boolean(activeCase.usedFreeRescue),
     isFixJob,
     ...genderField(activeCase),
     ...(activeCase.askId ? { askId: activeCase.askId } : {}),
   };
 
+  const dailyUpdate = recordDailyChallengeCase(state, data, result);
+  result.dailyChallengeUpdate = dailyUpdate;
+  result.newlyUnlocked = evaluateAchievements(state, data, { result });
   state.lastResult = result;
   state.activeCase = null;
   return { ok: true, result };
@@ -2172,6 +2432,8 @@ export function applyExcuse(state, data, excuseId) {
   const succeeded = nextRng(state) < safeNum(excuse.successRate, 0.6);
   if (succeeded) {
     state.pageRisk = clamp(state.pageRisk + safeNum(excuse.pageRiskSuccess, 0), 0, 100);
+    state.stats ||= {};
+    state.stats.excuseWins = Math.max(0, Math.floor(safeNum(state.stats.excuseWins, 0))) + 1;
     res.excuseOutcome = {
       excuseId: excuse.id,
       excuseLabel,
@@ -2195,6 +2457,10 @@ export function applyExcuse(state, data, excuseId) {
       reputationDelta: Number((state.reputation - repBefore).toFixed(2)),
       refundAmount,
     };
+  }
+  const excuseUnlocks = evaluateAchievements(state, data, { kindDoc: Boolean(excuse.refundRatio) });
+  if (excuseUnlocks.length) {
+    res.excuseOutcome.newlyUnlocked = excuseUnlocks;
   }
   return { ok: true, outcome: res.excuseOutcome };
 }
@@ -2407,6 +2673,9 @@ export function generateStaffPendingWork(state, data) {
     if (mode === 'mask' && item.failStyle) item.failStyle = 'brow_off';
     if (mode === 'whiten' && item.failStyle) item.failStyle = 'flash_teeth';
     if (mode === 'lift' && item.failStyle) item.failStyle = 'over_tight';
+    if (mode === 'hair' && item.failStyle) item.failStyle = 'hair_patchy';
+    if (mode === 'brow' && item.failStyle) item.failStyle = 'brow_leech';
+    if (mode === 'lip' && item.failStyle) item.failStyle = 'lip_duck';
 
     state.pendingReviews.push(item);
     created.push(item);
@@ -2617,6 +2886,10 @@ export function advanceDay(state, data) {
   state.day += 1;
   state.dayOfWeek += 1;
   state.clientsToday = 0;
+  if (state.rival && typeof state.rival === 'object') {
+    state.rival.bonusClientsToday = 0;
+  }
+  const triggeredRival = maybeTriggerRivalEvent(state, data);
 
   // PR Admin daily risk reduction
   const prAdmins = (state.staff || []).filter((s) => s.roleId === 'pr_admin').length;
@@ -2720,6 +2993,7 @@ export function advanceDay(state, data) {
     claimPaid,
     payrollPaid,
     autoQuitStaff,
+    rivalEvent: triggeredRival,
   };
 }
 
@@ -3001,7 +3275,7 @@ export function findReviewClientRecord(state, data, item) {
 }
 
 function thaiModeText(text) {
-  return String(text ?? '').replace(/\b(inject|incision|surgery|laser|mask|whiten|lift)\b/gi, (m) => MODE_LABELS_TH[m.toLowerCase()]);
+  return String(text ?? '').replace(/\b(inject|incision|surgery|laser|mask|whiten|lift|hair|brow)\b/gi, (m) => MODE_LABELS_TH[m.toLowerCase()]);
 }
 
 const REVIEW_KIND_LABELS = Object.freeze({
@@ -3068,4 +3342,395 @@ export function getReviewActionPreview(state, data, item, spec) {
     pageRisk: Math.round(trial.pageRisk - state.pageRisk),
     inspectRisk: Math.round(trial.inspectRisk - state.inspectRisk),
   };
+}
+
+/* ===========================
+ * ACHIEVEMENTS & CLINIC TITLES
+ * =========================== */
+
+const FALLBACK_ACHIEVEMENTS = Object.freeze([
+  { id: 'broccoli_doc', name: 'ปลูกผมเกินเบรก', title: 'หมอสายบรอกโคลี', desc: 'ปลูกผมพลาดจนหัวฟูเป็นพุ่มบรอกโคลีครั้งแรก' },
+  { id: 'leech_brow_master', name: 'คิ้วหนาเกินต้าน', title: 'ปรมาจารย์คิ้วปลิง', desc: 'สักคิ้วพลาดจนได้คิ้วปลิงหนาเตอะครั้งแรก' },
+  { id: 'hair_five_star', name: 'ไรผมสู้พัดลม', title: 'มือทองปลูกผม', desc: 'ปิดเคสปลูกผมระดับ 5 ดาวครั้งแรก' },
+  { id: 'brow_five_star', name: 'สองข้างเป๊ะเท่ากัน', title: 'ช่างคิ้วหกมิติ', desc: 'ปิดเคสสักคิ้วระดับ 5 ดาวครั้งแรก' },
+  { id: 'excuse_god', name: 'ลิ้นทองคำ', title: 'นักแถระดับเทพ', desc: 'แถเอาตัวรอดจากเคสพังได้สะสม 3 เคส' },
+  { id: 'fake_gambler', name: 'ใจกล้าท้า อย.', title: 'ตัวตึงสายเทา', desc: 'ใช้ของปลอมหรือของหิ้วปิดเคสแล้วรอด 4–5 ดาว' },
+  { id: 'broke_survivor', name: 'ถังแตกแต่ไม่ยอมแพ้', title: 'ผู้รอดชีวิตจากท้ายตู้', desc: 'งัดของเหลือท้ายตู้ฟรีแล้วปิดเคสรอด' },
+  { id: 'viral_tamer', name: 'สยบดราม่ากลางไลฟ์', title: 'หมอปราบตัวตึง', desc: 'ปิดเคสลูกค้าตัวตึงสายไวรัลได้ 4–5 ดาว' },
+  { id: 'five_star_streak', name: 'มือขึ้นไม่หยุด', title: 'แฮตทริกห้าดาว', desc: 'ปิดเคสระดับ 5 ดาวติดกัน 3 เคส' },
+  { id: 'kind_doc', name: 'ยอมถอยเพื่อชื่อเสียง', title: 'หมอสายเปย์แก้ฟรี', desc: 'ยอมแก้ฟรีหรือคืนเงินให้ลูกค้า' },
+  { id: 'three_floors', name: 'ตึกสูงประจำซอย', title: 'เจ้าตึกสามชั้น', desc: 'เปิดชั้น 3 ตึกคลินิกสำเร็จ' },
+  { id: 'three_booths', name: 'อาณาจักรความงาม', title: 'เถ้าแก่สามคูหา', desc: 'ขยายคลินิกครบ 3 คูหา' },
+  { id: 'duck_lip_doc', name: 'ปั๊มเพลินเกินห้ามใจ', title: 'เจ้าสำนักปากเป็ด', desc: 'ปั้นปากพลาดจนได้ปากเป็ดหรือปากไส้กรอกครั้งแรก' },
+  { id: 'lip_five_star', name: 'กระจับฉ่ำทุกองศา', title: 'มือปั้นปากกระจับ', desc: 'ปิดเคสปั้นปากระดับ 5 ดาวครั้งแรก' },
+  { id: 'daily_champ', name: 'โจทย์ไหนก็เอาอยู่', title: 'แชมป์โจทย์รายวัน', desc: 'ทำโจทย์ป่วนประจำวันสำเร็จ' },
+  { id: 'rival_crusher', name: 'เจ้าถิ่นตัวจริง', title: 'ผู้สยบคลินิกข้างบ้าน', desc: 'รับมือศึกคลินิกข้างบ้านได้อยู่หมัด' },
+  { id: 'decor_tycoon', name: 'แต่งตึกจัดเต็ม', title: 'เศรษฐีสายแต่งร้าน', desc: 'ซื้อของแต่งตึกคลินิกสะสมครบชุด' },
+]);
+
+function getAchievementDefs(data) {
+  const list = data?.achievements?.achievements;
+  return Array.isArray(list) && list.length > 0 ? list : FALLBACK_ACHIEVEMENTS;
+}
+
+export function evaluateAchievements(state, data = null, ctx = {}) {
+  if (!state || typeof state !== 'object') return [];
+  if (!Array.isArray(state.achievements)) state.achievements = [];
+  const have = new Set(state.achievements);
+  const defs = getAchievementDefs(data);
+  const res = ctx?.result || null;
+
+  const unlockedBuildings = (state.buildings || []).filter((b) => b?.unlocked).length;
+  const hasFloor3 = (state.buildings || []).some((b) => b?.unlocked && (b.floors || []).some((f) => f.floor >= 3 && f.unlocked));
+
+  const checks = {
+    broccoli_doc: () => Boolean(res && res.mode === 'hair' && res.stars <= 2),
+    leech_brow_master: () => Boolean(res && res.mode === 'brow' && res.stars <= 2),
+    hair_five_star: () => Boolean(res && res.mode === 'hair' && res.stars >= 5),
+    brow_five_star: () => Boolean(res && res.mode === 'brow' && res.stars >= 5),
+    excuse_god: () => safeNum(state.stats?.excuseWins, 0) >= 3,
+    fake_gambler: () => Boolean(res && res.stars >= 4 && (res.gradeId === 'counterfeit' || res.gradeId === 'grey_import')),
+    broke_survivor: () => Boolean(res && res.usedFreeRescue && res.stars >= 3),
+    viral_tamer: () => Boolean(res && res.viralTag && res.stars >= 4),
+    five_star_streak: () => safeNum(state.stats?.fiveStarStreak, 0) >= 3,
+    kind_doc: () => Boolean(ctx?.kindDoc),
+    three_floors: () => hasFloor3,
+    three_booths: () => unlockedBuildings >= 3,
+    duck_lip_doc: () => Boolean(res && res.mode === 'lip' && res.stars <= 2),
+    lip_five_star: () => Boolean(res && res.mode === 'lip' && res.stars >= 5),
+    daily_champ: () => safeNum(state.dailyChallenge?.totalCompleted, 0) >= 1,
+    rival_crusher: () => safeNum(state.rival?.wins, 0) >= 1,
+    decor_tycoon: () => Array.isArray(state.decor?.owned) && state.decor.owned.length >= 6,
+  };
+
+  const newlyUnlocked = [];
+  for (const def of defs) {
+    if (have.has(def.id)) continue;
+    const fn = checks[def.id];
+    if (fn && fn()) {
+      have.add(def.id);
+      state.achievements.push(def.id);
+      newlyUnlocked.push({ id: def.id, name: def.name, title: def.title, desc: def.desc });
+      if (!state.clinicTitleId) {
+        state.clinicTitleId = def.id;
+      }
+    }
+  }
+  return newlyUnlocked;
+}
+
+export function equipClinicTitle(state, data, achievementId) {
+  if (!state || typeof state !== 'object') return { ok: false, error: 'INVALID_STATE' };
+  if (!achievementId) {
+    state.clinicTitleId = null;
+    return { ok: true, clinicTitleId: null, title: '' };
+  }
+  const have = new Set(Array.isArray(state.achievements) ? state.achievements : []);
+  if (!have.has(achievementId)) return { ok: false, error: 'ACHIEVEMENT_LOCKED' };
+  const def = getAchievementDefs(data).find((d) => d.id === achievementId);
+  if (!def) return { ok: false, error: 'UNKNOWN_ACHIEVEMENT' };
+  state.clinicTitleId = def.id;
+  return { ok: true, clinicTitleId: def.id, title: def.title };
+}
+
+export function getEquippedClinicTitle(state, data = null) {
+  if (!state?.clinicTitleId) return null;
+  const have = new Set(Array.isArray(state.achievements) ? state.achievements : []);
+  if (!have.has(state.clinicTitleId)) return null;
+  const def = getAchievementDefs(data).find((d) => d.id === state.clinicTitleId);
+  return def ? { id: def.id, title: def.title, name: def.name } : null;
+}
+
+export function getAchievementList(state, data = null) {
+  evaluateAchievements(state, data);
+  const have = new Set(Array.isArray(state?.achievements) ? state.achievements : []);
+  const equippedId = state?.clinicTitleId || null;
+  return getAchievementDefs(data).map((def) => ({
+    ...def,
+    unlocked: have.has(def.id),
+    equipped: have.has(def.id) && equippedId === def.id,
+  }));
+}
+
+/* ===========================
+ * DAILY CHALLENGES (DATE-SEEDED NATIONWIDE)
+ * =========================== */
+
+const FALLBACK_DAILY_CHALLENGES = Object.freeze([
+  { id: 'no_premium', name: 'วันงดของหรู', desc: 'ปิดเคส 3 เคสโดยไม่ใช้ของเกรดพรีเมียมหรือสูตรลับ', target: 3, rewardCash: 4500, rewardRep: 0.2 },
+  { id: 'impatient_day', name: 'วันลูกค้าใจร้อน', desc: 'ลูกค้าความอดทนลดไวเป็นสองเท่า ปิดเคส 4 ดาวขึ้นไปให้ได้ 2 เคส', target: 2, rewardCash: 5000, rewardRep: 0.25 },
+  { id: 'no_tricks', name: 'วันคลินิกใสสะอาด', desc: 'ห้ามใช้ทริกสายเทาเลย ปิดเคสให้ครบ 3 เคส', target: 3, rewardCash: 4500, rewardRep: 0.25 },
+  { id: 'five_star_hunter', name: 'ล่าห้าดาวประจำวัน', desc: 'ปั้นผลงานระดับ 5 ดาวให้ได้ 2 เคสวันนี้', target: 2, rewardCash: 5500, rewardRep: 0.3 },
+  { id: 'budget_pro', name: 'สายประหยัดแต่ปัง', desc: 'ใช้ของเกรดประหยัดหรือมาตรฐานปิดเคส 4 ดาวขึ้นไป 2 เคส', target: 2, rewardCash: 4800, rewardRep: 0.2 },
+  { id: 'viral_ready', name: 'รับมือวันดราม่า', desc: 'ปิดเคส 3 เคสติดกันโดยไม่โดน 1-2 ดาวเลย', target: 3, rewardCash: 5200, rewardRep: 0.25 },
+]);
+
+export function getTodayDateKey(now = new Date()) {
+  const d = now instanceof Date ? now : new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function getDailyChallengeDefs(data) {
+  const list = data?.extras?.dailyChallenges;
+  return Array.isArray(list) && list.length > 0 ? list : FALLBACK_DAILY_CHALLENGES;
+}
+
+export function syncDailyChallenge(state, data = null, dateKey = getTodayDateKey()) {
+  if (!state || typeof state !== 'object') return null;
+  const defs = getDailyChallengeDefs(data);
+  const safeKey = String(dateKey || getTodayDateKey());
+  const idx = parseInt(chatStableHash(`dmiw_daily_${safeKey}`), 16) % defs.length;
+  const spec = defs[idx] || defs[0];
+
+  if (!state.dailyChallenge || typeof state.dailyChallenge !== 'object') {
+    state.dailyChallenge = { dateKey: '', id: '', progress: 0, streak: 0, completed: false, claimed: false, totalCompleted: 0 };
+  }
+  const dc = state.dailyChallenge;
+  if (dc.dateKey !== safeKey || dc.id !== spec.id) {
+    dc.dateKey = safeKey;
+    dc.id = spec.id;
+    dc.progress = 0;
+    dc.streak = 0;
+    dc.completed = false;
+    dc.claimed = false;
+  }
+  return {
+    ...spec,
+    dateKey: dc.dateKey,
+    progress: Math.max(0, Math.floor(safeNum(dc.progress, 0))),
+    completed: Boolean(dc.completed),
+    claimed: Boolean(dc.claimed),
+    totalCompleted: Math.max(0, Math.floor(safeNum(dc.totalCompleted, 0))),
+  };
+}
+
+export function recordDailyChallengeCase(state, data = null, res = null) {
+  if (!state || !res) return null;
+  const cur = syncDailyChallenge(state, data);
+  if (!cur || cur.completed) return cur;
+  const dc = state.dailyChallenge;
+  const stars = safeNum(res.stars, 0);
+  const gradeId = String(res.gradeId || 'clinic_std');
+  const tricks = Array.isArray(res.trickIds) ? res.trickIds : [];
+  let advanced = false;
+
+  if (cur.id === 'no_premium') {
+    if (gradeId !== 'premium_vip' && gradeId !== 'secret_lab') {
+      dc.progress += 1;
+      advanced = true;
+    }
+  } else if (cur.id === 'impatient_day') {
+    if (stars >= 4) {
+      dc.progress += 1;
+      advanced = true;
+    }
+  } else if (cur.id === 'no_tricks') {
+    if (tricks.length === 0) {
+      dc.progress += 1;
+      advanced = true;
+    }
+  } else if (cur.id === 'five_star_hunter') {
+    if (stars >= 5) {
+      dc.progress += 1;
+      advanced = true;
+    }
+  } else if (cur.id === 'budget_pro') {
+    if (stars >= 4 && (gradeId === 'economy_near_exp' || gradeId === 'clinic_std')) {
+      dc.progress += 1;
+      advanced = true;
+    }
+  } else if (cur.id === 'viral_ready') {
+    if (stars >= 3) {
+      dc.progress += 1;
+      advanced = true;
+    } else {
+      dc.progress = 0;
+    }
+  }
+
+  let justCompleted = false;
+  if (dc.progress >= cur.target) {
+    dc.progress = cur.target;
+    dc.completed = true;
+    dc.totalCompleted = Math.max(0, Math.floor(safeNum(dc.totalCompleted, 0))) + 1;
+    justCompleted = true;
+  }
+  return {
+    ...syncDailyChallenge(state, data),
+    advanced,
+    justCompleted,
+  };
+}
+
+export function claimDailyChallenge(state, data = null) {
+  const cur = syncDailyChallenge(state, data);
+  if (!cur) return { ok: false, error: 'NO_CHALLENGE' };
+  if (!cur.completed) return { ok: false, error: 'NOT_COMPLETED' };
+  if (cur.claimed) return { ok: false, error: 'ALREADY_CLAIMED' };
+
+  const cash = Math.max(0, Math.round(safeNum(cur.rewardCash, 4500)));
+  const rep = safeNum(cur.rewardRep, 0.2);
+  state.cash = Math.round(state.cash + cash);
+  state.reputation = Number(clamp(state.reputation + rep, 1.0, 5.0).toFixed(2));
+  state.dailyChallenge.claimed = true;
+  const newlyUnlocked = evaluateAchievements(state, data);
+  return { ok: true, rewardCash: cash, rewardRep: rep, newlyUnlocked };
+}
+
+/* ===========================
+ * RIVAL CLINIC EVENTS
+ * =========================== */
+
+function getRivalEventDefs(data) {
+  const list = data?.extras?.rivalEvents;
+  return Array.isArray(list) ? list : [];
+}
+
+export function getActiveRivalEvent(state, data = null) {
+  const id = state?.rival?.activeEventId;
+  if (!id) return null;
+  return getRivalEventDefs(data).find((ev) => ev.id === id) || null;
+}
+
+export function maybeTriggerRivalEvent(state, data = null) {
+  if (!state || typeof state !== 'object') return null;
+  const defs = getRivalEventDefs(data);
+  if (!defs.length) return null;
+  if (!state.rival || typeof state.rival !== 'object') {
+    state.rival = { lastDay: 0, wins: 0, activeEventId: null, bonusClientsToday: 0 };
+  }
+  if (state.rival.activeEventId) return getActiveRivalEvent(state, data);
+  const day = Math.max(1, Math.floor(safeNum(state.day, 1)));
+  if (day < 3) return null;
+  const lastDay = Math.max(0, Math.floor(safeNum(state.rival.lastDay, 0)));
+  if (lastDay > 0 && day - lastDay < 3) return null;
+  const hash = parseInt(chatStableHash(`rival_${state.seed}_${day}`), 16);
+  if (lastDay === 0 && day === 3) {
+    // Guaranteed first taste on day 3 if player hasn't seen one
+  } else if (hash % 2 !== 0) {
+    return null;
+  }
+  const picked = defs[hash % defs.length];
+  state.rival.activeEventId = picked.id;
+  state.rival.lastDay = day;
+  return picked;
+}
+
+export function resolveRivalEvent(state, data = null, choiceId = 'honest') {
+  const ev = getActiveRivalEvent(state, data);
+  if (!ev) return { ok: false, error: 'NO_ACTIVE_RIVAL' };
+  const choice = (ev.choices || []).find((c) => c.id === choiceId) || ev.choices?.[0];
+  if (!choice) return { ok: false, error: 'INVALID_CHOICE' };
+
+  const cashDelta = Math.round(safeNum(choice.cashDelta, 0));
+  if (cashDelta < 0 && state.cash < Math.abs(cashDelta)) {
+    return { ok: false, error: 'NOT_ENOUGH_CASH', need: Math.abs(cashDelta) };
+  }
+  const repDelta = safeNum(choice.repDelta, 0);
+  const pageDelta = Math.round(safeNum(choice.pageRiskDelta, 0));
+  const bonusClients = Math.max(0, Math.floor(safeNum(choice.bonusClients, 0)));
+
+  state.cash = Math.max(0, Math.round(state.cash + cashDelta));
+  state.reputation = Number(clamp(state.reputation + repDelta, 1.0, 5.0).toFixed(2));
+  state.pageRisk = clamp(state.pageRisk + pageDelta, 0, 100);
+  state.rival.bonusClientsToday = clamp(Math.floor(safeNum(state.rival.bonusClientsToday, 0)) + bonusClients, 0, 5);
+  state.rival.wins = Math.max(0, Math.floor(safeNum(state.rival.wins, 0))) + 1;
+  state.rival.activeEventId = null;
+
+  const newlyUnlocked = evaluateAchievements(state, data);
+  return {
+    ok: true,
+    event: ev,
+    choice,
+    cashDelta,
+    repDelta,
+    pageDelta,
+    bonusClients,
+    newlyUnlocked,
+  };
+}
+
+/* ===========================
+ * CLINIC DECOR & EXTERIOR PROPS
+ * =========================== */
+
+const DECOR_BUFF_MAP = Object.freeze({
+  neon_sign: { tipBonus: 0.05 },
+  red_carpet: { patienceBonus: 10 },
+  lucky_tree: { revenueBonus: 0.04 },
+  coffee_bar: { extraClients: 1 },
+  promo_banner: { repBonus: 0.15 },
+  golden_arch: { tipBonus: 0.08, goldCard: true },
+});
+
+export function getDecorCatalog(data = null) {
+  const list = data?.extras?.decor;
+  return Array.isArray(list) ? list : [];
+}
+
+export function getEquippedDecorIds(state) {
+  const eq = state?.decor?.equipped;
+  const owned = new Set(Array.isArray(state?.decor?.owned) ? state.decor.owned : []);
+  if (!Array.isArray(eq)) return [];
+  return eq.filter((id) => owned.has(id));
+}
+
+export function getDecorBuffs(state) {
+  const equipped = getEquippedDecorIds(state);
+  let tipBonus = 0;
+  let patienceBonus = 0;
+  let revenueBonus = 0;
+  let extraClients = 0;
+  let repBonus = 0;
+  let goldCard = false;
+  for (const id of equipped) {
+    const b = DECOR_BUFF_MAP[id];
+    if (!b) continue;
+    tipBonus += safeNum(b.tipBonus, 0);
+    patienceBonus += safeNum(b.patienceBonus, 0);
+    revenueBonus += safeNum(b.revenueBonus, 0);
+    extraClients += safeNum(b.extraClients, 0);
+    repBonus += safeNum(b.repBonus, 0);
+    if (b.goldCard) goldCard = true;
+  }
+  return { tipBonus, patienceBonus, revenueBonus, extraClients, repBonus, goldCard, count: equipped.length };
+}
+
+export function buyDecorItem(state, data = null, decorId = '') {
+  const item = getDecorCatalog(data).find((d) => d.id === decorId);
+  if (!item) return { ok: false, error: 'UNKNOWN_DECOR' };
+  if (!state.decor || typeof state.decor !== 'object') {
+    state.decor = { owned: [], equipped: [] };
+  }
+  if (state.decor.owned.includes(item.id)) return { ok: false, error: 'ALREADY_OWNED' };
+  const price = Math.max(0, Math.round(safeNum(item.price, 0)));
+  if (state.cash < price) return { ok: false, error: 'NOT_ENOUGH_CASH', need: price };
+
+  state.cash = Math.round(state.cash - price);
+  state.decor.owned.push(item.id);
+  if (!state.decor.equipped.includes(item.id)) {
+    state.decor.equipped.push(item.id);
+  }
+  const newlyUnlocked = evaluateAchievements(state, data);
+  return { ok: true, item, price, newlyUnlocked };
+}
+
+export function toggleDecorItem(state, data = null, decorId = '') {
+  if (!state?.decor || !Array.isArray(state.decor.owned) || !state.decor.owned.includes(decorId)) {
+    return { ok: false, error: 'NOT_OWNED' };
+  }
+  if (!Array.isArray(state.decor.equipped)) state.decor.equipped = [];
+  const idx = state.decor.equipped.indexOf(decorId);
+  let equipped;
+  if (idx >= 0) {
+    state.decor.equipped.splice(idx, 1);
+    equipped = false;
+  } else {
+    state.decor.equipped.push(decorId);
+    equipped = true;
+  }
+  return { ok: true, decorId, equipped };
 }

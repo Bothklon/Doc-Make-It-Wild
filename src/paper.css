@@ -5807,3 +5807,626 @@ body {
   .coach-on .consult-topics-wrap { padding-bottom: 100px; }
   .coach-on .consult-topics-scroll { padding-bottom: 14px; }
 }
+
+/* ==================== v0.6.0 VIRAL TAGS, ACHIEVEMENTS & BRAG CARD ==================== */
+
+.tag-pill.viral,
+.ba-viral-pill,
+.brag-viral-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.55;
+  background: #FCE6DE;
+  color: #9A341A;
+  border: 1px solid #E5A592;
+}
+
+.ba-viral-pill {
+  margin-top: 4px;
+}
+
+.achieve-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.achieve-hero {
+  background: #FFFDF8;
+  border: 1.5px solid #DECBB4;
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.achieve-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.achieve-hero-k {
+  font-size: 11px;
+  color: #7D6A58;
+  line-height: 1.55;
+}
+
+.achieve-hero-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: #2E2620;
+  line-height: 1.55;
+}
+
+.achieve-count-pill {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  background: #F5E7CE;
+  color: #6B4D1E;
+}
+
+.achieve-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.achieve-card {
+  background: #FFFDF8;
+  border: 1.5px solid #E4D6C4;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.achieve-card.is-locked {
+  background: #F5EFE6;
+  opacity: 0.78;
+}
+
+.achieve-card.is-equipped {
+  border-color: #C98F2A;
+  background: #FFF9EB;
+}
+
+.achieve-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.achieve-card-titles {
+  min-width: 0;
+}
+
+.achieve-card-badge {
+  font-size: 14px;
+  font-weight: 800;
+  color: #2E2620;
+  line-height: 1.55;
+}
+
+.achieve-card-name {
+  font-size: 12px;
+  color: #7A6756;
+  line-height: 1.55;
+}
+
+.achieve-card-desc {
+  font-size: 12px;
+  color: #5C4E41;
+  line-height: 1.55;
+}
+
+.achieve-equip-btn {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1.5px solid #C98F2A;
+  background: #FFFDF8;
+  color: #6B4D1E;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.achieve-equip-btn.is-active {
+  background: #E9AC35;
+  color: #2B1F0B;
+}
+
+.achieve-lock-pill {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #E7DDD0;
+  color: #736252;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.brag-open-btn {
+  width: 100%;
+  min-height: 44px;
+}
+
+.brag-card {
+  background: #FFFDF7;
+  border: 2px solid #D9C3A3;
+  border-radius: 16px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 4px 0 #DFCBB0;
+}
+
+.brag-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  border-bottom: 1.5px dashed #DECBB4;
+  padding-bottom: 8px;
+}
+
+.brag-clinic-name {
+  font-size: 16px;
+  font-weight: 800;
+  color: #2E2620;
+  line-height: 1.55;
+}
+
+.brag-title-badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #F9E3B1;
+  color: #6B4711;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.55;
+}
+
+.brag-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.brag-photo {
+  position: relative;
+  background: #F7EFE4;
+  border-radius: 12px;
+  padding: 22px 6px 6px;
+  border: 1.5px solid #E3D3BE;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.brag-photo svg {
+  width: 100%;
+  height: auto;
+  max-height: 132px;
+  display: block;
+}
+
+.brag-photo.is-high {
+  background: #EFF9F2;
+  border-color: #9DD1AE;
+}
+
+.brag-photo.is-low {
+  background: #FDF0EC;
+  border-color: #E7A696;
+}
+
+.brag-photo-tag {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  background: #E9DEC9;
+  color: #4D3F32;
+}
+
+.brag-photo-tag.is-high {
+  background: #4FB06D;
+  color: #FFFDF8;
+}
+
+.brag-photo-tag.is-low {
+  background: #DF745C;
+  color: #FFFDF8;
+}
+
+.brag-headline {
+  font-size: 17px;
+  font-weight: 800;
+  text-align: center;
+  color: #2E2620;
+  line-height: 1.55;
+}
+
+.brag-headline.is-low {
+  color: #A93920;
+}
+
+.brag-stars-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #5C4B3B;
+}
+
+.brag-quote {
+  background: #F8F1E7;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  color: #4A3D31;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.brag-clinic-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.brag-stat-box {
+  background: #F7EFE4;
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.brag-stat-k {
+  font-size: 11px;
+  color: #7A6756;
+  line-height: 1.55;
+}
+
+.brag-stat-v {
+  font-size: 15px;
+  font-weight: 800;
+  color: #2E2620;
+  line-height: 1.55;
+}
+
+.brag-clinic-sub {
+  font-size: 12px;
+  color: #6B5A49;
+  text-align: center;
+  line-height: 1.55;
+}
+
+.brag-watermark {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+  border-top: 1px dashed #DFCEB8;
+  padding-top: 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #8A7662;
+}
+
+.brag-card-actions {
+  margin-top: 10px;
+  display: flex;
+  gap: 8px;
+}
+
+.brag-card-actions .btn {
+  flex: 1;
+  min-height: 44px;
+}
+
+.brag-card.is-gold-frame {
+  border: 2.5px solid #D49B2A;
+  box-shadow: 0 3px 0 rgba(212, 155, 42, 0.35);
+  background: linear-gradient(180deg, #FFFDF5 0%, #FFF6DF 100%);
+}
+
+/* Wave 2: Lip Pump Finish Button, Daily Challenge Strip, Decor Modal & Rival Clinic Modal */
+[data-treatment-footer] {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lip-finish-btn {
+  margin-top: 0;
+  width: 100%;
+  flex: 0 0 auto;
+  height: 46px;
+  min-height: 46px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.clinic-extras-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.daily-challenge-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #FFFDF8;
+  border: 1.5px solid #DECBB4;
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+
+.daily-challenge-card.is-done {
+  border-color: #69A896;
+  background: #F2FAF6;
+}
+
+.daily-challenge-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.daily-challenge-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.55;
+}
+
+.daily-pill {
+  font-size: 10.5px;
+  font-weight: 800;
+  background: #E9DFC9;
+  color: #5C4936;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.daily-name {
+  font-size: 13px;
+  color: #2E2620;
+}
+
+.daily-prog {
+  font-size: 12px;
+  font-weight: 800;
+  color: #3E7B67;
+}
+
+.daily-desc {
+  font-size: 12px;
+  color: #6B5A49;
+  line-height: 1.55;
+}
+
+.daily-claim-btn {
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.daily-state-badge {
+  font-size: 12px;
+  font-weight: 800;
+  color: #6E583E;
+  background: #F5ECE0;
+  padding: 4px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.daily-state-badge.is-claimed {
+  background: #DDF1E6;
+  color: #2A634C;
+}
+
+.clinic-extras-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.decor-open-btn,
+.rival-open-btn {
+  flex: 1;
+  min-height: 44px;
+  font-size: 13px;
+}
+
+.decor-modal-lead {
+  font-size: 13px;
+  color: #6B5A49;
+  line-height: 1.55;
+  margin-bottom: 10px;
+}
+
+.decor-modal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.decor-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #FFFDF8;
+  border: 1.5px solid #E2D2BC;
+  border-radius: 12px;
+  padding: 9px 10px;
+}
+
+.decor-row.is-equipped {
+  border-color: #5C9D84;
+  background: #F3FAF6;
+}
+
+.decor-row-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.decor-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.decor-row-name {
+  font-size: 13.5px;
+  color: #2E2620;
+  line-height: 1.55;
+}
+
+.decor-slot-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  background: #EFE4D4;
+  color: #6A5744;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.decor-row-desc {
+  font-size: 12px;
+  color: #6B5A49;
+  line-height: 1.55;
+}
+
+.decor-row-buff {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #36725B;
+  line-height: 1.55;
+}
+
+.decor-act-btn {
+  min-height: 44px;
+  min-width: 92px;
+  font-size: 12.5px;
+  flex-shrink: 0;
+}
+
+.rival-modal-box,
+.rival-outcome-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rival-event-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: #9C3A22;
+  line-height: 1.55;
+}
+
+.rival-event-intro,
+.rival-outcome-text {
+  font-size: 14px;
+  color: #2E2620;
+  line-height: 1.6;
+}
+
+.rival-outcome-stats {
+  font-size: 13px;
+  font-weight: 800;
+  color: #36725B;
+  background: #EFF8F3;
+  padding: 8px 10px;
+  border-radius: 10px;
+  line-height: 1.55;
+}
+
+.rival-choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rival-choice-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 2px;
+  min-height: 52px;
+  padding: 8px 12px;
+  background: #FFFDF8;
+  border: 1.5px solid #D7C6B4;
+  color: #2E2620;
+}
+
+.rival-choice-btn.is-green {
+  border-color: #69A896;
+  background: #F2FAF6;
+}
+
+.rival-choice-btn.is-yellow {
+  border-color: #D9A74A;
+  background: #FFF9EB;
+}
+
+.rival-choice-btn.is-red {
+  border-color: #D9725B;
+  background: #FDF2EE;
+}
+
+.rival-choice-label {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+
+.rival-choice-hint {
+  font-size: 12px;
+  font-weight: 700;
+  color: #6B5A49;
+  line-height: 1.5;
+}

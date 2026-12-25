@@ -30,6 +30,8 @@ export const MODE_LABELS_TH = Object.freeze({
   mask: 'มาสก์',
   whiten: 'ฟอกฟัน',
   lift: 'ยกกระชับ',
+  hair: 'ปลูกผม',
+  brow: 'สักคิ้ว',
 });
 
 const VOICE_KEYS = Object.freeze(['self', 'ka', 'kha', 'naKa', 'doc', 'exclaimKa']);
@@ -237,6 +239,9 @@ export function inferModeFromCourseName(courseName) {
   if (s.includes('มาสก์')) return 'mask';
   if (s.includes('ฟอกฟัน')) return 'whiten';
   if (s.includes('ยกกระชับ')) return 'lift';
+  if (s.includes('ปลูกผม')) return 'hair';
+  if (s.includes('สักคิ้ว')) return 'brow';
+  if (s.includes('ปั้นปาก')) return 'lip';
   if (s.includes('(ผ่าตัด)') || s.includes('ผ่าตัด')) return 'surgery';
   if (s.includes('(ลงมีด)') || s.includes('ลงมีด')) return 'incision';
   if (s.includes('(ฉีด)') || s.includes('ฉีด')) return 'inject';

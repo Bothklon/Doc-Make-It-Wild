@@ -140,7 +140,7 @@ test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () 
   const a = createInitialState(20261225, data);
   const b = createInitialState(20261225, data);
   assert.deepEqual(a, b);
-  assert.equal(a.gameVersion, '0.5.5');
+  assert.equal(a.gameVersion, '0.6.0');
   assert.equal(GAME_TITLE, 'หมอ....ทำหน้าให้มันส์หน่อย');
   assert.equal(GAME_TITLE_EN, 'Doc, Make It Wild!');
   assert.ok(Number.isFinite(a.cash) && a.cash > 0);
@@ -456,15 +456,16 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   const sw = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
-  assert.equal(pkg.version, '0.5.5');
-  assert.equal(ver.version, '0.5.5');
-  assert.equal(wn.version, '0.5.5');
-  assert.equal(GAME_VERSION, '0.5.5');
-  assert.ok(html.includes('content="0.5.5"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.5.5'"));
-  assert.equal(ver.cache, 'dmiw-v0.5.5');
-  assert.equal(wn.cache, 'dmiw-v0.5.5');
-  assert.ok(html.includes('?v=0.5.5'));
+  assert.equal(pkg.version, '0.6.0');
+  assert.equal(ver.version, '0.6.0');
+  assert.equal(wn.version, '0.6.0');
+  assert.equal(GAME_VERSION, '0.6.0');
+  assert.ok(html.includes('content="0.6.0"'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.6.0'"));
+  assert.equal(ver.cache, 'dmiw-v0.6.0');
+  assert.equal(wn.cache, 'dmiw-v0.6.0');
+  assert.ok(html.includes('?v=0.6.0'));
+  assert.ok(sw.includes('./src/hair-svg.js'));
   assert.ok(sw.includes('./src/clinic-svg.js'));
   assert.ok(sw.includes('./src/dialogue.js'));
   assert.ok(sw.includes('./src/character-gen.js'));
@@ -581,9 +582,9 @@ test('13. v0.1.4-r3 bottom-up F1 row labels above each row, OPEN door clearance,
   assert.equal(f1.slots[0].roomType, 'counter');
   assert.equal(f1.slots[1].roomType, 'inject_room');
 
-  // All 9 build modal descriptions have zero '...' and zero '…'
+  // All 16 build modal descriptions have zero '...' and zero '…'
   const buildRoomTypes = Object.values(buildings.roomTypes).filter((r) => r.buildCost > 0);
-  assert.equal(buildRoomTypes.length, 13);
+  assert.equal(buildRoomTypes.length, 16);
   for (const r of buildRoomTypes) {
     assert.equal(r.effect.includes('...'), false, `ellipsis in buildings.json ${r.id}`);
     assert.equal(r.effect.includes('…'), false, `unicode ellipsis in buildings.json ${r.id}`);
@@ -628,10 +629,10 @@ test('14. v0.1.5 papercut character busts: 32 unique client looks, mode-matched 
   assert.equal(faceMod.resolveDefectType('incision', 'one_cheek'), 'uneven_brow');
   assert.equal(faceMod.resolveDefectType('surgery', 'one_cheek'), 'crooked_nose');
 
-  // All 32 clients have complete look fields and 32 unique (faceShape+hairStyle+hairColor+outfit) fingerprints
+  // All 36 clients have complete look fields and 36 unique (faceShape+hairStyle+hairColor+outfit) fingerprints
   const clientsData = JSON.parse(readFileSync(resolve(ROOT, 'data/clients.json'), 'utf8'));
   const clients = clientsData.clients || [];
-  assert.equal(clients.length, 32);
+  assert.equal(clients.length, 36);
   const fps = new Set();
   for (const c of clients) {
     assert.ok(c.look && c.look.faceShape && c.look.hairStyle && c.look.hairColor && c.look.outfit, `incomplete look on ${c.id}`);
@@ -639,7 +640,7 @@ test('14. v0.1.5 papercut character busts: 32 unique client looks, mode-matched 
     assert.equal(fps.has(fp), false, `duplicate look fingerprint "${fp}" on ${c.id}`);
     fps.add(fp);
   }
-  assert.equal(fps.size, 32);
+  assert.equal(fps.size, 36);
 });
 
 test('15. v0.1.6 archetypes, deterministic character-gen, 70-sample diversity & constraints, recentSpawnKeys <= 8, legacy save fallback & <60KB', () => {
@@ -707,11 +708,11 @@ test('15. v0.1.6 archetypes, deterministic character-gen, 70-sample diversity & 
     }
   }
 
-  // 27 normal clients bound to archetypeId (17 of them always look the same), 5 VIP/festive clients have fixedLook: true
+  // 30 normal clients bound to archetypeId (20 of them always look the same), 5 VIP/festive clients have fixedLook: true
   const clients = data.clients.clients;
   const normalClients = clients.filter((c) => c.tier === 'normal' && !c.festive);
   const heroClients = clients.filter((c) => c.tier === 'vip' || c.festive);
-  assert.equal(normalClients.length, 27);
+  assert.equal(normalClients.length, 31);
   assert.equal(heroClients.length, 5);
   for (const nc of normalClients) {
     assert.ok(nc.archetypeId && archById[nc.archetypeId], `normal client ${nc.id} missing valid archetypeId`);
@@ -872,9 +873,9 @@ test('16. v0.1.7 consult room SVG guardrails, 32 clients tabletop props, spoiler
   assert.equal(typeof consultMod.createConsultForegroundSvg, 'function');
   assert.equal(typeof consultMod.resolveConsultPropPositions, 'function');
 
-  // Every client (all 32) has propType & spotReply on all clues, and tabletop positions stay inside 390x256
+  // Every client (all 36) has propType & spotReply on all clues, and tabletop positions stay inside 390x256
   const clients = data.clients.clients || [];
-  assert.equal(clients.length, 32);
+  assert.equal(clients.length, 36);
   for (const c of clients) {
     assert.ok(Array.isArray(c.clues) && c.clues.length >= 2, `client ${c.id} missing clues`);
     const placed = consultMod.resolveConsultPropPositions(c.clues);
@@ -1177,11 +1178,11 @@ test('19. v0.2.0 Before/After Thai course labels (no raw mode IDs), mode-matched
  * =========================== */
 
 const HERO_IDS = ['vip_drama_actor', 'vip_2am_queen', 'xmas_date_couple', 'xmas_red_uncle', 'xmas_tree_streamer'];
-const DIALOGUE_MODES = ['inject', 'incision', 'surgery', 'laser', 'mask', 'whiten', 'lift'];
+const DIALOGUE_MODES = ['inject', 'incision', 'surgery', 'laser', 'mask', 'whiten', 'lift', 'hair'];
 const THAI_TYPO_RE = /นะค่ะ|หมอค่ะ|ไหมค่ะ|หรอค่ะ|เหรอค่ะ|สิค่ะ|ครับ\s*ครับ|ค่ะ\s*ค่ะ|ค่ะ\s*คะ(?!แนน|เน)|คะ\s*ค่ะ|คะ\s*คะ(?!แนน|เน)/u;
 const BROKEN_TEXT_RE = /[{}<>]|\bundefined\b|\bnull\b|\bNaN\b|\[object| {2,}|\s[!?,]/u;
-const RAW_MODE_RE = /\b(inject|incision|surgery|laser|mask|whiten|lift)\b/i;
-const HAIR_WORDS_RE = /ทรงผม|สีผม|เส้นผม|ผมบ๊อบ|ผมยาว|ผมสั้น|ผมหงอก|ผมร่วง|ผมดัด|ผมหยักศก|รวบผม|มัดผม|ปัดผม|ทำผม/gu;
+const RAW_MODE_RE = /\b(inject|incision|surgery|laser|mask|whiten|lift|hair)\b/i;
+const HAIR_WORDS_RE = /ทรงผม|สีผม|เส้นผม|ผมบ๊อบ|ผมยาว|ผมสั้น|ผมหงอก|ผมร่วง|ผมดัด|ผมหยักศก|รวบผม|มัดผม|ปัดผม|ทำผม|ปลูกผม|ไรผม|กอผม|ผมดก|ผมฟู|ผมแหว่ง/gu;
 const MALE_FORBIDDEN_RE = /ค่ะ|หนู|เจ๊|ว่าที่เจ้าสาว|เจ้าแม่|คะ(?!แนน|เน)/u;
 const FEMALE_FORBIDDEN_RE = /ครับ|เฮีย|ลุง|ว่าที่เจ้าบ่าว|พระเอก|ผม/u;
 
@@ -1241,7 +1242,7 @@ function walkStrings(value, visit, path = '') {
 function createAllModesState(seed) {
   const s = createInitialState(seed, data);
   const slots = s.buildings.find((b) => b.id === 'main_clinic').floors.flatMap((f) => f.slots);
-  ['inject_room', 'incision_room', 'surgery_room', 'laser_room', 'mask_room', 'whiten_room', 'lift_room'].forEach((roomType, i) => {
+  ['inject_room', 'incision_room', 'surgery_room', 'laser_room', 'mask_room', 'whiten_room', 'lift_room', 'hair_room', 'brow_room'].forEach((roomType, i) => {
     slots[i].roomType = roomType;
     slots[i].level = Math.max(1, Number(slots[i].level) || 0);
   });
@@ -1619,8 +1620,8 @@ test('28. stock tab: rep deal offer matches buyRepDeal for all 4 deals, hides th
 test('29. stock tab: buySupply cash/stock math, low-stock flag, Lv.3 lock, no negative cash or NaN, and badge follows the unseen deal', () => {
   const s = createInitialState(22, data);
   const start = getStockOverview(s);
-  assert.deepEqual(DIALOGUE_MODES.map((m) => start.byMode[m].roomLevel), [1, 0, 0, 0, 0, 0, 0]);
-  assert.deepEqual(DIALOGUE_MODES.map((m) => start.byMode[m].isLow), [false, false, true, true, true, true, true]);
+  assert.deepEqual(DIALOGUE_MODES.map((m) => start.byMode[m].roomLevel), [1, 0, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(DIALOGUE_MODES.map((m) => start.byMode[m].isLow), [false, false, true, true, true, true, true, true]);
 
   // Modes without a room can still be stocked (existing rule)
   for (const mode of DIALOGUE_MODES) {
@@ -2888,10 +2889,10 @@ test('75. lift case end to end: frozen smile in result, album and staff tray, ow
   assert.deepEqual([loaded.cash, loaded.buildings], [s.cash, s.buildings]);
 });
 
-test('50. the 17 fixed-look guests: every line is safe in all 7 rooms, and nobody walks in twice in a row', (t) => {
+test('50. the 20 fixed-look guests: every line is safe in all rooms, and nobody walks in twice in a row', (t) => {
   const guests = data.clients.clients.filter((c) => c.fixedLook && c.tier === 'normal' && !c.festive);
-  assert.equal(guests.length, 17);
-  assert.equal(new Set(data.clients.clients.map((c) => c.id)).size, 32);
+  assert.equal(guests.length, 21);
+  assert.equal(new Set(data.clients.clients.map((c) => c.id)).size, 36);
   assert.equal(new Set(data.clients.clients.flatMap((c) => c.clues.map((x) => x.id))).size, data.clients.clients.flatMap((c) => c.clues).length);
   let lines = 0;
   guests.forEach((g, i) => DIALOGUE_MODES.forEach((mode, m) => {
@@ -2925,7 +2926,7 @@ test('50. the 17 fixed-look guests: every line is safe in all 7 rooms, and nobod
       met.add(id);
       assert.ok(s.recentSpawnKeys.length <= MAX_RECENT_SPAWN_KEYS);
     }
-    if (allRooms) assert.equal(met.size, 32, 'everyone shows up sooner or later');
+    if (allRooms) assert.equal(met.size, 36, 'everyone shows up sooner or later');
   }
 
   // Same rule for the guests the junior doctors take
@@ -3156,4 +3157,230 @@ test('57. claimEmergencyBackupSupply: prevents broke + out-of-stock softlock wit
 
   // Second call immediately blocked because stock is now 1
   assert.equal(claimEmergencyBackupSupply(s, data, mode).error, 'STOCK_AVAILABLE');
+});
+
+test('58. hair scoring: 7 lush is 5*, sparse is 2*, 2+ over-planted caps <= 48, no NaN', () => {
+  const perf = engine.scoreHairPlant({ levels: [2, 2, 2, 2, 2, 2, 2] });
+  assert.equal(perf.score, 100);
+  assert.equal(perf.stars, 5);
+  assert.equal(perf.overGrown, false);
+
+  const sparse = engine.scoreHairPlant({ levels: [1, 1, 1, 1, 1, 1, 1] });
+  assert.equal(sparse.stars, 2);
+
+  const oneOver = engine.scoreHairPlant({ levels: [2, 2, 2, 2, 2, 2, 3] });
+  assert.equal(oneOver.overGrown, false);
+  assert.equal(oneOver.stars, 3);
+
+  const twoOver = engine.scoreHairPlant({ levels: [2, 2, 2, 2, 2, 3, 3] }, { scoreBonus: 18 });
+  assert.equal(twoOver.overGrown, true);
+  assert.ok(twoOver.score <= 48);
+  assert.ok(twoOver.stars <= 2);
+
+  const nanSafe = engine.scoreHairPlant({ levels: [NaN, undefined, 'x'] });
+  assert.ok(Number.isFinite(nanSafe.score));
+  assert.equal(nanSafe.score, 0);
+  assert.equal(nanSafe.stars, 1);
+});
+
+test('59. hair room end to end: build, demand, courses, supplies, fail style, and old save load', () => {
+  // Without hair_room, nobody asks for hair
+  const s0 = createInitialState(5901, data);
+  for (let i = 0; i < 15; i += 1) {
+    s0.clientsToday = 0;
+    const r = startConsult(s0, data);
+    assert.ok(r.ok && r.consult);
+    assert.notEqual(r.consult.mode, 'hair');
+    rejectClient(s0);
+  }
+
+  // Build hair_room and check demand + end-to-end case
+  s0.cash = 50000;
+  assert.equal(buildRoom(s0, data, 1, 'f1_s2', 'hair_room').ok, true);
+  let sawHair = false;
+  for (let i = 0; i < 40; i += 1) {
+    s0.clientsToday = 0;
+    const r = startConsult(s0, data);
+    if (r.consult?.mode === 'hair') {
+      sawHair = true;
+      const course = data.treatments.courses.find((c) => c.id === 'hair_std');
+      assert.equal(course.price, 8200);
+      assert.equal(pitchCourse(s0, data, course.id, 'direct').ok, true);
+      s0.stock.hair.clinic_std = 2;
+      assert.equal(selectCabinetLoadout(s0, data, { gradeId: 'clinic_std' }).ok, true);
+      const done = completeProcedure(s0, data, engine.scoreHairPlant({ levels: [2, 2, 2, 2, 2, 3, 3] }));
+      assert.equal(done.ok, true);
+      assert.equal(done.result.failStyle, 'hair_patchy');
+      assert.equal(done.result.legendTitle, 'หัวฟูเป็นพุ่มบรอกโคลี');
+      break;
+    }
+    rejectClient(s0);
+  }
+  assert.equal(sawHair, true, 'expected at least one hair case after building hair_room');
+
+  // Legacy 0.5.5 save without stock.hair loads cleanly
+  const legacy = JSON.parse(JSON.stringify(s0));
+  legacy.gameVersion = '0.5.5';
+  delete legacy.stock.hair;
+  const loaded = normalizeState(legacy, data);
+  assert.ok(loaded.stock.hair && typeof loaded.stock.hair.clinic_std === 'number');
+});
+
+test('60. scoreBrowDraw scorer: 5-star balanced, 3-star thin, leech fail cap <= 46, and NaN safety', () => {
+  const perf = engine.scoreBrowDraw({ left: 0.62, right: 0.63 });
+  assert.equal(perf.stars, 5);
+  assert.equal(perf.leech, false);
+
+  const thin = engine.scoreBrowDraw({ left: 0.34, right: 0.36 });
+  assert.equal(thin.stars, 3);
+  assert.equal(thin.leech, false);
+
+  const leech = engine.scoreBrowDraw({ left: 0.62, right: 0.86 }, { scoreBonus: 18 });
+  assert.equal(leech.leech, true);
+  assert.ok(leech.score <= 46);
+  assert.ok(leech.stars <= 2);
+
+  const nanSafe = engine.scoreBrowDraw({ left: NaN, right: undefined });
+  assert.ok(Number.isFinite(nanSafe.score));
+});
+
+test('61. brow room end to end: build, demand, courses, supplies, leech fail, and legacy save load', () => {
+  const s0 = createInitialState(6101, data);
+  for (let i = 0; i < 15; i += 1) {
+    s0.clientsToday = 0;
+    const r = startConsult(s0, data);
+    assert.ok(r.ok && r.consult);
+    assert.notEqual(r.consult.mode, 'brow');
+    rejectClient(s0);
+  }
+
+  s0.cash = 50000;
+  assert.equal(buildRoom(s0, data, 1, 'f1_s2', 'brow_room').ok, true);
+  let sawBrow = false;
+  for (let i = 0; i < 40; i += 1) {
+    s0.clientsToday = 0;
+    const r = startConsult(s0, data);
+    if (r.consult?.mode === 'brow') {
+      sawBrow = true;
+      const course = data.treatments.courses.find((c) => c.id === 'brow_std');
+      assert.equal(course.price, 7600);
+      assert.equal(pitchCourse(s0, data, course.id, 'direct').ok, true);
+      s0.stock.brow.clinic_std = 2;
+      assert.equal(selectCabinetLoadout(s0, data, { gradeId: 'clinic_std' }).ok, true);
+      const done = completeProcedure(s0, data, engine.scoreBrowDraw({ left: 0.6, right: 0.9 }));
+      assert.equal(done.ok, true);
+      assert.equal(done.result.failStyle, 'brow_leech');
+      assert.equal(done.result.legendTitle, 'คิ้วปลิงหนาเตอะ');
+      assert.ok(s0.achievements.includes('leech_brow_master'));
+      break;
+    }
+    rejectClient(s0);
+  }
+  assert.equal(sawBrow, true, 'expected at least one brow case after building brow_room');
+
+  const legacy = JSON.parse(JSON.stringify(s0));
+  legacy.gameVersion = '0.5.5';
+  delete legacy.stock.brow;
+  delete legacy.achievements;
+  delete legacy.clinicTitleId;
+  const loaded = normalizeState(legacy, data);
+  assert.ok(loaded.stock.brow && typeof loaded.stock.brow.clinic_std === 'number');
+  assert.deepEqual(loaded.achievements, []);
+  assert.equal(loaded.clinicTitleId, null);
+});
+
+test('62. viral clients (3) and achievements + clinic titles equip/unlock cleanly', () => {
+  const s = createInitialState(6201, data);
+  s.cash = 50000;
+  assert.equal(buildRoom(s, data, 1, 'f1_s2', 'brow_room').ok, true);
+
+  // Viral live client boom + viral_tamer + brow_five_star
+  const c = startConsult(s, data, 'cli_viral_live');
+  assert.equal(c.ok, true);
+  assert.equal(pitchCourse(s, data, 'brow_std', 'direct').ok, true);
+  s.stock.brow.clinic_std = 2;
+  assert.equal(selectCabinetLoadout(s, data, { gradeId: 'clinic_std' }).ok, true);
+  const done = completeProcedure(s, data, engine.scoreBrowDraw({ left: 0.62, right: 0.62 }));
+  assert.equal(done.ok, true);
+  assert.equal(done.result.viralTag, 'ไลฟ์สด 5 พันคนดู');
+  assert.equal(done.result.viralOutcome, 'boom');
+  assert.ok(s.achievements.includes('viral_tamer'));
+  assert.ok(s.achievements.includes('brow_five_star'));
+
+  // Equip & verify clinic title
+  const eq = engine.equipClinicTitle(s, data, 'viral_tamer');
+  assert.equal(eq.ok, true);
+  assert.equal(engine.getEquippedClinicTitle(s, data)?.title, 'หมอปราบตัวตึง');
+  assert.equal(engine.equipClinicTitle(s, data, 'three_booths').ok, false);
+  assert.equal(engine.getAchievementList(s, data).length, 17);
+});
+
+test('63. v0.6.0 Wave 2: lip_room + scoreLipPump, Daily Challenges, Rival Clinic Events & Clinic Decor + save round-trip', () => {
+  const s = createInitialState(20261225, data);
+  s.cash = 250000;
+  assert.equal(buildRoom(s, data, 1, 'f1_s2', 'lip_room').ok, true);
+
+  // scoreLipPump green zone vs duck lip fail
+  const goodLip = engine.scoreLipPump({ level: 0.66, taps: 5 });
+  assert.equal(goodLip.stars, 5);
+  assert.equal(goodLip.duck, false);
+  const duckLip = engine.scoreLipPump({ level: 0.88, taps: 7 });
+  assert.equal(duckLip.duck, true);
+  assert.ok(duckLip.stars <= 2);
+
+  // Lip case end-to-end (duck fail unlocks duck_lip_doc, then 5* unlocks lip_five_star)
+  assert.equal(startConsult(s, data, 'cli_lip_mc').ok, true);
+  assert.equal(pitchCourse(s, data, 'lip_cupid_bow', 'direct').ok, true);
+  s.stock.lip.clinic_std = 3;
+  assert.equal(selectCabinetLoadout(s, data, { gradeId: 'clinic_std' }).ok, true);
+  const resFail = completeProcedure(s, data, duckLip);
+  assert.equal(resFail.ok, true);
+  assert.equal(resFail.result.failStyle, 'lip_duck');
+  assert.ok(s.achievements.includes('duck_lip_doc'));
+
+  assert.equal(startConsult(s, data, 'cli_lip_mc').ok, true);
+  assert.equal(pitchCourse(s, data, 'lip_cupid_bow', 'direct').ok, true);
+  assert.equal(selectCabinetLoadout(s, data, { gradeId: 'clinic_std' }).ok, true);
+  const resGood = completeProcedure(s, data, goodLip);
+  assert.equal(resGood.ok, true);
+  assert.equal(resGood.result.stars, 5);
+  assert.ok(s.achievements.includes('lip_five_star'));
+
+  // Daily Challenge deterministic sync + complete + claim
+  const dc1 = engine.syncDailyChallenge(s, data, '2026-12-25');
+  assert.ok(dc1 && dc1.id && dc1.target > 0);
+  s.dailyChallenge.progress = dc1.target;
+  s.dailyChallenge.completed = true;
+  s.dailyChallenge.totalCompleted = 1;
+  const claimed = engine.claimDailyChallenge(s, data);
+  assert.equal(claimed.ok, true);
+  assert.ok(s.achievements.includes('daily_champ'));
+
+  // Rival Clinic Event trigger + resolve
+  s.day = 3;
+  const ev = engine.maybeTriggerRivalEvent(s, data);
+  assert.ok(ev && ev.id);
+  const rRes = engine.resolveRivalEvent(s, data, 'honest');
+  assert.equal(rRes.ok, true);
+  assert.equal(engine.getActiveRivalEvent(s, data), null);
+  assert.ok(s.achievements.includes('rival_crusher'));
+
+  // Clinic Decor buy + toggle + buffs + decor_tycoon
+  for (const d of engine.getDecorCatalog(data)) {
+    assert.equal(engine.buyDecorItem(s, data, d.id).ok, true);
+  }
+  assert.ok(s.achievements.includes('decor_tycoon'));
+  const buffs = engine.getDecorBuffs(s);
+  assert.equal(buffs.goldCard, true);
+  assert.equal(buffs.extraClients, 1);
+  assert.equal(buffs.patienceBonus, 10);
+  assert.equal(engine.toggleDecorItem(s, data, 'neon_sign').equipped, false);
+
+  // Save round-trip & legacy compatibility
+  const code = exportSaveCode(s);
+  assert.ok(code.length < 60000);
+  const restored = importSaveCode(code, data).state;
+  assert.equal(restored.decor.owned.length, 6);
+  assert.equal(restored.rival.wins, 1);
+  assert.equal(restored.dailyChallenge.claimed, true);
 });

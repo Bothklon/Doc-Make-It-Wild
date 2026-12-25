@@ -13,6 +13,8 @@ const FILES = {
   staff: 'data/staff.json',
   reviews: 'data/reviews.json',
   goals: 'data/goals.json',
+  achievements: 'data/achievements.json',
+  extras: 'data/extras.json',
   whatsNew: 'data/whatsNew.json',
   version: 'version.json',
 };

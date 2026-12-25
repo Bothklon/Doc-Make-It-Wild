@@ -63,6 +63,19 @@ import {
   formatClientLine,
   resolveExcuseLabel,
   MODE_LABELS_TH,
+  evaluateAchievements,
+  equipClinicTitle,
+  getEquippedClinicTitle,
+  getAchievementList,
+  syncDailyChallenge,
+  claimDailyChallenge,
+  getActiveRivalEvent,
+  resolveRivalEvent,
+  getDecorCatalog,
+  getEquippedDecorIds,
+  getDecorBuffs,
+  buyDecorItem,
+  toggleDecorItem,
   completeProcedure,
   applyExcuse,
   hireStaff,
@@ -116,6 +129,9 @@ import { LASER_SPOTS, createLaserSpot, createLaserResultFaceSvg, createLaserHead
 import { createMaskResultFaceSvg, createMaskIconSvg } from './mask-svg.js';
 import { createWhitenResultFaceSvg, createWhitenIconSvg } from './whiten-svg.js';
 import { createLiftResultFaceSvg, createLiftIconSvg } from './lift-svg.js';
+import { createHairResultFaceSvg, createHairIconSvg } from './hair-svg.js';
+import { createBrowResultFaceSvg, createBrowIconSvg } from './brow-svg.js';
+import { createLipResultFaceSvg, createLipIconSvg } from './lip-svg.js';
 import { mountMinigame, getActiveRafCount } from './minigames.js';
 import { GUIDE_SECTIONS } from './guide.js';
 import {
@@ -139,6 +155,9 @@ function createSupplyIcon(gradeId, opts, mode) {
   if (mode === 'mask') return createMaskIconSvg(gradeId, opts);
   if (mode === 'whiten') return createWhitenIconSvg(gradeId, opts);
   if (mode === 'lift') return createLiftIconSvg(gradeId, opts);
+  if (mode === 'hair') return createHairIconSvg(gradeId, opts);
+  if (mode === 'brow') return createBrowIconSvg(gradeId, opts);
+  if (mode === 'lip') return createLipIconSvg(gradeId, opts);
   return mode === 'laser' ? createLaserHeadIconSvg(gradeId, opts) : createSupplyBoxSvg(gradeId, opts);
 }
 
@@ -155,6 +174,15 @@ function createCaseFace(look, opts) {
   }
   if (opts.procedureMode === 'lift' && opts.mode !== 'before') {
     return createLiftResultFaceSvg(look, { result, compact: Boolean(opts.compact) });
+  }
+  if (opts.procedureMode === 'hair' && opts.mode !== 'before') {
+    return createHairResultFaceSvg(look, { result, grade: opts.gradeId || 'clinic_std', compact: Boolean(opts.compact) });
+  }
+  if (opts.procedureMode === 'brow' && opts.mode !== 'before') {
+    return createBrowResultFaceSvg(look, result, opts.gradeId || 'clinic_std');
+  }
+  if (opts.procedureMode === 'lip' && opts.mode !== 'before') {
+    return createLipResultFaceSvg(look, result, opts.gradeId || 'clinic_std');
   }
   if (opts.procedureMode !== 'laser') return createFaceSvg(look, opts);
   if (opts.mode === 'before') {
@@ -545,6 +573,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
       roofWrap.appendChild(createClinicRoofSvg({
         lightsUnlocked,
         clinicName: normalizeClinicName(input.value) || DEFAULT_CLINIC_NAME,
+        decor: getEquippedDecorIds(state),
       }));
     };
     input.addEventListener('input', drawSign);
@@ -610,7 +639,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
         h('div', { class: 'start-rooms', 'aria-hidden': 'true' }, ['counter', 'inject_room'].map((room) => h('div', { class: 'start-room' }, [
           createRoomInteriorSvg(room, 1, { entrance: room === 'counter' }),
         ]))),
-        h('div', { class: 'clinic-street-wrap' }, [createClinicStreetSvg({ lightsUnlocked, entrance: true })]),
+        h('div', { class: 'clinic-street-wrap' }, [createClinicStreetSvg({ lightsUnlocked, entrance: true, decor: getEquippedDecorIds(state) })]),
       ]),
       form,
     ]));
@@ -847,18 +876,19 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
       'aria-hidden': 'true',
     }));
 
+    const equippedDecor = !booth ? getEquippedDecorIds(state) : [];
     const buildingShell = h('section', {
       class: `clinic-building-shell ${xmasLit ? 'lights-unlocked' : ''}`,
       'aria-label': `${booth ? shortDistrictLabel(building) : 'ตึกคลินิก'} ชั้น ${activeFloorNum}`,
     }, [
       h('div', { class: 'clinic-roof-wrap' }, [
-        createClinicRoofSvg({ floorNum: activeFloorNum, lightsUnlocked: xmasLit, xmasCount, clinicName: booth?.signName || getClinicName(state), theme: booth?.theme }),
+        createClinicRoofSvg({ floorNum: activeFloorNum, lightsUnlocked: xmasLit, xmasCount, clinicName: booth?.signName || getClinicName(state), theme: booth?.theme, decor: equippedDecor }),
       ]),
       h('div', { class: 'clinic-facade-body' }, [
         grid,
       ]),
       h('div', { class: 'clinic-street-wrap' }, [
-        createClinicStreetSvg({ lightsUnlocked: xmasLit, entrance: activeFloorNum === 1 && !booth }),
+        createClinicStreetSvg({ lightsUnlocked: xmasLit, entrance: activeFloorNum === 1 && !booth, decor: equippedDecor }),
       ]),
     ]);
 
@@ -891,6 +921,64 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
       }) : null,
     ]);
 
+    const daily = syncDailyChallenge(state, data);
+    const activeRival = getActiveRivalEvent(state, data);
+    const ownedDecorCount = (state.decor?.owned || []).length;
+    const totalDecorCount = getDecorCatalog(data).length || 6;
+
+    const extrasStrip = h('div', { class: 'clinic-extras-strip' }, [
+      daily ? h('div', { class: `daily-challenge-card ${daily.completed ? 'is-done' : ''}`, 'data-daily-challenge': daily.id }, [
+        h('div', { class: 'daily-challenge-info' }, [
+          h('div', { class: 'daily-challenge-top' }, [
+            h('span', { class: 'daily-pill', text: 'โจทย์รายวัน' }),
+            h('strong', { class: 'daily-name', text: daily.name }),
+            h('span', { class: 'daily-prog', text: `${daily.progress}/${daily.target}` }),
+          ]),
+          h('div', { class: 'daily-desc', text: daily.desc }),
+        ]),
+        daily.completed && !daily.claimed
+          ? h('button', {
+            type: 'button',
+            class: 'btn btn-primary paper-press daily-claim-btn',
+            'data-act': 'claim-daily-challenge',
+            text: `รับ +${fmtMoney(daily.rewardCash)}`,
+            onClick: () => {
+              audio.play('coin');
+              const r = claimDailyChallenge(state, data);
+              if (r.ok) {
+                persist();
+                render();
+                const unlockTxt = r.newlyUnlocked?.length ? ` · ปลดล็อกฉายา "${r.newlyUnlocked[0].title}"!` : '';
+                showToast(`รับรางวัลโจทย์รายวัน +${fmtMoney(r.rewardCash)}${unlockTxt}`);
+              }
+            },
+          })
+          : h('span', { class: `daily-state-badge ${daily.claimed ? 'is-claimed' : ''}`, text: daily.claimed ? 'รับแล้ว' : `+${fmtMoney(daily.rewardCash)}` }),
+      ]) : null,
+      h('div', { class: 'clinic-extras-actions' }, [
+        h('button', {
+          type: 'button',
+          class: 'btn btn-secondary paper-press decor-open-btn',
+          'data-act': 'open-decor-modal',
+          text: `แต่งตึก (${ownedDecorCount}/${totalDecorCount})`,
+          onClick: () => {
+            audio.play('click');
+            openDecorModal();
+          },
+        }),
+        activeRival ? h('button', {
+          type: 'button',
+          class: 'btn btn-coral paper-press rival-open-btn',
+          'data-act': 'open-rival-modal',
+          text: `ศึกข้างบ้าน: ${activeRival.title}`,
+          onClick: () => {
+            audio.play('click');
+            openRivalEventModal(activeRival);
+          },
+        }) : null,
+      ]),
+    ]);
+
     const hubStack = h('div', { class: 'clinic-hub-stack' }, [
       districtBar,
       booth ? createBoothBanner(booth) : xmasBanner,
@@ -898,6 +986,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
       floorBar,
       buildingShell,
       ctaRow,
+      extrasStrip,
     ]);
     sceneRoot.append(hubStack);
     playVisitors(buildingShell, occupancy, lookOfClient, nextLook);
@@ -1194,6 +1283,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     if (brandWrote) {
       modalEl?.addEventListener('close', () => showToast(msg), { once: true }); // the sheet covers the morning news
       openBrandNews();
+    } else if (res.rivalEvent) {
+      openRivalEventModal(res.rivalEvent);
     }
     cloud?.onNewDay();
     askAboutCloud();
@@ -1231,7 +1322,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     nextClientWalksIn = false;
     const still = new Set((state.pendingReviews || []).map((p) => p.id));
     const wasShown = new Set(Object.values(before || {}).map((p) => p.id));
-    const colors = { inject: '#69C7AE', incision: '#8FB1F0', surgery: '#5CC3E0', laser: '#B9A6E6', mask: '#C2D67E', whiten: '#E3C3A8', lift: '#EE9C93' };
+    const colors = { inject: '#69C7AE', incision: '#8FB1F0', surgery: '#5CC3E0', laser: '#B9A6E6', mask: '#C2D67E', whiten: '#E3C3A8', lift: '#EE9C93', hair: '#78B986' };
     const visit = (kind, slotId, item) => ({ kind, slotId, look: lookOfClient(item), color: colors[item.mode], label: MODE_LABELS_TH[item.mode] });
     const visits = [];
     if (before) {
@@ -1643,13 +1734,19 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
         rerenderReviews();
       },
     });
-    const tabs = h('div', { class: 'reviews-tabs' }, [tabBtn('feed', 'ฟีดรีวิว'), tabBtn('album', 'อัลบั้มผลงาน')]);
+    const tabs = h('div', { class: 'reviews-tabs' }, [
+      tabBtn('feed', 'ฟีดรีวิว'),
+      tabBtn('album', 'อัลบั้มผลงาน'),
+      tabBtn('achieve', 'วีรกรรม'),
+    ]);
 
     sceneRoot.append(h('div', { class: 'reviews-stack' }, [
       head,
       gauges,
       tabs,
-      reviewsView === 'album' ? createAlbumSection() : createReviewFeed(info.delayedCount),
+      reviewsView === 'album'
+        ? createAlbumSection()
+        : (reviewsView === 'achieve' ? createAchieveSection() : createReviewFeed(info.delayedCount)),
     ]));
   }
 
@@ -1908,6 +2005,190 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
           fact('score', 'คะแนนฝีมือ', view.score !== null ? `${view.score}/100` : missing),
           fact('day', 'วันที่ทำ', `วันที่ ${view.day} ของคลินิก`),
         ]),
+        h('button', {
+          type: 'button',
+          class: 'btn btn-primary paper-press brag-open-btn',
+          'data-act': 'open-brag-album',
+          text: 'สร้างการ์ดอวดผลงาน',
+          onClick: () => {
+            audio.play('click');
+            openBragCardModal({
+              type: 'case',
+              look: resolveClientLook(record, data?.clients, data?.archetypes),
+              mode: view.mode,
+              stars: view.stars,
+              score: view.score,
+              faceMood: view.faceMood,
+              failStyle: view.failStyle,
+              gradeId: view.supply?.gradeId || 'clinic_std',
+              title: view.title,
+              clientName: view.name,
+              day: view.day,
+              quote: '',
+              viralTag: getClientById(data, record.clientId)?.viralTag || null,
+            });
+          },
+        }),
+      ]),
+    ]);
+    modalEl.scrollTop = 0;
+  }
+
+  function createAchieveSection() {
+    const list = getAchievementList(state, data);
+    const unlockedCount = list.filter((a) => a.unlocked).length;
+    const equipped = getEquippedClinicTitle(state, data);
+    return h('section', { class: 'achieve-section', 'data-achieve-section': '' }, [
+      h('div', { class: 'achieve-hero' }, [
+        h('div', { class: 'achieve-hero-top' }, [
+          h('div', { class: 'achieve-hero-info' }, [
+            h('div', { class: 'achieve-hero-k', text: 'ฉายาคลินิกที่ติดอยู่' }),
+            h('div', { class: 'achieve-hero-title', 'data-clinic-title': '', text: equipped ? equipped.title : 'ยังไม่ได้ติดฉายา (ปลดล็อกเพื่อเลือก)' }),
+          ]),
+          h('span', { class: 'achieve-count-pill', text: `${unlockedCount}/${list.length}` }),
+        ]),
+        h('button', {
+          type: 'button',
+          class: 'btn btn-primary paper-press brag-open-btn',
+          'data-act': 'open-clinic-brag',
+          text: 'เปิดบัตรคลินิก (อวดร้าน)',
+          onClick: () => {
+            audio.play('click');
+            openBragCardModal({ type: 'clinic' });
+          },
+        }),
+      ]),
+      h('div', { class: 'achieve-grid' }, list.map((item) => h('article', {
+        class: `achieve-card ${item.unlocked ? 'is-unlocked' : 'is-locked'} ${item.equipped ? 'is-equipped' : ''}`,
+        'data-achieve-id': item.id,
+      }, [
+        h('div', { class: 'achieve-card-top' }, [
+          h('div', { class: 'achieve-card-titles' }, [
+            h('div', { class: 'achieve-card-badge', text: item.title }),
+            h('div', { class: 'achieve-card-name', text: item.name }),
+          ]),
+          item.unlocked
+            ? h('button', {
+                type: 'button',
+                class: `achieve-equip-btn paper-press ${item.equipped ? 'is-active' : ''}`,
+                'data-equip-title': item.id,
+                text: item.equipped ? 'ติดอยู่' : 'ใช้ฉายานี้',
+                onClick: () => {
+                  audio.play('click');
+                  equipClinicTitle(state, data, item.equipped ? null : item.id);
+                  persist();
+                  showToast(item.equipped ? 'ถอดฉายาคลินิกแล้ว' : `ติดฉายา "${item.title}" แล้ว!`);
+                  rerenderReviews();
+                },
+              })
+            : h('span', { class: 'achieve-lock-pill', text: 'ยังไม่ปลดล็อก' }),
+        ]),
+        h('div', { class: 'achieve-card-desc', text: item.desc }),
+      ]))),
+    ]);
+  }
+
+  function copyBragCaption(text) {
+    if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(text).then(
+        () => showToast('ก๊อปแคปชันแล้ว! พร้อมวางอวดใต้โพสต์ได้เลย'),
+        () => showToast('แคปหน้าจอการ์ดนี้ไปโพสต์ได้เลยครับ')
+      );
+      return;
+    }
+    showToast('แคปหน้าจอการ์ดนี้ไปโพสต์ได้เลยครับ');
+  }
+
+  function openBragCardModal(payload = { type: 'clinic' }) {
+    if (!modalEl) return;
+    const clinicName = getClinicName(state);
+    const equipped = getEquippedClinicTitle(state, data);
+    const list = getAchievementList(state, data);
+    const unlockedCount = list.filter((a) => a.unlocked).length;
+    const gameUrl = 'https://bothklon.github.io/Doc-Make-It-Wild/';
+
+    const isCase = payload.type === 'case' && payload.look;
+    const tone = isCase ? (payload.stars >= 4 ? 'high' : payload.stars === 3 ? 'mid' : 'low') : 'high';
+    const captionText = isCase
+      ? `${clinicName}${equipped ? ` (${equipped.title})` : ''} · ผลงาน "${payload.title}" ${payload.stars}/5 ดาว! เล่นฟรีที่ ${gameUrl}`
+      : `${clinicName}${equipped ? ` · ฉายา "${equipped.title}"` : ''} วันที่ ${state.day} ชื่อเสียง ${Number(state.reputation).toFixed(1)} ดาว ปิดแล้ว ${state.stats.casesDone} เคส ปลดล็อกวีรกรรม ${unlockedCount}/${list.length} เล่นฟรีที่ ${gameUrl}`;
+
+    const bodyNodes = [];
+    if (isCase) {
+      bodyNodes.push(
+        h('div', { class: 'brag-pair' }, [
+          h('div', { class: 'brag-photo' }, [
+            h('span', { class: 'brag-photo-tag', text: 'ก่อนทำ' }),
+            createCaseFace(payload.look, { mode: 'before', mood: 'neutral', procedureMode: payload.mode, compact: true }),
+          ]),
+          h('div', { class: `brag-photo is-${tone}` }, [
+            h('span', { class: `brag-photo-tag is-${tone}`, text: 'หลังทำ' }),
+            createCaseFace(payload.look, {
+              mode: 'after',
+              mood: payload.faceMood || (payload.stars >= 4 ? 'glow' : payload.stars === 3 ? 'ok' : 'wild_fail'),
+              procedureMode: payload.mode,
+              defectType: payload.failStyle || null,
+              failStyle: payload.failStyle || null,
+              gradeId: payload.gradeId || 'clinic_std',
+              compact: true,
+            }),
+          ]),
+        ]),
+        h('div', { class: `brag-headline is-${tone}`, text: payload.title || 'ผลงานประจำคลินิก' }),
+        h('div', { class: 'brag-stars-row' }, [
+          createPaperStarsSvg(payload.stars || 0),
+          h('span', { text: `${payload.stars || 0}/5 ดาว${payload.score !== null && payload.score !== undefined ? ` · ${payload.score} คะแนน` : ''}` }),
+        ]),
+        payload.viralTag ? h('div', { class: 'brag-viral-pill', text: `เคสไวรัล · ${payload.viralTag}` }) : null,
+        payload.quote ? h('div', { class: 'brag-quote', text: `“${payload.quote}”` }) : null,
+      );
+    } else {
+      bodyNodes.push(
+        h('div', { class: 'brag-clinic-stats' }, [
+          h('div', { class: 'brag-stat-box' }, [
+            h('span', { class: 'brag-stat-k', text: 'วันทำการ' }),
+            h('strong', { class: 'brag-stat-v', text: `วันที่ ${state.day}` }),
+          ]),
+          h('div', { class: 'brag-stat-box' }, [
+            h('span', { class: 'brag-stat-k', text: 'ชื่อเสียง' }),
+            h('strong', { class: 'brag-stat-v', text: `${Number(state.reputation).toFixed(1)} / 5` }),
+          ]),
+          h('div', { class: 'brag-stat-box' }, [
+            h('span', { class: 'brag-stat-k', text: 'ปิดเคสแล้ว' }),
+            h('strong', { class: 'brag-stat-v', text: `${state.stats.casesDone} เคส` }),
+          ]),
+          h('div', { class: 'brag-stat-box' }, [
+            h('span', { class: 'brag-stat-k', text: 'วีรกรรม' }),
+            h('strong', { class: 'brag-stat-v', text: `${unlockedCount}/${list.length}` }),
+          ]),
+        ]),
+        h('div', { class: 'brag-clinic-sub', text: `งานปัง ${state.stats.perfectCases} เคส · เบี้ยวฮา ${state.stats.funnyFails} เคส · โจทย์รายวัน ${state.dailyChallenge?.totalCompleted || 0} วัน · แต่งตึก ${(state.decor?.owned || []).length}/6` }),
+      );
+    }
+
+    const goldCard = !isCase && getDecorBuffs(state).goldCard;
+    modalEl.classList.add('brag-modal');
+    modalEl.addEventListener('close', () => modalEl.classList.remove('brag-modal'), { once: true });
+    openModal(isCase ? 'การ์ดอวดผลงาน (แคปแชร์ได้เลย)' : 'บัตรประจำตัวคลินิก (แคปอวดได้เลย)', [
+      h('div', { class: `brag-card ${goldCard ? 'is-gold-frame' : ''}`, 'data-brag-card': isCase ? 'case' : 'clinic' }, [
+        h('div', { class: 'brag-card-head' }, [
+          h('div', { class: 'brag-clinic-name', text: clinicName }),
+          equipped ? h('span', { class: 'brag-title-badge', text: equipped.title }) : null,
+        ]),
+        ...bodyNodes,
+        h('div', { class: 'brag-watermark' }, [
+          h('span', { text: GAME_TITLE }),
+          h('span', { text: 'bothklon.github.io/Doc-Make-It-Wild' }),
+        ]),
+      ]),
+      h('div', { class: 'brag-card-actions' }, [
+        h('button', {
+          type: 'button',
+          class: 'btn btn-primary paper-press',
+          'data-act': 'copy-brag-caption',
+          text: 'ก๊อปแคปชันอวด',
+          onClick: () => { audio.play('click'); copyBragCaption(captionText); },
+        }),
       ]),
     ]);
     modalEl.scrollTop = 0;
@@ -1980,6 +2261,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
         roleSubtitle ? h('div', { class: 'consult-client-role', text: roleSubtitle }) : null,
       ]),
       h('div', { class: 'consult-badges' }, [
+        client?.viralTag ? h('span', { class: 'tag-pill viral', 'data-viral-tag': '', text: client.viralTag }) : null,
         client?.festive ? h('span', { class: 'tag-pill festive', text: 'คริสต์มาส' }) : null,
         client?.tier === 'vip' ? h('span', { class: 'tag-pill vip', text: 'VIP' }) : null,
         h('span', { class: 'lv-tag', text: `โหมด: ${modeLabel}` }),
@@ -3021,6 +3303,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
         h('div', { class: 'ba-studio-title-wrap' }, [
           h('h2', { class: 'ba-studio-title', text: resultTitle }),
           h('div', { class: 'ba-studio-client', text: resultClientLabel }),
+          res.viralTag ? h('div', { class: 'ba-viral-pill', 'data-viral-tag': '', text: `เคสไวรัล · ${res.viralTag}` }) : null,
           client?.note ? h('div', { class: 'client-note', 'data-client-note': '', text: client.note }) : null,
         ]),
         h('span', { class: `ba-stamp ba-stamp-${stampTone}`, text: stampText }),
@@ -3086,6 +3369,11 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
         ]),
       ]),
       res.boxCheckMessage ? h('div', { class: 'result-alert-bar is-danger', text: res.boxCheckMessage }) : null,
+      res.viralOutcome === 'boom' ? h('div', { class: 'result-alert-bar is-bonus', text: `ไวรัลปัง! ${res.viralTag} พาชื่อเสียงพุ่งและลดเพจแฉ` }) : null,
+      res.viralOutcome === 'drama' ? h('div', { class: 'result-alert-bar is-danger', text: `ไวรัลดราม่า! ${res.viralTag} แชร์สนั่นจนเพจแฉพุ่ง` }) : null,
+      Array.isArray(res.newlyUnlocked) && res.newlyUnlocked.length
+        ? h('div', { class: 'result-alert-bar is-bonus', 'data-achieve-unlock': '', text: `ปลดล็อกฉายาใหม่: ${res.newlyUnlocked.map((a) => a.title).join(' · ')}` })
+        : null,
       res.christmasJustUnlocked ? h('div', { class: 'result-alert-bar is-festive', text: 'ปลดล็อกไฟคริสต์มาสเต็มตึก + โบนัส 3,500 บ.!' }) : null,
       res.isFixJob && res.stars >= 4 ? h('div', { class: 'result-alert-bar is-bonus', text: 'งานแก้เทพ! รับโบนัสกู้ชื่อ +800 บ.' }) : null,
     ]);
@@ -3230,6 +3518,30 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
       h('button', {
         type: 'button',
         class: 'btn btn-secondary result-action-btn paper-press',
+        'data-act': 'open-brag-result',
+        text: 'การ์ดอวด',
+        onClick: () => {
+          audio.play('click');
+          openBragCardModal({
+            type: 'case',
+            look,
+            mode: safeMode,
+            stars: res.stars,
+            score: res.score,
+            faceMood: res.faceMood,
+            failStyle: res.failStyle,
+            gradeId,
+            title: resultTitle,
+            clientName: resultClientLabel,
+            day: state.day,
+            quote: res.excuseOutcome?.reply || res.firstReaction || '',
+            viralTag: res.viralTag || client?.viralTag || null,
+          });
+        },
+      }),
+      h('button', {
+        type: 'button',
+        class: 'btn btn-secondary result-action-btn paper-press',
         'data-act': 'back-to-hub',
         text: 'กลับหน้าตึก',
         onClick: () => { audio.play('click'); scene = 'hub'; render(); },
@@ -3250,6 +3562,9 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     mask_room: 'โหมดมาสก์ · Lv.3 ปลดล็อกสูตรลับ',
     whiten_room: 'โหมดฟอกฟัน · Lv.3 ปลดล็อกสูตรลับ',
     lift_room: 'โหมดยกกระชับ · Lv.3 ปลดล็อกสูตรลับ',
+    hair_room: 'โหมดปลูกผม · Lv.3 ปลดล็อกสูตรลับ',
+    brow_room: 'โหมดสักคิ้ว · Lv.3 ปลดล็อกสูตรลับ',
+    lip_room: 'โหมดปั้นปาก · Lv.3 ปลดล็อกสูตรลับ',
     stairs_f2: 'เปิดชั้น 2 เพิ่มอีก 6 ช่องห้อง',
     stairs_f3: 'เปิดชั้น 3 เพิ่มอีก 6 ช่องห้อง',
     pr_office: 'ลดเพจแฉรายวัน · จ้างแอดมิน PR',
@@ -3257,6 +3572,117 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     vip_lounge: 'ลูกค้าอดทนขึ้น · Lv.3 รับเพิ่มวันละคน',
     recovery_ward: 'เคสพัง เสียชื่อเสียงและโดนแฉน้อยลง',
   });
+
+  function openDecorModal() {
+    const catalog = getDecorCatalog(data);
+    const owned = new Set(Array.isArray(state.decor?.owned) ? state.decor.owned : []);
+    const equipped = new Set(getEquippedDecorIds(state));
+    const list = h('div', { class: 'decor-modal-list' }, catalog.map((item) => {
+      const isOwned = owned.has(item.id);
+      const isOn = equipped.has(item.id);
+      const canBuy = !isOwned && state.cash >= item.price;
+      return h('div', { class: `decor-row ${isOn ? 'is-equipped' : ''}`, 'data-decor-id': item.id }, [
+        h('div', { class: 'decor-row-info' }, [
+          h('div', { class: 'decor-row-head' }, [
+            h('strong', { class: 'decor-row-name', text: item.name }),
+            h('span', { class: 'decor-slot-tag', text: item.slot === 'roof' ? 'หลังคา' : 'หน้าร้าน' }),
+          ]),
+          h('div', { class: 'decor-row-desc', text: item.desc }),
+          h('div', { class: 'decor-row-buff', text: item.buffLabel }),
+        ]),
+        isOwned
+          ? h('button', {
+            type: 'button',
+            class: `btn ${isOn ? 'btn-secondary' : 'btn-primary'} paper-press decor-act-btn`,
+            'data-act': 'toggle-decor',
+            text: isOn ? 'ซ่อนชั่วคราว' : 'ติดโชว์เลย',
+            onClick: () => {
+              audio.play('click');
+              const res = toggleDecorItem(state, data, item.id);
+              if (res.ok) {
+                persist();
+                render();
+                openDecorModal();
+              }
+            },
+          })
+          : h('button', {
+            type: 'button',
+            class: 'btn btn-primary paper-press decor-act-btn',
+            'data-act': 'buy-decor',
+            disabled: !canBuy,
+            text: fmtMoney(item.price),
+            onClick: () => {
+              const res = buyDecorItem(state, data, item.id);
+              if (!res.ok) {
+                audio.play('oops');
+                showToast(`เงินไม่พอ ต้องการ ${fmtMoney(item.price)}`);
+                return;
+              }
+              audio.play('coin');
+              persist();
+              render();
+              const unlockTxt = res.newlyUnlocked?.length ? ` · ปลดล็อกฉายา "${res.newlyUnlocked[0].title}"!` : '';
+              showToast(`ติดตั้ง "${item.name}" บนตึกแล้ว${unlockTxt}`);
+              openDecorModal();
+            },
+          }),
+      ]);
+    }));
+    openModal(`ของแต่งตึกคลินิก (${owned.size}/${catalog.length})`, [
+      h('div', { class: 'decor-modal-lead', text: 'ซื้อครั้งเดียว ติดโชว์จริงบนตึกคลินิกพร้อมบัฟพิเศษ สลับเปิด-ปิดได้ตลอด' }),
+      list,
+    ]);
+  }
+
+  function openRivalEventModal(ev) {
+    if (!ev) return;
+    const choiceNodes = (ev.choices || []).map((c) => {
+      const needCash = c.cashDelta < 0 ? Math.abs(c.cashDelta) : 0;
+      const disabled = needCash > 0 && state.cash < needCash;
+      return h('button', {
+        type: 'button',
+        class: `btn rival-choice-btn is-${c.tone || 'green'} paper-press`,
+        'data-rival-choice': c.id,
+        disabled,
+        onClick: () => {
+          const res = resolveRivalEvent(state, data, c.id);
+          if (!res.ok) {
+            audio.play('oops');
+            showToast(`เงินไม่พอ ต้องการ ${fmtMoney(res.need || needCash)}`);
+            return;
+          }
+          audio.play(c.tone === 'red' ? 'oops' : 'coin');
+          persist();
+          render();
+          const unlockTxt = res.newlyUnlocked?.length ? ` · ปลดล็อกฉายา "${res.newlyUnlocked[0].title}"!` : '';
+          openModal('ผลศึกคลินิกข้างบ้าน', [
+            h('div', { class: 'rival-outcome-card' }, [
+              h('div', { class: 'rival-outcome-text', text: c.outcome }),
+              h('div', { class: 'rival-outcome-stats', text: `${c.effectHint}${unlockTxt}` }),
+              h('button', {
+                type: 'button',
+                class: 'btn btn-primary paper-press',
+                text: 'กลับหน้าตึก',
+                onClick: () => closeModal(),
+              }),
+            ]),
+          ]);
+        },
+      }, [
+        h('span', { class: 'rival-choice-label', text: c.label }),
+        h('span', { class: 'rival-choice-hint', text: disabled ? `เงินไม่พอ (ต้องมี ${fmtMoney(needCash)})` : c.effectHint }),
+      ]);
+    });
+
+    openModal('ศึกคลินิกข้างบ้าน!', [
+      h('div', { class: 'rival-modal-box', 'data-rival-event': ev.id }, [
+        h('div', { class: 'rival-event-title', text: ev.title }),
+        h('div', { class: 'rival-event-intro', text: ev.intro }),
+        h('div', { class: 'rival-choice-list' }, choiceNodes),
+      ]),
+    ]);
+  }
 
   function openBuildModal(floorNum, slot) {
     const buildingId = getActiveBuilding(state)?.id;
@@ -3663,7 +4089,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
           finish(`ปล่อยผ่านแล้ว รับเงิน ${fmtMoney(Math.max(0, r.profit))}`);
         }),
         decision('fix', 'is-fix', 'ลงมือแก้เอง', [
-          { inject: 'ฉีดใหม่เอง', incision: 'ลงมีดแก้เอง', surgery: 'ผ่าตัดแก้เอง', laser: 'ยิงเลเซอร์แก้เอง', mask: 'มาสก์แก้เอง', whiten: 'ฟอกฟันแก้เอง', lift: 'ยกกระชับแก้เอง' }[mode],
+          { inject: 'ฉีดใหม่เอง', incision: 'ลงมีดแก้เอง', surgery: 'ผ่าตัดแก้เอง', laser: 'ยิงเลเซอร์แก้เอง', mask: 'มาสก์แก้เอง', whiten: 'ฟอกฟันแก้เอง', lift: 'ยกกระชับแก้เอง', hair: 'ปลูกผมแก้เอง', brow: 'สักคิ้วแก้เอง' }[mode],
           `รับ ${fmtMoney(preview.fix.cash)}`,
           `4 ดาวขึ้นไป +${fmtMoney(preview.fix.bonus)}`,
         ], () => {
@@ -3993,7 +4419,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
         const gradeId = opts.gradeId || 'clinic_std';
         const gradeSpec = getGradeSpec(data, gradeId) || getGradeSpec(data, 'clinic_std');
         const client = getClientById(data, clientId);
-        const courseMap = { inject: 'inj_std', incision: 'inc_std', surgery: 'sur_std', laser: 'las_std', mask: 'msk_std', whiten: 'wht_std', lift: 'lft_std' };
+        const courseMap = { inject: 'inj_std', incision: 'inc_std', surgery: 'sur_std', laser: 'las_std', mask: 'msk_std', whiten: 'wht_std', lift: 'lft_std', hair: 'hair_std', brow: 'brow_std' };
         const courseId = opts.courseId || courseMap[mode] || 'inj_std';
         const course = (data?.treatments?.courses || []).find((c) => c.id === courseId)
           || (data?.treatments?.courses || []).find((c) => c.mode === mode)
@@ -4044,7 +4470,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
         const client = getClientById(data, clientId);
         const stars = Number.isFinite(Number(opts.stars)) ? Number(opts.stars) : 2;
         const score = Number.isFinite(Number(opts.score)) ? Number(opts.score) : (stars >= 5 ? 94 : stars === 4 ? 82 : stars === 3 ? 62 : 38);
-        const courseMap = { inject: 'inj_gold', incision: 'inc_std', surgery: 'sur_std', laser: 'las_std', mask: 'msk_std', whiten: 'wht_std', lift: 'lft_std' };
+        const courseMap = { inject: 'inj_gold', incision: 'inc_std', surgery: 'sur_std', laser: 'las_std', mask: 'msk_std', whiten: 'wht_std', lift: 'lft_std', hair: 'hair_std', brow: 'brow_std', lip: 'lip_cupid_bow' };
         const courseId = opts.courseId || courseMap[mode] || 'inj_gold';
         const course = (data?.treatments?.courses || []).find((c) => c.id === courseId)
           || (data?.treatments?.courses || []).find((c) => c.mode === mode)
@@ -4059,7 +4485,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
         const vipTip = client?.tier === 'vip' && stars >= 4 ? 1200 : (stars === 5 ? 450 : 0);
         const revenue = agreedPrice + vipTip;
         const failStyle = stars <= 2
-          ? (opts.failStyle || (mode === 'surgery' ? 'crooked_nose' : mode === 'incision' ? 'uneven_brow' : mode === 'laser' ? 'shrimp_goggles' : mode === 'mask' ? 'brow_off' : mode === 'whiten' ? 'flash_teeth' : mode === 'lift' ? 'over_tight' : 'one_cheek'))
+          ? (opts.failStyle || (mode === 'surgery' ? 'crooked_nose' : mode === 'incision' ? 'uneven_brow' : mode === 'laser' ? 'shrimp_goggles' : mode === 'mask' ? 'brow_off' : mode === 'whiten' ? 'flash_teeth' : mode === 'lift' ? 'over_tight' : mode === 'hair' ? 'hair_patchy' : mode === 'brow' ? 'brow_leech' : mode === 'lip' ? 'lip_duck' : 'one_cheek'))
           : null;
         const faceMood = stars >= 4 ? 'glow' : (stars === 3 ? 'ok' : 'wild_fail');
         const expectedGrade = course?.expectedGrade || 4;

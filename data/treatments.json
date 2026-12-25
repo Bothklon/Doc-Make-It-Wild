@@ -5,7 +5,11 @@
     "surgery": { "id": "surgery", "label": "ผ่าตัด", "roomType": "surgery_room", "shortHint": "วางทรง + คุมเกจ + แปะเทปดาว" },
     "laser": { "id": "laser", "label": "เลเซอร์", "roomType": "laser_room", "shortHint": "ถูนิ้วลบจุดด่าง อย่าค้างจนร้อน" },
     "mask": { "id": "mask", "label": "มาสก์", "roomType": "mask_room", "shortHint": "ทามาสก์ให้ทั่ว แล้วลอกตอนแห้งพอดี" },
-    "whiten": { "id": "whiten", "label": "ฟอกฟัน", "roomType": "whiten_room", "shortHint": "กดค้างที่ฟัน แล้วปล่อยตอนขาวพอดี" }
+    "whiten": { "id": "whiten", "label": "ฟอกฟัน", "roomType": "whiten_room", "shortHint": "กดค้างที่ฟัน แล้วปล่อยตอนขาวพอดี" },
+    "lift": { "id": "lift", "label": "ยกกระชับ", "roomType": "lift_room", "shortHint": "ดึงเทปขึ้นแล้วปล่อยตอนเกจเขียวให้เท่ากันสองข้าง" },
+    "hair": { "id": "hair", "label": "ปลูกผม", "roomType": "hair_room", "shortHint": "แตะปักจุดละ 2 ครั้ง อย่ากดเกินจนฟู" },
+    "brow": { "id": "brow", "label": "สักคิ้ว", "roomType": "brow_room", "shortHint": "กดค้างเติมสีทีละข้าง ปล่อยตอนคมพอดี" },
+    "lip": { "id": "lip", "label": "ปั้นปาก", "roomType": "lip_room", "shortHint": "แตะปั๊มทีละจึ้กเข้าโซนเขียว อย่ามือลั่นจนปากเป็ด" }
   },
   "courses": [
     {
@@ -238,6 +242,105 @@
       "expectedGrade": 5,
       "expectedStars": 4.4,
       "desc": "ลูกค้าเอาไม้บรรทัดมาวัดเอง สองข้างต้องเท่ากัน"
+    },
+    {
+      "id": "hair_promo",
+      "mode": "hair",
+      "tier": "flash_promo",
+      "name": "โปรไฟไหม้ · ปักไรผมด่วนก่อนลมพัด",
+      "shortName": "โปรไฟไหม้ (ปลูกผม)",
+      "price": 4400,
+      "expectedGrade": 3,
+      "expectedStars": 3,
+      "desc": "ราคาเบา ๆ แต่ปักเพลินเมื่อไรหัวฟูเป็นพุ่มบรอกโคลี"
+    },
+    {
+      "id": "hair_std",
+      "mode": "hair",
+      "tier": "standard",
+      "name": "คอร์สมาตรฐาน · เติมไรผมดกเนียน",
+      "shortName": "มาตรฐาน (ปลูกผม)",
+      "price": 8200,
+      "expectedGrade": 4,
+      "expectedStars": 3.8,
+      "desc": "งานขายดีของห้องปลูกผม คาดหวังกอผมแท้"
+    },
+    {
+      "id": "hair_gold",
+      "mode": "hair",
+      "tier": "gold_vip",
+      "name": "คอร์สกล่องทองพรีเมียม · ไรผมดกสู้พัดลม",
+      "shortName": "กล่องทอง (ปลูกผม)",
+      "price": 13800,
+      "expectedGrade": 5,
+      "expectedStars": 4.4,
+      "desc": "ลูกค้าพกหวีมานับทีละกอ แหว่งหรือฟูทีมีเรื่อง"
+    },
+    {
+      "id": "brow_promo",
+      "mode": "brow",
+      "tier": "flash_promo",
+      "name": "โปรไฟไหม้ · สักคิ้วด่วนก่อนออกบ้าน",
+      "shortName": "โปรไฟไหม้ (สักคิ้ว)",
+      "price": 4000,
+      "expectedGrade": 3,
+      "expectedStars": 3,
+      "desc": "ราคาเบา ๆ แต่กดเพลินเมื่อไรได้คิ้วปลิงคู่กลับบ้าน"
+    },
+    {
+      "id": "brow_std",
+      "mode": "brow",
+      "tier": "standard",
+      "name": "คอร์สมาตรฐาน · สักคิ้วเส้นคมเป๊ะ",
+      "shortName": "มาตรฐาน (สักคิ้ว)",
+      "price": 7600,
+      "expectedGrade": 4,
+      "expectedStars": 3.8,
+      "desc": "งานขายดีของห้องสักคิ้ว คาดหวังหมึกแท้"
+    },
+    {
+      "id": "brow_gold",
+      "mode": "brow",
+      "tier": "gold_vip",
+      "name": "คอร์สกล่องทองพรีเมียม · คิ้วหกมิติรับทรัพย์",
+      "shortName": "กล่องทอง (สักคิ้ว)",
+      "price": 12800,
+      "expectedGrade": 5,
+      "expectedStars": 4.4,
+      "desc": "ลูกค้าพกไม้บรรทัดมาวัดเอง หนาเกินหรือเบี้ยวทีมีเรื่อง"
+    },
+    {
+      "id": "lip_tint_glow",
+      "mode": "lip",
+      "tier": "flash_promo",
+      "name": "โปรไฟไหม้ · ปากอิ่มด่วนก่อนทาลิป",
+      "shortName": "โปรไฟไหม้ (ปั้นปาก)",
+      "price": 4200,
+      "expectedGrade": 3,
+      "expectedStars": 3,
+      "desc": "ราคาเบา ๆ แต่ปั๊มเพลินเมื่อไรได้ปากเป็ดกลับบ้าน"
+    },
+    {
+      "id": "lip_cupid_bow",
+      "mode": "lip",
+      "tier": "standard",
+      "name": "คอร์สมาตรฐาน · ปั้นปากกระจับทรงเป๊ะ",
+      "shortName": "มาตรฐาน (ปั้นปาก)",
+      "price": 7900,
+      "expectedGrade": 4,
+      "expectedStars": 3.8,
+      "desc": "งานขายดีของห้องปั้นปาก คาดหวังฟิลเลอร์ปากแท้"
+    },
+    {
+      "id": "lip_royal_plump",
+      "mode": "lip",
+      "tier": "gold_vip",
+      "name": "คอร์สกล่องทองพรีเมียม · ปากกระจับฉ่ำวาวระดับซุปตาร์",
+      "shortName": "กล่องทอง (ปั้นปาก)",
+      "price": 13200,
+      "expectedGrade": 5,
+      "expectedStars": 4.4,
+      "desc": "ลูกค้าพกลิปสติกมาลองทาหลังทำ ปากเจ่อทีมีเรื่อง"
     }
   ],
   "pitchStyles": [

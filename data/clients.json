@@ -8,15 +8,65 @@
       "tier": "normal",
       "festive": false,
       "preferredMode": "inject",
-      "altModes": ["laser", "mask", "whiten", "lift"],
+      "altModes": [
+        "laser",
+        "mask",
+        "whiten",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 4200,
       "patience": 100,
-      "openingLine": { "byMode": { "whiten": "{doc} อีกสองวันจะถ่ายพรีเวดดิ้งแล้ว ขอฟันขาวใกล้ ๆ สีชุด{naKa}!" }, "default": "{doc} อีกสองวันจะถ่ายพรีเวดดิ้งแล้ว ขอหน้าตึงแบบไม่โป๊ะ{naKa}!" },
-      "secrets": ["urgent_tonight", "sensitive_swelling"],
-      "look": { "gender": "f", "faceShape": "oval", "skinTone": "fair_pink", "skin": "#FDE4D4", "hairStyle": "bob", "hairColor": "#3A2A24", "hair": "#3A2A24", "outfit": "knit", "outfitColor": "#F2B8B5", "cheek": "#F09B9B", "brows": "soft", "facialMark": "none", "accessory": "pearl", "festiveProp": null },
+      "openingLine": {
+        "byMode": {
+          "whiten": "{doc} อีกสองวันจะถ่ายพรีเวดดิ้งแล้ว ขอฟันขาวใกล้ ๆ สีชุด{naKa}!"
+        },
+        "default": "{doc} อีกสองวันจะถ่ายพรีเวดดิ้งแล้ว ขอหน้าตึงแบบไม่โป๊ะ{naKa}!"
+      },
+      "secrets": [
+        "urgent_tonight",
+        "sensitive_swelling"
+      ],
+      "look": {
+        "gender": "f",
+        "faceShape": "oval",
+        "skinTone": "fair_pink",
+        "skin": "#FDE4D4",
+        "hairStyle": "bob",
+        "hairColor": "#3A2A24",
+        "hair": "#3A2A24",
+        "outfit": "knit",
+        "outfitColor": "#F2B8B5",
+        "cheek": "#F09B9B",
+        "brows": "soft",
+        "facialMark": "none",
+        "accessory": "pearl",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_bride_1", "label": "การ์ดงานแต่งในกระเป๋า", "propType": "wedding_card", "x": 202, "y": 212, "hint": "เห็นวันที่งานแต่งใกล้มาก รีบใช้หน้าด่วน!", "spotReply": "อุ๊ย การ์ดพรีเวดดิ้งหลุดออกมาเหรอ{kha}! อย่าเพิ่งดูวันที่เลยนะหมอ", "unlockTopicId": "secret_deadline", "revealsSecret": "urgent_tonight" },
-        { "id": "cl_bride_2", "label": "กระจกส่องรอยแดงข้างแก้ม", "propType": "compact_mirror", "x": 118, "y": 134, "hint": "ผิวดูบอบบาง น่าจะแพ้ง่ายหรือบวมง่าย", "spotReply": "เอ่อ...{self}แอบเช็กแก้มบ่อยนิดนึง{ka} ปกติโดนอะไรนิดหน่อยก็แดงง่ายมาก", "unlockTopicId": "secret_allergy", "revealsSecret": "sensitive_swelling" }
+        {
+          "id": "cl_bride_1",
+          "label": "การ์ดงานแต่งในกระเป๋า",
+          "propType": "wedding_card",
+          "x": 202,
+          "y": 212,
+          "hint": "เห็นวันที่งานแต่งใกล้มาก รีบใช้หน้าด่วน!",
+          "spotReply": "อุ๊ย การ์ดพรีเวดดิ้งหลุดออกมาเหรอ{kha}! อย่าเพิ่งดูวันที่เลยนะหมอ",
+          "unlockTopicId": "secret_deadline",
+          "revealsSecret": "urgent_tonight"
+        },
+        {
+          "id": "cl_bride_2",
+          "label": "กระจกส่องรอยแดงข้างแก้ม",
+          "propType": "compact_mirror",
+          "x": 118,
+          "y": 134,
+          "hint": "ผิวดูบอบบาง น่าจะแพ้ง่ายหรือบวมง่าย",
+          "spotReply": "เอ่อ...{self}แอบเช็กแก้มบ่อยนิดนึง{ka} ปกติโดนอะไรนิดหน่อยก็แดงง่ายมาก",
+          "unlockTopicId": "secret_allergy",
+          "revealsSecret": "sensitive_swelling"
+        }
       ]
     },
     {
@@ -27,15 +77,65 @@
       "tier": "normal",
       "festive": false,
       "preferredMode": "inject",
-      "altModes": ["laser", "mask", "whiten", "lift"],
+      "altModes": [
+        "laser",
+        "mask",
+        "whiten",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 7500,
       "patience": 85,
-      "openingLine": { "byMode": { "whiten": "ขอฟันขาวเหมือนตอนหนุ่ม แต่อย่าขาวจนคนที่บ้านถามว่ายิ้มให้ใครล่ะหมอ" }, "default": "ทำยังไงก็ได้ให้ดูหนุ่มลงสิบปี แต่อย่าให้คนที่บ้านจับได้ล่ะหมอ" },
-      "secrets": ["hiding_from_partner", "high_budget"],
-      "look": { "gender": "m", "faceShape": "soft_square", "skinTone": "golden", "skin": "#EBC09D", "hairStyle": "sidepart", "hairColor": "#565452", "hair": "#565452", "outfit": "suit", "outfitColor": "#42636B", "cheek": "#D9947A", "brows": "thick", "facialMark": "mustache", "accessory": "watch", "festiveProp": null },
+      "openingLine": {
+        "byMode": {
+          "whiten": "ขอฟันขาวเหมือนตอนหนุ่ม แต่อย่าขาวจนคนที่บ้านถามว่ายิ้มให้ใครล่ะหมอ"
+        },
+        "default": "ทำยังไงก็ได้ให้ดูหนุ่มลงสิบปี แต่อย่าให้คนที่บ้านจับได้ล่ะหมอ"
+      },
+      "secrets": [
+        "hiding_from_partner",
+        "high_budget"
+      ],
+      "look": {
+        "gender": "m",
+        "faceShape": "soft_square",
+        "skinTone": "golden",
+        "skin": "#EBC09D",
+        "hairStyle": "sidepart",
+        "hairColor": "#565452",
+        "hair": "#565452",
+        "outfit": "suit",
+        "outfitColor": "#42636B",
+        "cheek": "#D9947A",
+        "brows": "thick",
+        "facialMark": "mustache",
+        "accessory": "watch",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_uncle_1", "label": "นาฬิกาเรือนทอง", "propType": "gold_watch", "x": 86, "y": 224, "hint": "งบหนาพอตัว กล้าจ่ายคอร์สแพงถ้าเนียน", "spotReply": "ฮ่า ๆ ตาถึงนะหมอ เรือนนี้ใส่ประจำ เรื่องงบไม่ต้องห่วง ขอแค่งานเนียน!", "unlockTopicId": "secret_budget_flex", "revealsSecret": "high_budget" },
-        { "id": "cl_uncle_2", "label": "มือถือสั่นชื่อ 'ผบ.ทบ.'", "propType": "buzzing_phone", "x": 208, "y": 202, "hint": "แอบแฟนมาทำหน้า ห้ามมีรอยช้ำกลับบ้านเด็ดขาด", "spotReply": "ชู่ว์! สายคนที่บ้านโทรตามแล้ว ขอรีบทำแบบไร้รอยกลับบ้านนะหมอ!", "unlockTopicId": "secret_hiding", "revealsSecret": "hiding_from_partner" }
+        {
+          "id": "cl_uncle_1",
+          "label": "นาฬิกาเรือนทอง",
+          "propType": "gold_watch",
+          "x": 86,
+          "y": 224,
+          "hint": "งบหนาพอตัว กล้าจ่ายคอร์สแพงถ้าเนียน",
+          "spotReply": "ฮ่า ๆ ตาถึงนะหมอ เรือนนี้ใส่ประจำ เรื่องงบไม่ต้องห่วง ขอแค่งานเนียน!",
+          "unlockTopicId": "secret_budget_flex",
+          "revealsSecret": "high_budget"
+        },
+        {
+          "id": "cl_uncle_2",
+          "label": "มือถือสั่นชื่อ 'ผบ.ทบ.'",
+          "propType": "buzzing_phone",
+          "x": 208,
+          "y": 202,
+          "hint": "แอบแฟนมาทำหน้า ห้ามมีรอยช้ำกลับบ้านเด็ดขาด",
+          "spotReply": "ชู่ว์! สายคนที่บ้านโทรตามแล้ว ขอรีบทำแบบไร้รอยกลับบ้านนะหมอ!",
+          "unlockTopicId": "secret_hiding",
+          "revealsSecret": "hiding_from_partner"
+        }
       ]
     },
     {
@@ -46,15 +146,68 @@
       "tier": "normal",
       "festive": false,
       "preferredMode": "inject",
-      "altModes": ["laser", "mask", "whiten", "lift"],
+      "altModes": [
+        "laser",
+        "mask",
+        "whiten",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 3200,
       "patience": 95,
-      "openingLine": { "byMode": { "lift": "เพื่อนทักว่าแก้มห้อยเหมือนแพนด้าง่วงมาสามเดือนแล้ว{ka} ยกขึ้นให้ที", "laser": "เพื่อนทักว่าหน้าหมองเหมือนแพนด้ามาสามเดือนแล้ว{ka} ยิงให้ใสที", "mask": "เพื่อนทักว่าหน้าโทรมเหมือนแพนด้ามาสามเดือนแล้ว{ka} มาสก์ให้สดชื่นที", "whiten": "กาแฟคืนละสี่แก้วมาสามเดือน ฟันเริ่มสีเดียวกับแก้วแล้ว{ka} ฟอกให้ที" }, "default": "เพื่อนทักว่าหน้าเหมือนแพนด้ามาสามเดือนแล้ว{ka} เก็บใต้ตาให้ที" },
-      "secrets": ["tight_budget", "box_checker"],
-      "look": { "gender": "m", "faceShape": "oval", "skinTone": "warm_fair", "skin": "#F7D9C4", "hairStyle": "messy", "hairColor": "#272B36", "hair": "#272B36", "outfit": "turtleneck", "outfitColor": "#4E6E68", "cheek": "#C99A88", "brows": "flat", "facialMark": "eyebags", "accessory": "glasses", "festiveProp": null },
+      "openingLine": {
+        "byMode": {
+          "lift": "เพื่อนทักว่าแก้มห้อยเหมือนแพนด้าง่วงมาสามเดือนแล้ว{ka} ยกขึ้นให้ที",
+          "laser": "เพื่อนทักว่าหน้าหมองเหมือนแพนด้ามาสามเดือนแล้ว{ka} ยิงให้ใสที",
+          "mask": "เพื่อนทักว่าหน้าโทรมเหมือนแพนด้ามาสามเดือนแล้ว{ka} มาสก์ให้สดชื่นที",
+          "whiten": "กาแฟคืนละสี่แก้วมาสามเดือน ฟันเริ่มสีเดียวกับแก้วแล้ว{ka} ฟอกให้ที"
+        },
+        "default": "เพื่อนทักว่าหน้าเหมือนแพนด้ามาสามเดือนแล้ว{ka} เก็บใต้ตาให้ที"
+      },
+      "secrets": [
+        "tight_budget",
+        "box_checker"
+      ],
+      "look": {
+        "gender": "m",
+        "faceShape": "oval",
+        "skinTone": "warm_fair",
+        "skin": "#F7D9C4",
+        "hairStyle": "messy",
+        "hairColor": "#272B36",
+        "hair": "#272B36",
+        "outfit": "turtleneck",
+        "outfitColor": "#4E6E68",
+        "cheek": "#C99A88",
+        "brows": "flat",
+        "facialMark": "eyebags",
+        "accessory": "glasses",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_owl_1", "label": "แอปสแกน QR เปิดค้าง", "propType": "qr_phone", "x": 204, "y": 204, "hint": "สายอ่านรีวิวและชอบขอดูกล่องยาสแกน QR!", "spotReply": "อ๋อ แอปสแกน QR {self}เปิดเตรียมไว้เช็กกล่องยาของแท้{ka}หมอ", "unlockTopicId": "secret_qr_scan", "revealsSecret": "box_checker" },
-        { "id": "cl_owl_2", "label": "คูปองส่วนลดในมือ", "propType": "discount_coupon", "x": 92, "y": 218, "hint": "งบจำกัด ถ้าขายแพงเกินอาจปฏิเสธ", "spotReply": "แหะ ๆ เดือนนี้ค่ากาแฟเยอะไปหน่อย มีโปรเบา ๆ ไหม{kha}หมอ", "unlockTopicId": "secret_budget_flex", "revealsSecret": "tight_budget" }
+        {
+          "id": "cl_owl_1",
+          "label": "แอปสแกน QR เปิดค้าง",
+          "propType": "qr_phone",
+          "x": 204,
+          "y": 204,
+          "hint": "สายอ่านรีวิวและชอบขอดูกล่องยาสแกน QR!",
+          "spotReply": "อ๋อ แอปสแกน QR {self}เปิดเตรียมไว้เช็กกล่องยาของแท้{ka}หมอ",
+          "unlockTopicId": "secret_qr_scan",
+          "revealsSecret": "box_checker"
+        },
+        {
+          "id": "cl_owl_2",
+          "label": "คูปองส่วนลดในมือ",
+          "propType": "discount_coupon",
+          "x": 92,
+          "y": 218,
+          "hint": "งบจำกัด ถ้าขายแพงเกินอาจปฏิเสธ",
+          "spotReply": "แหะ ๆ เดือนนี้ค่ากาแฟเยอะไปหน่อย มีโปรเบา ๆ ไหม{kha}หมอ",
+          "unlockTopicId": "secret_budget_flex",
+          "revealsSecret": "tight_budget"
+        }
       ]
     },
     {
@@ -68,11 +221,49 @@
       "budget": 4600,
       "patience": 100,
       "openingLine": "{self}แต่งรูปเรซูเม่จนตาโตเกินจริงไปนิด หมอช่วยทำของจริงให้ตรงปกที{ka}",
-      "secrets": ["tight_budget", "urgent_tonight"],
-      "look": { "gender": "f", "faceShape": "slim_v", "skinTone": "fair_pink", "skin": "#FDE4D4", "hairStyle": "long", "hairColor": "#4B3126", "hair": "#4B3126", "outfit": "shirt", "outfitColor": "#E8A682", "cheek": "#F2A5A5", "brows": "soft", "facialMark": "none", "accessory": "hairclip", "festiveProp": null },
+      "secrets": [
+        "tight_budget",
+        "urgent_tonight"
+      ],
+      "look": {
+        "gender": "f",
+        "faceShape": "slim_v",
+        "skinTone": "fair_pink",
+        "skin": "#FDE4D4",
+        "hairStyle": "long",
+        "hairColor": "#4B3126",
+        "hair": "#4B3126",
+        "outfit": "shirt",
+        "outfitColor": "#E8A682",
+        "cheek": "#F2A5A5",
+        "brows": "soft",
+        "facialMark": "none",
+        "accessory": "hairclip",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_grad_1", "label": "แฟ้มเรซูเม่สัมภาษณ์พรุ่งนี้", "propType": "resume_folder", "x": 198, "y": 214, "hint": "นัดสัมภาษณ์งานเช้าพรุ่งนี้ รีบใช้หน้ามาก", "spotReply": "แง้ เห็นแฟ้มสัมภาษณ์แล้วเหรอ{kha} พรุ่งนี้เก้าโมงต้องเข้าห้อง HR แล้ว!", "unlockTopicId": "secret_deadline", "revealsSecret": "urgent_tonight" },
-        { "id": "cl_grad_2", "label": "กระเป๋าตังค์ใบจิ๋ว", "propType": "tiny_wallet", "x": 96, "y": 220, "hint": "เพิ่งเรียนจบ งบไม่ได้สูงมาก", "spotReply": "เพิ่งจบใหม่เลย{ka}หมอ ขอแพ็กเกจสบายกระเป๋านิดนึง{naKa}", "unlockTopicId": "secret_budget_flex", "revealsSecret": "tight_budget" }
+        {
+          "id": "cl_grad_1",
+          "label": "แฟ้มเรซูเม่สัมภาษณ์พรุ่งนี้",
+          "propType": "resume_folder",
+          "x": 198,
+          "y": 214,
+          "hint": "นัดสัมภาษณ์งานเช้าพรุ่งนี้ รีบใช้หน้ามาก",
+          "spotReply": "แง้ เห็นแฟ้มสัมภาษณ์แล้วเหรอ{kha} พรุ่งนี้เก้าโมงต้องเข้าห้อง HR แล้ว!",
+          "unlockTopicId": "secret_deadline",
+          "revealsSecret": "urgent_tonight"
+        },
+        {
+          "id": "cl_grad_2",
+          "label": "กระเป๋าตังค์ใบจิ๋ว",
+          "propType": "tiny_wallet",
+          "x": 96,
+          "y": 220,
+          "hint": "เพิ่งเรียนจบ งบไม่ได้สูงมาก",
+          "spotReply": "เพิ่งจบใหม่เลย{ka}หมอ ขอแพ็กเกจสบายกระเป๋านิดนึง{naKa}",
+          "unlockTopicId": "secret_budget_flex",
+          "revealsSecret": "tight_budget"
+        }
       ]
     },
     {
@@ -83,15 +274,67 @@
       "tier": "normal",
       "festive": false,
       "preferredMode": "inject",
-      "altModes": ["laser", "mask", "whiten", "lift"],
+      "altModes": [
+        "laser",
+        "mask",
+        "whiten",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 5200,
       "patience": 90,
-      "openingLine": { "byMode": { "laser": "หัวหน้าบ่นว่าจุดด่างบนหน้า{self}เด่นกว่ายอดขาย ขอหน้าใสไว้ปิดดีล{ka}", "mask": "หัวหน้าบ่นว่าหน้า{self}แห้งกว่ายอดขาย ขอหน้านุ่มเด้งไว้ปิดดีล{ka}", "whiten": "หัวหน้าบอกให้ยิ้มเยอะ ๆ พอ{self}ยิ้มแล้วบอกให้ยิ้มปิดปาก ขอฟันขาวไว้ปิดดีล{ka}" }, "default": "หัวหน้าบ่นว่าเวลาไม่พูด{self}หน้าดุ ขอทรงมุมปากยกยิ้มอัตโนมัติ{ka}" },
-      "secrets": ["repeat_fixer", "high_budget"],
-      "look": { "gender": "m", "faceShape": "soft_square", "skinTone": "honey", "skin": "#DDA982", "hairStyle": "short_male", "hairColor": "#242126", "hair": "#242126", "outfit": "blazer", "outfitColor": "#395266", "cheek": "#D4927A", "brows": "sharp", "facialMark": "none", "accessory": "tie", "festiveProp": null },
+      "openingLine": {
+        "byMode": {
+          "laser": "หัวหน้าบ่นว่าจุดด่างบนหน้า{self}เด่นกว่ายอดขาย ขอหน้าใสไว้ปิดดีล{ka}",
+          "mask": "หัวหน้าบ่นว่าหน้า{self}แห้งกว่ายอดขาย ขอหน้านุ่มเด้งไว้ปิดดีล{ka}",
+          "whiten": "หัวหน้าบอกให้ยิ้มเยอะ ๆ พอ{self}ยิ้มแล้วบอกให้ยิ้มปิดปาก ขอฟันขาวไว้ปิดดีล{ka}"
+        },
+        "default": "หัวหน้าบ่นว่าเวลาไม่พูด{self}หน้าดุ ขอทรงมุมปากยกยิ้มอัตโนมัติ{ka}"
+      },
+      "secrets": [
+        "repeat_fixer",
+        "high_budget"
+      ],
+      "look": {
+        "gender": "m",
+        "faceShape": "soft_square",
+        "skinTone": "honey",
+        "skin": "#DDA982",
+        "hairStyle": "short_male",
+        "hairColor": "#242126",
+        "hair": "#242126",
+        "outfit": "blazer",
+        "outfitColor": "#395266",
+        "cheek": "#D4927A",
+        "brows": "sharp",
+        "facialMark": "none",
+        "accessory": "tie",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_sales_1", "label": "กระจกส่องรอยปะเก่า", "propType": "compact_mirror", "x": 168, "y": 146, "hint": "เคยทำหน้ามาแล้วหลายรอบ ผังเดิมค่อนข้างตึง", "spotReply": "ดูออกด้วยเหรอ{kha} จริง ๆ {self}เคยไปเก็บมุมปากมาสองรอบแล้ว", "unlockTopicId": "secret_history", "revealsSecret": "repeat_fixer" },
-        { "id": "cl_sales_2", "label": "นามบัตรยอดขายอันดับหนึ่ง", "propType": "namecard_gold", "x": 200, "y": 212, "hint": "ยอมจ่ายคอร์สดีถ้าช่วยปิดยอดได้", "spotReply": "นามบัตรท็อปเซลล์{ka}หมอ ถ้าช่วยให้ปิดยอดได้{self}พร้อมจัดเต็ม!", "unlockTopicId": "secret_budget_flex", "revealsSecret": "high_budget" }
+        {
+          "id": "cl_sales_1",
+          "label": "กระจกส่องรอยปะเก่า",
+          "propType": "compact_mirror",
+          "x": 168,
+          "y": 146,
+          "hint": "เคยทำหน้ามาแล้วหลายรอบ ผังเดิมค่อนข้างตึง",
+          "spotReply": "ดูออกด้วยเหรอ{kha} จริง ๆ {self}เคยไปเก็บมุมปากมาสองรอบแล้ว",
+          "unlockTopicId": "secret_history",
+          "revealsSecret": "repeat_fixer"
+        },
+        {
+          "id": "cl_sales_2",
+          "label": "นามบัตรยอดขายอันดับหนึ่ง",
+          "propType": "namecard_gold",
+          "x": 200,
+          "y": 212,
+          "hint": "ยอมจ่ายคอร์สดีถ้าช่วยปิดยอดได้",
+          "spotReply": "นามบัตรท็อปเซลล์{ka}หมอ ถ้าช่วยให้ปิดยอดได้{self}พร้อมจัดเต็ม!",
+          "unlockTopicId": "secret_budget_flex",
+          "revealsSecret": "high_budget"
+        }
       ]
     },
     {
@@ -102,15 +345,65 @@
       "tier": "normal",
       "festive": false,
       "preferredMode": "inject",
-      "altModes": ["laser", "mask", "whiten", "lift"],
+      "altModes": [
+        "laser",
+        "mask",
+        "whiten",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 3800,
       "patience": 80,
-      "openingLine": { "byMode": { "whiten": "สองทุ่มนี้มีดินเนอร์กับคนที่แอบชอบ เขาชอบเล่นมุก ขอฟันขาวก่อนต้องหัวเราะนะหมอ!" }, "default": "สองทุ่มนี้มีดินเนอร์กับคนที่แอบชอบ ขอแบบดูดีทันทีห้ามบวมนะหมอ!" },
-      "secrets": ["urgent_tonight", "influencer_leak"],
-      "look": { "gender": "f", "faceShape": "soft_round", "skinTone": "warm_fair", "skin": "#F7D9C4", "hairStyle": "wave", "hairColor": "#6E3F31", "hair": "#6E3F31", "outfit": "knit", "outfitColor": "#D9786E", "cheek": "#F09B98", "brows": "arch", "facialMark": "mole", "accessory": "gold_hoop", "festiveProp": null },
+      "openingLine": {
+        "byMode": {
+          "whiten": "สองทุ่มนี้มีดินเนอร์กับคนที่แอบชอบ เขาชอบเล่นมุก ขอฟันขาวก่อนต้องหัวเราะนะหมอ!"
+        },
+        "default": "สองทุ่มนี้มีดินเนอร์กับคนที่แอบชอบ ขอแบบดูดีทันทีห้ามบวมนะหมอ!"
+      },
+      "secrets": [
+        "urgent_tonight",
+        "influencer_leak"
+      ],
+      "look": {
+        "gender": "f",
+        "faceShape": "soft_round",
+        "skinTone": "warm_fair",
+        "skin": "#F7D9C4",
+        "hairStyle": "wave",
+        "hairColor": "#6E3F31",
+        "hair": "#6E3F31",
+        "outfit": "knit",
+        "outfitColor": "#D9786E",
+        "cheek": "#F09B98",
+        "brows": "arch",
+        "facialMark": "mole",
+        "accessory": "gold_hoop",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_date_1", "label": "แอปจองร้านอาหาร 20:00", "propType": "qr_phone", "x": 204, "y": 206, "hint": "รีบใช้หน้าคืนนี้ แถว่ารอ 7 วันมีระเบิดแน่!", "spotReply": "อุ๊ย แอบดูหน้าจอจองโต๊ะเหรอ{kha}! ใช่{ka} สองทุ่มนี้ห้ามบวมเด็ดขาด!", "unlockTopicId": "secret_deadline", "revealsSecret": "urgent_tonight" },
-        { "id": "cl_date_2", "label": "ไม้เซลฟี่โผล่จากกระเป๋า", "propType": "selfie_stick", "x": 92, "y": 216, "hint": "ชอบลงสตอรี่รีวิว ถ้าพังคือลงเพจแฉไวมาก", "spotReply": "พกไว้ถ่ายสตอรี่รีวิวหลังทำ{ka}หมอ ถ้าปังเดี๋ยวแท็กร้านให้เลย!", "unlockTopicId": "secret_social", "revealsSecret": "influencer_leak" }
+        {
+          "id": "cl_date_1",
+          "label": "แอปจองร้านอาหาร 20:00",
+          "propType": "qr_phone",
+          "x": 204,
+          "y": 206,
+          "hint": "รีบใช้หน้าคืนนี้ แถว่ารอ 7 วันมีระเบิดแน่!",
+          "spotReply": "อุ๊ย แอบดูหน้าจอจองโต๊ะเหรอ{kha}! ใช่{ka} สองทุ่มนี้ห้ามบวมเด็ดขาด!",
+          "unlockTopicId": "secret_deadline",
+          "revealsSecret": "urgent_tonight"
+        },
+        {
+          "id": "cl_date_2",
+          "label": "ไม้เซลฟี่โผล่จากกระเป๋า",
+          "propType": "selfie_stick",
+          "x": 92,
+          "y": 216,
+          "hint": "ชอบลงสตอรี่รีวิว ถ้าพังคือลงเพจแฉไวมาก",
+          "spotReply": "พกไว้ถ่ายสตอรี่รีวิวหลังทำ{ka}หมอ ถ้าปังเดี๋ยวแท็กร้านให้เลย!",
+          "unlockTopicId": "secret_social",
+          "revealsSecret": "influencer_leak"
+        }
       ]
     },
     {
@@ -121,15 +414,60 @@
       "tier": "normal",
       "festive": false,
       "preferredMode": "incision",
-      "altModes": ["laser", "mask", "whiten", "lift"],
+      "altModes": [
+        "laser",
+        "mask",
+        "whiten",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 6200,
       "patience": 85,
       "openingLine": "ก่อนลงมือขอดูกล่องยา แกะซีลต่อหน้า แล้วให้{self}สแกนคิวอาร์โค้ดด้วย{naKa}",
-      "secrets": ["box_checker", "influencer_leak"],
-      "look": { "gender": "f", "faceShape": "slim_v", "skinTone": "warm_fair", "skin": "#F7D9C4", "hairStyle": "ponytail", "hairColor": "#3F2D24", "hair": "#3F2D24", "outfit": "blazer", "outfitColor": "#6D9485", "cheek": "#ED9B9B", "brows": "arch", "facialMark": "none", "accessory": "glasses", "festiveProp": null },
+      "secrets": [
+        "box_checker",
+        "influencer_leak"
+      ],
+      "look": {
+        "gender": "f",
+        "faceShape": "slim_v",
+        "skinTone": "warm_fair",
+        "skin": "#F7D9C4",
+        "hairStyle": "ponytail",
+        "hairColor": "#3F2D24",
+        "hair": "#3F2D24",
+        "outfit": "blazer",
+        "outfitColor": "#6D9485",
+        "cheek": "#ED9B9B",
+        "brows": "arch",
+        "facialMark": "none",
+        "accessory": "glasses",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_qr_1", "label": "กล้องจิ๋ววางบนโต๊ะ", "propType": "mini_cam", "x": 168, "y": 196, "hint": "สายรีวิว/แฉ ถ้างานพังหรือของปลอมคือขึ้นฟีดทันที", "spotReply": "แหม ตาไว{naKa} {self}แค่พกกล้องมาเก็บฟุตเทจรีวิวตามจริง{ka}", "unlockTopicId": "secret_social", "revealsSecret": "influencer_leak" },
-        { "id": "cl_qr_2", "label": "รายชื่อเลข อย. ในโน้ต", "propType": "fda_notebook", "x": 206, "y": 208, "hint": "สายขอดูกล่องตัวจริง ห้ามแอบสับของมั่ว!", "spotReply": "ใช่{ka} {self}จดเลข อย. มาครบทุกยี่ห้อเลย ขอดูกล่องก่อนทำด้วย{naKa}", "unlockTopicId": "secret_qr_scan", "revealsSecret": "box_checker" }
+        {
+          "id": "cl_qr_1",
+          "label": "กล้องจิ๋ววางบนโต๊ะ",
+          "propType": "mini_cam",
+          "x": 168,
+          "y": 196,
+          "hint": "สายรีวิว/แฉ ถ้างานพังหรือของปลอมคือขึ้นฟีดทันที",
+          "spotReply": "แหม ตาไว{naKa} {self}แค่พกกล้องมาเก็บฟุตเทจรีวิวตามจริง{ka}",
+          "unlockTopicId": "secret_social",
+          "revealsSecret": "influencer_leak"
+        },
+        {
+          "id": "cl_qr_2",
+          "label": "รายชื่อเลข อย. ในโน้ต",
+          "propType": "fda_notebook",
+          "x": 206,
+          "y": 208,
+          "hint": "สายขอดูกล่องตัวจริง ห้ามแอบสับของมั่ว!",
+          "spotReply": "ใช่{ka} {self}จดเลข อย. มาครบทุกยี่ห้อเลย ขอดูกล่องก่อนทำด้วย{naKa}",
+          "unlockTopicId": "secret_qr_scan",
+          "revealsSecret": "box_checker"
+        }
       ]
     },
     {
@@ -140,15 +478,60 @@
       "tier": "normal",
       "festive": false,
       "preferredMode": "surgery",
-      "altModes": ["laser", "mask", "whiten", "lift"],
+      "altModes": [
+        "laser",
+        "mask",
+        "whiten",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 6800,
       "patience": 75,
       "openingLine": "{self}ผ่านมาแถวนี้พอดี{ka} เห็นป้ายโปรหน้าคลินิกน่าสนใจ เลยแวะมาดูมาตรฐาน",
-      "secrets": ["undercover_inspector", "box_checker"],
-      "look": { "gender": "m", "faceShape": "soft_square", "skinTone": "warm_tan", "skin": "#CFA07B", "hairStyle": "sidepart", "hairColor": "#323338", "hair": "#323338", "outfit": "shirt", "outfitColor": "#4E5A6B", "cheek": "#C88E76", "brows": "thick", "facialMark": "none", "accessory": "badge_clip", "festiveProp": null },
+      "secrets": [
+        "undercover_inspector",
+        "box_checker"
+      ],
+      "look": {
+        "gender": "m",
+        "faceShape": "soft_square",
+        "skinTone": "warm_tan",
+        "skin": "#CFA07B",
+        "hairStyle": "sidepart",
+        "hairColor": "#323338",
+        "hair": "#323338",
+        "outfit": "shirt",
+        "outfitColor": "#4E5A6B",
+        "cheek": "#C88E76",
+        "brows": "thick",
+        "facialMark": "none",
+        "accessory": "badge_clip",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_insp_1", "label": "สายคล้องบัตรซ่อนในอกเสื้อ", "propType": "lanyard_badge", "x": 164, "y": 198, "hint": "มีพิรุธเหมือนสายตรวจนอกเครื่องแบบ!", "spotReply": "เอ่อ...บัตรพนักงานตึกแถวนี้{ka}หมอ ไม่ต้องเกร็ง ทำตามมาตรฐานไปเลย", "unlockTopicId": "secret_inspector", "revealsSecret": "undercover_inspector" },
-        { "id": "cl_insp_2", "label": "สมุดเช็กลิสต์สีน้ำตาล", "propType": "fda_notebook", "x": 92, "y": 216, "hint": "คอยจดความสะอาดและตรวจกล่องยาทุกรายละเอียด", "spotReply": "{self}แค่เป็นคนละเอียด{ka} ชอบจดเรื่องความสะอาดและกล่องยาไว้เทียบ", "unlockTopicId": "secret_qr_scan", "revealsSecret": "box_checker" }
+        {
+          "id": "cl_insp_1",
+          "label": "สายคล้องบัตรซ่อนในอกเสื้อ",
+          "propType": "lanyard_badge",
+          "x": 164,
+          "y": 198,
+          "hint": "มีพิรุธเหมือนสายตรวจนอกเครื่องแบบ!",
+          "spotReply": "เอ่อ...บัตรพนักงานตึกแถวนี้{ka}หมอ ไม่ต้องเกร็ง ทำตามมาตรฐานไปเลย",
+          "unlockTopicId": "secret_inspector",
+          "revealsSecret": "undercover_inspector"
+        },
+        {
+          "id": "cl_insp_2",
+          "label": "สมุดเช็กลิสต์สีน้ำตาล",
+          "propType": "fda_notebook",
+          "x": 92,
+          "y": 216,
+          "hint": "คอยจดความสะอาดและตรวจกล่องยาทุกรายละเอียด",
+          "spotReply": "{self}แค่เป็นคนละเอียด{ka} ชอบจดเรื่องความสะอาดและกล่องยาไว้เทียบ",
+          "unlockTopicId": "secret_qr_scan",
+          "revealsSecret": "box_checker"
+        }
       ]
     },
     {
@@ -159,15 +542,60 @@
       "tier": "normal",
       "festive": false,
       "preferredMode": "incision",
-      "altModes": ["laser", "mask", "whiten", "lift"],
+      "altModes": [
+        "laser",
+        "mask",
+        "whiten",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 5500,
       "patience": 78,
       "openingLine": "ได้ยินว่าร้านนี้มือเบาจังเลย{ka} ขอลองดูหน่อยว่าจะแน่สักแค่ไหน",
-      "secrets": ["rival_spy", "repeat_fixer"],
-      "look": { "gender": "f", "faceShape": "oval", "skinTone": "golden", "skin": "#EBC09D", "hairStyle": "wave", "hairColor": "#7A3C36", "hair": "#7A3C36", "outfit": "turtleneck", "outfitColor": "#B85A56", "cheek": "#E89390", "brows": "sharp", "facialMark": "mole", "accessory": "sunglasses", "festiveProp": null },
+      "secrets": [
+        "rival_spy",
+        "repeat_fixer"
+      ],
+      "look": {
+        "gender": "f",
+        "faceShape": "oval",
+        "skinTone": "golden",
+        "skin": "#EBC09D",
+        "hairStyle": "wave",
+        "hairColor": "#7A3C36",
+        "hair": "#7A3C36",
+        "outfit": "turtleneck",
+        "outfitColor": "#B85A56",
+        "cheek": "#E89390",
+        "brows": "sharp",
+        "facialMark": "mole",
+        "accessory": "sunglasses",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_rival_1", "label": "ถุงกระดาษคลินิกคู่แข่ง", "propType": "rival_bag", "x": 90, "y": 220, "hint": "มาจากร้านคู่แข่ง ตั้งใจมาจับผิดเต็มที่!", "spotReply": "อุ๊ย ถุงนี้เหรอ{kha} พอดีแวะซื้อของแถวซอยข้าง ๆ น่ะ{ka} อย่าคิดมากสิ", "unlockTopicId": "secret_rival", "revealsSecret": "rival_spy" },
-        { "id": "cl_rival_2", "label": "กล่องแว่นดำไม่ยอมถอด", "propType": "sunglasses_case", "x": 144, "y": 110, "hint": "เคยทำตามาแล้วหลายรอบ มีรอยเดิมซ่อนอยู่", "spotReply": "ตา{self}เคยแก้มาหลายรอบแล้ว{ka} แสงไฟคลินิกหมอมันแสบตาเฉย ๆ", "unlockTopicId": "secret_history", "revealsSecret": "repeat_fixer" }
+        {
+          "id": "cl_rival_1",
+          "label": "ถุงกระดาษคลินิกคู่แข่ง",
+          "propType": "rival_bag",
+          "x": 90,
+          "y": 220,
+          "hint": "มาจากร้านคู่แข่ง ตั้งใจมาจับผิดเต็มที่!",
+          "spotReply": "อุ๊ย ถุงนี้เหรอ{kha} พอดีแวะซื้อของแถวซอยข้าง ๆ น่ะ{ka} อย่าคิดมากสิ",
+          "unlockTopicId": "secret_rival",
+          "revealsSecret": "rival_spy"
+        },
+        {
+          "id": "cl_rival_2",
+          "label": "กล่องแว่นดำไม่ยอมถอด",
+          "propType": "sunglasses_case",
+          "x": 144,
+          "y": 110,
+          "hint": "เคยทำตามาแล้วหลายรอบ มีรอยเดิมซ่อนอยู่",
+          "spotReply": "ตา{self}เคยแก้มาหลายรอบแล้ว{ka} แสงไฟคลินิกหมอมันแสบตาเฉย ๆ",
+          "unlockTopicId": "secret_history",
+          "revealsSecret": "repeat_fixer"
+        }
       ]
     },
     {
@@ -180,12 +608,55 @@
       "preferredMode": "surgery",
       "budget": 10500,
       "patience": 90,
-      "openingLine": { "byMode": { "surgery": "อยากได้ทรงดั้งแบบหันข้างแล้วแสงลงพอดีเป๊ะเลย{ka}หมอ จัดเต็มได้!" }, "default": "อยากได้ทรงหน้าแบบหันข้างแล้วแสงลงพอดีเป๊ะเลย{ka}หมอ จัดเต็มได้!" },
-      "secrets": ["high_budget", "sensitive_swelling"],
-      "look": { "gender": "m", "faceShape": "slim_v", "skinTone": "golden", "skin": "#EBC09D", "hairStyle": "curly", "hairColor": "#3B2E26", "hair": "#3B2E26", "outfit": "crew", "outfitColor": "#567E75", "cheek": "#D99A84", "brows": "thick", "facialMark": "none", "accessory": "camera", "festiveProp": null },
+      "openingLine": {
+        "byMode": {
+          "surgery": "อยากได้ทรงดั้งแบบหันข้างแล้วแสงลงพอดีเป๊ะเลย{ka}หมอ จัดเต็มได้!"
+        },
+        "default": "อยากได้ทรงหน้าแบบหันข้างแล้วแสงลงพอดีเป๊ะเลย{ka}หมอ จัดเต็มได้!"
+      },
+      "secrets": [
+        "high_budget",
+        "sensitive_swelling"
+      ],
+      "look": {
+        "gender": "m",
+        "faceShape": "slim_v",
+        "skinTone": "golden",
+        "skin": "#EBC09D",
+        "hairStyle": "curly",
+        "hairColor": "#3B2E26",
+        "hair": "#3B2E26",
+        "outfit": "crew",
+        "outfitColor": "#567E75",
+        "cheek": "#D99A84",
+        "brows": "thick",
+        "facialMark": "none",
+        "accessory": "camera",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_nose_1", "label": "กล้องมิเรอร์เลสวางบนโต๊ะ", "propType": "mini_cam", "x": 144, "y": 204, "hint": "พร้อมจ่ายคอร์สระดับดีถ้าได้ทรงเป๊ะ", "spotReply": "กล้องทำมาหากิน{ka}หมอ ขอทรงหน้าขึ้นกล้องจริง ๆ งบจัดเต็มได้!", "unlockTopicId": "secret_budget_flex", "revealsSecret": "high_budget" },
-        { "id": "cl_nose_2", "label": "ผ้าเช็ดหน้าซับน้ำมูก", "propType": "handkerchief", "x": 196, "y": 210, "hint": "แพ้อากาศง่าย ผิวบวมง่ายหลังทำ", "spotReply": "{self}แพ้อากาศง่ายนิดนึง{ka} หลังทำชอบบวมไวกว่าคนอื่น", "unlockTopicId": "secret_allergy", "revealsSecret": "sensitive_swelling" }
+        {
+          "id": "cl_nose_1",
+          "label": "กล้องมิเรอร์เลสวางบนโต๊ะ",
+          "propType": "mini_cam",
+          "x": 144,
+          "y": 204,
+          "hint": "พร้อมจ่ายคอร์สระดับดีถ้าได้ทรงเป๊ะ",
+          "spotReply": "กล้องทำมาหากิน{ka}หมอ ขอทรงหน้าขึ้นกล้องจริง ๆ งบจัดเต็มได้!",
+          "unlockTopicId": "secret_budget_flex",
+          "revealsSecret": "high_budget"
+        },
+        {
+          "id": "cl_nose_2",
+          "label": "ผ้าเช็ดหน้าซับน้ำมูก",
+          "propType": "handkerchief",
+          "x": 196,
+          "y": 210,
+          "hint": "แพ้อากาศง่าย ผิวบวมง่ายหลังทำ",
+          "spotReply": "{self}แพ้อากาศง่ายนิดนึง{ka} หลังทำชอบบวมไวกว่าคนอื่น",
+          "unlockTopicId": "secret_allergy",
+          "revealsSecret": "sensitive_swelling"
+        }
       ]
     },
     {
@@ -196,16 +667,77 @@
       "tier": "vip",
       "festive": false,
       "preferredMode": "surgery",
-      "altModes": ["laser", "mask", "whiten", "lift"],
+      "altModes": [
+        "laser",
+        "mask",
+        "whiten",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 18500,
       "patience": 82,
-      "openingLine": { "byMode": { "whiten": "เดือนหน้า{self}มีคิวเปิดกล้องละครหลังข่าว ขอยิ้มขาวขึ้นกล้องแบบไม่ให้สื่อจับได้ว่าทำมา{naKa}" }, "default": "เดือนหน้า{self}มีคิวเปิดกล้องละครหลังข่าว ขอหน้าคมขึ้นกล้องแบบไม่ให้สื่อจับได้ว่าทำมา{naKa}" },
-      "secrets": ["high_budget", "repeat_fixer", "influencer_leak"],
-      "look": { "gender": "m", "faceShape": "soft_square", "skinTone": "golden", "skin": "#EBC09D", "hairStyle": "slick_vip", "hairColor": "#1F2430", "hair": "#1F2430", "outfit": "suit_vip", "outfitColor": "#233B49", "cheek": "#DD9B84", "brows": "sharp", "facialMark": "none", "accessory": "sunglasses", "festiveProp": null },
+      "openingLine": {
+        "byMode": {
+          "whiten": "เดือนหน้า{self}มีคิวเปิดกล้องละครหลังข่าว ขอยิ้มขาวขึ้นกล้องแบบไม่ให้สื่อจับได้ว่าทำมา{naKa}"
+        },
+        "default": "เดือนหน้า{self}มีคิวเปิดกล้องละครหลังข่าว ขอหน้าคมขึ้นกล้องแบบไม่ให้สื่อจับได้ว่าทำมา{naKa}"
+      },
+      "secrets": [
+        "high_budget",
+        "repeat_fixer",
+        "influencer_leak"
+      ],
+      "look": {
+        "gender": "m",
+        "faceShape": "soft_square",
+        "skinTone": "golden",
+        "skin": "#EBC09D",
+        "hairStyle": "slick_vip",
+        "hairColor": "#1F2430",
+        "hair": "#1F2430",
+        "outfit": "suit_vip",
+        "outfitColor": "#233B49",
+        "cheek": "#DD9B84",
+        "brows": "sharp",
+        "facialMark": "none",
+        "accessory": "sunglasses",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_vip1_1", "label": "บทละครม้วนในกระเป๋า", "propType": "drama_script", "x": 202, "y": 210, "hint": "เป็นคนดัง ถ้าทำพังจะกลายเป็นข่าวบันเทิงทันที", "spotReply": "ชู่ว์ อย่าเพิ่งบอกนักข่าวนะหมอ บทละครเรื่องใหม่กำลังจะฟิตติ้งแล้ว", "unlockTopicId": "secret_social", "revealsSecret": "influencer_leak" },
-        { "id": "cl_vip1_2", "label": "บัตรเครดิตแพลทินัม", "propType": "platinum_card", "x": 92, "y": 220, "hint": "งบสูงมาก กล้าซื้อกล่องทองพรีเมียม", "spotReply": "เรื่องงบไม่ใช่ปัญหา{ka}หมอ ขอเกรดพรีเมียมที่สุดในร้านเลย", "unlockTopicId": "secret_budget_flex", "revealsSecret": "high_budget" },
-        { "id": "cl_vip1_3", "label": "กระจกส่องรอยปะเก่าข้างขมับ", "propType": "compact_mirror", "x": 176, "y": 112, "hint": "เคยผ่านการดึงหน้ามาแล้ว ต้องเบามือเป็นพิเศษ", "spotReply": "ตาคมจริงนะหมอ...{self}เคยดึงหน้ามาแล้วรอบนึง ช่วยเบามือหน่อย{naKa}", "unlockTopicId": "secret_history", "revealsSecret": "repeat_fixer" }
+        {
+          "id": "cl_vip1_1",
+          "label": "บทละครม้วนในกระเป๋า",
+          "propType": "drama_script",
+          "x": 202,
+          "y": 210,
+          "hint": "เป็นคนดัง ถ้าทำพังจะกลายเป็นข่าวบันเทิงทันที",
+          "spotReply": "ชู่ว์ อย่าเพิ่งบอกนักข่าวนะหมอ บทละครเรื่องใหม่กำลังจะฟิตติ้งแล้ว",
+          "unlockTopicId": "secret_social",
+          "revealsSecret": "influencer_leak"
+        },
+        {
+          "id": "cl_vip1_2",
+          "label": "บัตรเครดิตแพลทินัม",
+          "propType": "platinum_card",
+          "x": 92,
+          "y": 220,
+          "hint": "งบสูงมาก กล้าซื้อกล่องทองพรีเมียม",
+          "spotReply": "เรื่องงบไม่ใช่ปัญหา{ka}หมอ ขอเกรดพรีเมียมที่สุดในร้านเลย",
+          "unlockTopicId": "secret_budget_flex",
+          "revealsSecret": "high_budget"
+        },
+        {
+          "id": "cl_vip1_3",
+          "label": "กระจกส่องรอยปะเก่าข้างขมับ",
+          "propType": "compact_mirror",
+          "x": 176,
+          "y": 112,
+          "hint": "เคยผ่านการดึงหน้ามาแล้ว ต้องเบามือเป็นพิเศษ",
+          "spotReply": "ตาคมจริงนะหมอ...{self}เคยดึงหน้ามาแล้วรอบนึง ช่วยเบามือหน่อย{naKa}",
+          "unlockTopicId": "secret_history",
+          "revealsSecret": "repeat_fixer"
+        }
       ]
     },
     {
@@ -216,16 +748,73 @@
       "tier": "vip",
       "festive": false,
       "preferredMode": "incision",
-      "altModes": ["laser", "mask", "whiten", "lift"],
+      "altModes": [
+        "laser",
+        "mask",
+        "whiten",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 14500,
       "patience": 80,
       "openingLine": "{self}จะไลฟ์ปิดยอดตีสองคืนนี้จ้ะหมอ! ขอหน้าเป๊ะสู้ไฟริงไลต์แบบไม่ต้องเปิดฟิลเตอร์!",
-      "secrets": ["high_budget", "urgent_tonight", "influencer_leak", "box_checker"],
-      "look": { "gender": "f", "faceShape": "slim_v", "skinTone": "fair_pink", "skin": "#FDE4D4", "hairStyle": "glam_wave", "hairColor": "#5E2832", "hair": "#5E2832", "outfit": "blazer_vip", "outfitColor": "#B84756", "cheek": "#F2999E", "brows": "arch", "facialMark": "mole", "accessory": "vip_gold_earring", "festiveProp": null },
+      "secrets": [
+        "high_budget",
+        "urgent_tonight",
+        "influencer_leak",
+        "box_checker"
+      ],
+      "look": {
+        "gender": "f",
+        "faceShape": "slim_v",
+        "skinTone": "fair_pink",
+        "skin": "#FDE4D4",
+        "hairStyle": "glam_wave",
+        "hairColor": "#5E2832",
+        "hair": "#5E2832",
+        "outfit": "blazer_vip",
+        "outfitColor": "#B84756",
+        "cheek": "#F2999E",
+        "brows": "arch",
+        "facialMark": "mole",
+        "accessory": "vip_gold_earring",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_vip2_1", "label": "ไฟริงไลต์พกพา", "propType": "ring_light", "x": 206, "y": 206, "hint": "ไลฟ์สดคืนนี้เลย รีบใช้หน้าและคนดูเป็นหมื่น!", "spotReply": "{self}พกไฟมาเทสต์แสงด้วยจ้ะ ตีสองนี้ต้องขึ้นไลฟ์หน้าเป๊ะทันที!", "unlockTopicId": "secret_deadline", "revealsSecret": "urgent_tonight" },
-        { "id": "cl_vip2_2", "label": "เครื่องยิงบาร์โค้ดจิ๋ว", "propType": "barcode_scanner", "x": 90, "y": 218, "hint": "สายเช็กของแท้ตัวแม่ อย่าคิดแอบสับของง่าย ๆ", "spotReply": "ของแท้ไหมเดี๋ยว{self}ยิงเช็กกล่องเองจ้ะ ไม่ต้องห่วง!", "unlockTopicId": "secret_qr_scan", "revealsSecret": "box_checker" },
-        { "id": "cl_vip2_3", "label": "มือถือแจ้งเตือนออเดอร์รัว", "propType": "buzzing_phone", "x": 170, "y": 196, "hint": "กระเป๋าหนัก พร้อมจ่ายกล่องทองและให้ทิปงาม", "spotReply": "ออเดอร์เด้งไม่หยุดเลยหมอ ถ้าทำ{self}สวยเป๊ะ เดี๋ยวทิปหนัก ๆ!", "unlockTopicId": "secret_budget_flex", "revealsSecret": "high_budget" }
+        {
+          "id": "cl_vip2_1",
+          "label": "ไฟริงไลต์พกพา",
+          "propType": "ring_light",
+          "x": 206,
+          "y": 206,
+          "hint": "ไลฟ์สดคืนนี้เลย รีบใช้หน้าและคนดูเป็นหมื่น!",
+          "spotReply": "{self}พกไฟมาเทสต์แสงด้วยจ้ะ ตีสองนี้ต้องขึ้นไลฟ์หน้าเป๊ะทันที!",
+          "unlockTopicId": "secret_deadline",
+          "revealsSecret": "urgent_tonight"
+        },
+        {
+          "id": "cl_vip2_2",
+          "label": "เครื่องยิงบาร์โค้ดจิ๋ว",
+          "propType": "barcode_scanner",
+          "x": 90,
+          "y": 218,
+          "hint": "สายเช็กของแท้ตัวแม่ อย่าคิดแอบสับของง่าย ๆ",
+          "spotReply": "ของแท้ไหมเดี๋ยว{self}ยิงเช็กกล่องเองจ้ะ ไม่ต้องห่วง!",
+          "unlockTopicId": "secret_qr_scan",
+          "revealsSecret": "box_checker"
+        },
+        {
+          "id": "cl_vip2_3",
+          "label": "มือถือแจ้งเตือนออเดอร์รัว",
+          "propType": "buzzing_phone",
+          "x": 170,
+          "y": 196,
+          "hint": "กระเป๋าหนัก พร้อมจ่ายกล่องทองและให้ทิปงาม",
+          "spotReply": "ออเดอร์เด้งไม่หยุดเลยหมอ ถ้าทำ{self}สวยเป๊ะ เดี๋ยวทิปหนัก ๆ!",
+          "unlockTopicId": "secret_budget_flex",
+          "revealsSecret": "high_budget"
+        }
       ]
     },
     {
@@ -236,15 +825,66 @@
       "tier": "festive",
       "festive": true,
       "preferredMode": "inject",
-      "altModes": ["laser", "mask", "whiten", "lift"],
+      "altModes": [
+        "laser",
+        "mask",
+        "whiten",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 5600,
       "patience": 95,
-      "openingLine": { "byMode": { "lift": "คืน 25 ธ.ค. นี้แฟนจะพาไปถ่ายรูปไฟคริสต์มาส{ka} ขอยกหน้าให้สูงเท่าดาวบนต้นหน่อย!", "whiten": "คืน 25 ธ.ค. นี้แฟนจะพาไปถ่ายรูปไฟคริสต์มาส{ka} ขอยิ้มขาวแข่งกับไฟต้นคริสต์มาสหน่อย!" }, "default": "คืน 25 ธ.ค. นี้แฟนจะพาไปถ่ายรูปไฟคริสต์มาส{ka} ขอแก้มใสวิ้งรับแสงไฟหน่อย!" },
-      "secrets": ["urgent_tonight", "sensitive_swelling"],
-      "look": { "gender": "f", "faceShape": "soft_round", "skinTone": "fair_pink", "skin": "#FDE4D4", "hairStyle": "bun", "hairColor": "#4D3327", "hair": "#4D3327", "outfit": "festive_sweater", "outfitColor": "#B83E46", "cheek": "#F29B9F", "brows": "soft", "facialMark": "none", "accessory": "santa_ribbon", "festiveProp": "festive_scarf" },
+      "openingLine": {
+        "byMode": {
+          "lift": "คืน 25 ธ.ค. นี้แฟนจะพาไปถ่ายรูปไฟคริสต์มาส{ka} ขอยกหน้าให้สูงเท่าดาวบนต้นหน่อย!",
+          "whiten": "คืน 25 ธ.ค. นี้แฟนจะพาไปถ่ายรูปไฟคริสต์มาส{ka} ขอยิ้มขาวแข่งกับไฟต้นคริสต์มาสหน่อย!"
+        },
+        "default": "คืน 25 ธ.ค. นี้แฟนจะพาไปถ่ายรูปไฟคริสต์มาส{ka} ขอแก้มใสวิ้งรับแสงไฟหน่อย!"
+      },
+      "secrets": [
+        "urgent_tonight",
+        "sensitive_swelling"
+      ],
+      "look": {
+        "gender": "f",
+        "faceShape": "soft_round",
+        "skinTone": "fair_pink",
+        "skin": "#FDE4D4",
+        "hairStyle": "bun",
+        "hairColor": "#4D3327",
+        "hair": "#4D3327",
+        "outfit": "festive_sweater",
+        "outfitColor": "#B83E46",
+        "cheek": "#F29B9F",
+        "brows": "soft",
+        "facialMark": "none",
+        "accessory": "santa_ribbon",
+        "festiveProp": "festive_scarf"
+      },
       "clues": [
-        { "id": "cl_xmas1_1", "label": "โบว์คริสต์มาสสีแดงทอง", "propType": "festive_bow", "x": 168, "y": 76, "hint": "นัดเดตคืนคริสต์มาส รีบใช้หน้าแบบห้ามบวม!", "spotReply": "เตรียมไว้ติดถ่ายรูปไฟคืน 25 ธ.ค. {ka} ขอแบบสวยทันคืนนี้เลยนะหมอ!", "unlockTopicId": "secret_deadline", "revealsSecret": "urgent_tonight" },
-        { "id": "cl_xmas1_2", "label": "เจลประคบเย็นในกระเป๋า", "propType": "cold_gel", "x": 92, "y": 218, "hint": "ผิวบวมง่าย ต้องระวังเกรดยาเป็นพิเศษ", "spotReply": "พกเจลประคบมาเผื่อ{ka} ปกติหน้า{self}บวมง่ายมากหลังทำ", "unlockTopicId": "secret_allergy", "revealsSecret": "sensitive_swelling" }
+        {
+          "id": "cl_xmas1_1",
+          "label": "โบว์คริสต์มาสสีแดงทอง",
+          "propType": "festive_bow",
+          "x": 168,
+          "y": 76,
+          "hint": "นัดเดตคืนคริสต์มาส รีบใช้หน้าแบบห้ามบวม!",
+          "spotReply": "เตรียมไว้ติดถ่ายรูปไฟคืน 25 ธ.ค. {ka} ขอแบบสวยทันคืนนี้เลยนะหมอ!",
+          "unlockTopicId": "secret_deadline",
+          "revealsSecret": "urgent_tonight"
+        },
+        {
+          "id": "cl_xmas1_2",
+          "label": "เจลประคบเย็นในกระเป๋า",
+          "propType": "cold_gel",
+          "x": 92,
+          "y": 218,
+          "hint": "ผิวบวมง่าย ต้องระวังเกรดยาเป็นพิเศษ",
+          "spotReply": "พกเจลประคบมาเผื่อ{ka} ปกติหน้า{self}บวมง่ายมากหลังทำ",
+          "unlockTopicId": "secret_allergy",
+          "revealsSecret": "sensitive_swelling"
+        }
       ]
     },
     {
@@ -255,15 +895,68 @@
       "tier": "festive",
       "festive": true,
       "preferredMode": "incision",
-      "altModes": ["laser", "mask", "whiten", "lift"],
+      "altModes": [
+        "laser",
+        "mask",
+        "whiten",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 9500,
       "patience": 92,
-      "openingLine": { "byMode": { "lift": "โฮะ ๆ {self}แบกถุงของขวัญทั้งคืน แก้มห้อยตามถุงไปแล้ว{ka}หมอ ช่วยยกขึ้นให้ที!", "laser": "โฮะ ๆ {self}มุดปล่องไฟทั้งคืน เขม่าฝังเป็นจุดเต็มหน้าเลย{ka}หมอ ช่วยยิงให้ใสที!", "mask": "โฮะ ๆ {self}ตากลมหนาวบนเลื่อนทั้งคืน หน้าแห้งแตกหมดแล้ว{ka}หมอ ช่วยมาสก์ให้นุ่มที!", "whiten": "โฮะ ๆ เด็กทุกบ้านวางคุกกี้กับโกโก้ไว้ให้ {self}กินครบทุกบ้านเลย{ka}หมอ ช่วยฟอกฟันให้ที!" }, "default": "โฮะ ๆ {self}อดนอนส่งกล่องของขวัญทั้งคืน ใต้ตาห้อยหมดแล้ว{ka}หมอ ช่วยเก็บให้ดูสดใสที!" },
-      "secrets": ["high_budget", "hiding_from_partner"],
-      "look": { "gender": "m", "faceShape": "soft_round", "skinTone": "warm_fair", "skin": "#F7D9C4", "hairStyle": "fluffy_elder", "hairColor": "#EAE5DC", "hair": "#EAE5DC", "outfit": "santa_coat", "outfitColor": "#B5353E", "cheek": "#EC9B94", "brows": "thick", "facialMark": "beard_eyebags", "accessory": "santa_hat", "festiveProp": "santa_hat" },
+      "openingLine": {
+        "byMode": {
+          "lift": "โฮะ ๆ {self}แบกถุงของขวัญทั้งคืน แก้มห้อยตามถุงไปแล้ว{ka}หมอ ช่วยยกขึ้นให้ที!",
+          "laser": "โฮะ ๆ {self}มุดปล่องไฟทั้งคืน เขม่าฝังเป็นจุดเต็มหน้าเลย{ka}หมอ ช่วยยิงให้ใสที!",
+          "mask": "โฮะ ๆ {self}ตากลมหนาวบนเลื่อนทั้งคืน หน้าแห้งแตกหมดแล้ว{ka}หมอ ช่วยมาสก์ให้นุ่มที!",
+          "whiten": "โฮะ ๆ เด็กทุกบ้านวางคุกกี้กับโกโก้ไว้ให้ {self}กินครบทุกบ้านเลย{ka}หมอ ช่วยฟอกฟันให้ที!"
+        },
+        "default": "โฮะ ๆ {self}อดนอนส่งกล่องของขวัญทั้งคืน ใต้ตาห้อยหมดแล้ว{ka}หมอ ช่วยเก็บให้ดูสดใสที!"
+      },
+      "secrets": [
+        "high_budget",
+        "hiding_from_partner"
+      ],
+      "look": {
+        "gender": "m",
+        "faceShape": "soft_round",
+        "skinTone": "warm_fair",
+        "skin": "#F7D9C4",
+        "hairStyle": "fluffy_elder",
+        "hairColor": "#EAE5DC",
+        "hair": "#EAE5DC",
+        "outfit": "santa_coat",
+        "outfitColor": "#B5353E",
+        "cheek": "#EC9B94",
+        "brows": "thick",
+        "facialMark": "beard_eyebags",
+        "accessory": "santa_hat",
+        "festiveProp": "santa_hat"
+      },
       "clues": [
-        { "id": "cl_xmas2_1", "label": "ถุงกำมะหยี่สีแดงแน่นปึ้ก", "propType": "velvet_sack", "x": 204, "y": 212, "hint": "งบไม่อั้น แถมแจกทิปเทศกาลถ้างานออกมาเนียน", "spotReply": "โฮะ ๆ ถุงนี้มีทั้งของขวัญทั้งงบทำหน้า {self}ไม่อั้นเลย{ka}หมอ!", "unlockTopicId": "secret_budget_flex", "revealsSecret": "high_budget" },
-        { "id": "cl_xmas2_2", "label": "โพสต์อิท 'อย่าบอกป้าคลอส'", "propType": "sticky_note", "x": 92, "y": 216, "hint": "แอบคนที่บ้านมาทำหน้า ห้ามมีรอยพลาสเตอร์เด่นเกิน", "spotReply": "จุ๊ ๆ อย่าให้ป้าคลอสรู้เชียว เดี๋ยวโดนบ่นว่าแอบมาหล่อคนเดียว!", "unlockTopicId": "secret_hiding", "revealsSecret": "hiding_from_partner" }
+        {
+          "id": "cl_xmas2_1",
+          "label": "ถุงกำมะหยี่สีแดงแน่นปึ้ก",
+          "propType": "velvet_sack",
+          "x": 204,
+          "y": 212,
+          "hint": "งบไม่อั้น แถมแจกทิปเทศกาลถ้างานออกมาเนียน",
+          "spotReply": "โฮะ ๆ ถุงนี้มีทั้งของขวัญทั้งงบทำหน้า {self}ไม่อั้นเลย{ka}หมอ!",
+          "unlockTopicId": "secret_budget_flex",
+          "revealsSecret": "high_budget"
+        },
+        {
+          "id": "cl_xmas2_2",
+          "label": "โพสต์อิท 'อย่าบอกป้าคลอส'",
+          "propType": "sticky_note",
+          "x": 92,
+          "y": 216,
+          "hint": "แอบคนที่บ้านมาทำหน้า ห้ามมีรอยพลาสเตอร์เด่นเกิน",
+          "spotReply": "จุ๊ ๆ อย่าให้ป้าคลอสรู้เชียว เดี๋ยวโดนบ่นว่าแอบมาหล่อคนเดียว!",
+          "unlockTopicId": "secret_hiding",
+          "revealsSecret": "hiding_from_partner"
+        }
       ]
     },
     {
@@ -277,11 +970,50 @@
       "budget": 12800,
       "patience": 88,
       "openingLine": "คืนนี้มีไลฟ์แต่งชุดต้นคริสต์มาสฉลอง 25 ธ.ค. {ka} ขอทรงหน้าเป๊ะขึ้นกล้องแบบไม่ต้องพึ่งฟิลเตอร์!",
-      "secrets": ["influencer_leak", "urgent_tonight", "box_checker"],
-      "look": { "gender": "f", "faceShape": "oval", "skinTone": "warm_fair", "skin": "#F7D9C4", "hairStyle": "ponytail", "hairColor": "#345747", "hair": "#345747", "outfit": "festive_sweater", "outfitColor": "#3B7053", "cheek": "#F09B9C", "brows": "arch", "facialMark": "none", "accessory": "reindeer_headband", "festiveProp": "reindeer_headband" },
+      "secrets": [
+        "influencer_leak",
+        "urgent_tonight",
+        "box_checker"
+      ],
+      "look": {
+        "gender": "f",
+        "faceShape": "oval",
+        "skinTone": "warm_fair",
+        "skin": "#F7D9C4",
+        "hairStyle": "ponytail",
+        "hairColor": "#345747",
+        "hair": "#345747",
+        "outfit": "festive_sweater",
+        "outfitColor": "#3B7053",
+        "cheek": "#F09B9C",
+        "brows": "arch",
+        "facialMark": "none",
+        "accessory": "reindeer_headband",
+        "festiveProp": "reindeer_headband"
+      },
       "clues": [
-        { "id": "cl_xmas3_1", "label": "กิ๊บดาวไฟกระพริบ", "propType": "star_clip_prop", "x": 168, "y": 78, "hint": "ไลฟ์สดคืนนี้ รีบใช้หน้าและมีผู้ชมรอเพียบ!", "spotReply": "พร็อพไลฟ์คืนคริสต์มาส{ka}หมอ อีกไม่กี่ชั่วโมงต้องเปิดกล้องแล้ว!", "unlockTopicId": "secret_deadline", "revealsSecret": "urgent_tonight" },
-        { "id": "cl_xmas3_2", "label": "สคริปต์รีวิวคลินิกในมือถือ", "propType": "buzzing_phone", "x": 204, "y": 204, "hint": "ทั้งขอดูกล่องและพร้อมลงรีวิวทันทีหลังทำ!", "spotReply": "{self}เตรียมสคริปต์รีวิวไว้แล้ว{ka} ขอเช็กกล่องแท้ก่อนลงมือด้วย{naKa}!", "unlockTopicId": "secret_qr_scan", "revealsSecret": "box_checker" }
+        {
+          "id": "cl_xmas3_1",
+          "label": "กิ๊บดาวไฟกระพริบ",
+          "propType": "star_clip_prop",
+          "x": 168,
+          "y": 78,
+          "hint": "ไลฟ์สดคืนนี้ รีบใช้หน้าและมีผู้ชมรอเพียบ!",
+          "spotReply": "พร็อพไลฟ์คืนคริสต์มาส{ka}หมอ อีกไม่กี่ชั่วโมงต้องเปิดกล้องแล้ว!",
+          "unlockTopicId": "secret_deadline",
+          "revealsSecret": "urgent_tonight"
+        },
+        {
+          "id": "cl_xmas3_2",
+          "label": "สคริปต์รีวิวคลินิกในมือถือ",
+          "propType": "buzzing_phone",
+          "x": 204,
+          "y": 204,
+          "hint": "ทั้งขอดูกล่องและพร้อมลงรีวิวทันทีหลังทำ!",
+          "spotReply": "{self}เตรียมสคริปต์รีวิวไว้แล้ว{ka} ขอเช็กกล่องแท้ก่อนลงมือด้วย{naKa}!",
+          "unlockTopicId": "secret_qr_scan",
+          "revealsSecret": "box_checker"
+        }
       ]
     },
     {
@@ -293,16 +1025,79 @@
       "tier": "normal",
       "festive": false,
       "preferredMode": "inject",
-      "altModes": ["laser", "mask", "whiten", "lift"],
+      "altModes": [
+        "laser",
+        "mask",
+        "whiten",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 3400,
       "patience": 96,
-      "voice": { "self": "ป้า", "ka": "จ้า", "kha": "จ๊ะ", "naKa": "นะจ๊ะ", "doc": "หมอจ๋า", "exclaimKa": "จ้า!" },
-      "openingLine": { "byMode": { "laser": "ยืนหน้าเตาไก่ย่างมาสิบปี หน้า{self}จะสุกก่อนไก่แล้ว{ka} ยิงให้ใสที", "mask": "พริกกระเด็นใส่หน้าทุกวัน ขอมาสก์เย็น ๆ ที{ka} มีแถมแตงกวาไหม", "whiten": "ชิมปูปลาร้าทุกครก ฟันเริ่มสีเดียวกับน้ำปลาแล้ว{ka} ฟอกให้ที", "lift": "ตำวันละสองร้อยครก แก้มสั่นจนห้อยหมดแล้ว{ka} ยกขึ้นให้ที" }, "default": ["{doc} ขอหน้าเด็กแบบเผ็ดน้อย แต่ส่วนลดขอเผ็ดมาก", "ทำหน้าเท่าไร{kha} บอกราคามาก่อน เดี๋ยว{self}ต่อเอง"] },
-      "secrets": ["tight_budget", "influencer_leak"],
-      "look": { "gender": "f", "faceShape": "soft_round", "skinTone": "honey", "skin": "#DDA982", "hairStyle": "bun", "hairColor": "#2B2A29", "hair": "#2B2A29", "outfit": "crew", "outfitColor": "#C8644B", "cheek": "#D98A72", "brows": "thick", "facialMark": "mole", "accessory": "hairclip", "festiveProp": null },
+      "voice": {
+        "self": "ป้า",
+        "ka": "จ้า",
+        "kha": "จ๊ะ",
+        "naKa": "นะจ๊ะ",
+        "doc": "หมอจ๋า",
+        "exclaimKa": "จ้า!"
+      },
+      "openingLine": {
+        "byMode": {
+          "laser": "ยืนหน้าเตาไก่ย่างมาสิบปี หน้า{self}จะสุกก่อนไก่แล้ว{ka} ยิงให้ใสที",
+          "mask": "พริกกระเด็นใส่หน้าทุกวัน ขอมาสก์เย็น ๆ ที{ka} มีแถมแตงกวาไหม",
+          "whiten": "ชิมปูปลาร้าทุกครก ฟันเริ่มสีเดียวกับน้ำปลาแล้ว{ka} ฟอกให้ที",
+          "lift": "ตำวันละสองร้อยครก แก้มสั่นจนห้อยหมดแล้ว{ka} ยกขึ้นให้ที"
+        },
+        "default": [
+          "{doc} ขอหน้าเด็กแบบเผ็ดน้อย แต่ส่วนลดขอเผ็ดมาก",
+          "ทำหน้าเท่าไร{kha} บอกราคามาก่อน เดี๋ยว{self}ต่อเอง"
+        ]
+      },
+      "secrets": [
+        "tight_budget",
+        "influencer_leak"
+      ],
+      "look": {
+        "gender": "f",
+        "faceShape": "soft_round",
+        "skinTone": "honey",
+        "skin": "#DDA982",
+        "hairStyle": "bun",
+        "hairColor": "#2B2A29",
+        "hair": "#2B2A29",
+        "outfit": "crew",
+        "outfitColor": "#C8644B",
+        "cheek": "#D98A72",
+        "brows": "thick",
+        "facialMark": "mole",
+        "accessory": "hairclip",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_somtum_auntie_1", "label": "กระเป๋าตังค์มีแต่แบงก์ยี่สิบ", "propType": "tiny_wallet", "x": 204, "y": 206, "hint": "งบไม่เยอะ และต่อราคาเก่งมาก", "spotReply": "แบงก์ย่อยทั้งนั้น{ka} ลดให้เหลือเลขกลม ๆ เถอะ {self}ขี้เกียจนับ", "unlockTopicId": "secret_budget_flex", "revealsSecret": "tight_budget" },
-        { "id": "cl_somtum_auntie_2", "label": "มือถือเด้งกลุ่ม 'แม่ค้าทั้งซอย'", "propType": "buzzing_phone", "x": 92, "y": 218, "hint": "ข่าวจากปากป้าไปถึงท้ายซอยก่อนลูกค้าคนถัดไป", "spotReply": "{self}ไม่ใช่คนขี้เม้า{naKa} แค่เล่าให้ทุกคนฟังเฉย ๆ", "unlockTopicId": "secret_social", "revealsSecret": "influencer_leak" }
+        {
+          "id": "cl_somtum_auntie_1",
+          "label": "กระเป๋าตังค์มีแต่แบงก์ยี่สิบ",
+          "propType": "tiny_wallet",
+          "x": 204,
+          "y": 206,
+          "hint": "งบไม่เยอะ และต่อราคาเก่งมาก",
+          "spotReply": "แบงก์ย่อยทั้งนั้น{ka} ลดให้เหลือเลขกลม ๆ เถอะ {self}ขี้เกียจนับ",
+          "unlockTopicId": "secret_budget_flex",
+          "revealsSecret": "tight_budget"
+        },
+        {
+          "id": "cl_somtum_auntie_2",
+          "label": "มือถือเด้งกลุ่ม 'แม่ค้าทั้งซอย'",
+          "propType": "buzzing_phone",
+          "x": 92,
+          "y": 218,
+          "hint": "ข่าวจากปากป้าไปถึงท้ายซอยก่อนลูกค้าคนถัดไป",
+          "spotReply": "{self}ไม่ใช่คนขี้เม้า{naKa} แค่เล่าให้ทุกคนฟังเฉย ๆ",
+          "unlockTopicId": "secret_social",
+          "revealsSecret": "influencer_leak"
+        }
       ]
     },
     {
@@ -314,16 +1109,74 @@
       "tier": "normal",
       "festive": false,
       "preferredMode": "inject",
-      "altModes": ["laser", "mask", "whiten", "lift"],
+      "altModes": [
+        "laser",
+        "mask",
+        "whiten",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 3000,
       "patience": 72,
-      "voice": { "self": "พี่" },
-      "openingLine": { "byMode": { "laser": "ถอดหมวกกันน็อกแล้วคนนึกว่ายังใส่อยู่{ka}หมอ หน้า{self}มันสองสี ยิงให้เหลือสีเดียวที", "mask": "กินฝุ่นมาทั้งวันจนไม่ต้องกินข้าวเที่ยงแล้ว{ka}หมอ มาสก์ให้หน้าหายสากที", "whiten": "ขี่ไปยิ้มไป ฟันรับฝุ่นเต็ม ๆ {ka}หมอ ฟอกให้ขาวกว่าไฟหน้ารถที", "lift": "ลมตีหน้าทุกวัน แก้มปลิวไปอยู่ข้างหูแล้ว{ka}หมอ ดึงกลับเข้าที่ที" }, "default": ["จอดรถไว้หน้าร้าน{ka}หมอ ขอหน้าหล่อแบบไม่ต้องดับเครื่อง", "{self}รู้ทางลัดทั้งเมือง เหลือทางลัดไปหน้าหล่อนี่แหละ{ka}หมอ"] },
-      "secrets": ["urgent_tonight", "tight_budget"],
-      "look": { "gender": "m", "faceShape": "soft_square", "skinTone": "warm_tan", "skin": "#CFA07B", "hairStyle": "short_male", "hairColor": "#242126", "hair": "#242126", "outfit": "crew", "outfitColor": "#E07A3F", "cheek": "#C97E62", "brows": "thick", "facialMark": "mustache", "accessory": "none", "festiveProp": null },
+      "voice": {
+        "self": "พี่"
+      },
+      "openingLine": {
+        "byMode": {
+          "laser": "ถอดหมวกกันน็อกแล้วคนนึกว่ายังใส่อยู่{ka}หมอ หน้า{self}มันสองสี ยิงให้เหลือสีเดียวที",
+          "mask": "กินฝุ่นมาทั้งวันจนไม่ต้องกินข้าวเที่ยงแล้ว{ka}หมอ มาสก์ให้หน้าหายสากที",
+          "whiten": "ขี่ไปยิ้มไป ฟันรับฝุ่นเต็ม ๆ {ka}หมอ ฟอกให้ขาวกว่าไฟหน้ารถที",
+          "lift": "ลมตีหน้าทุกวัน แก้มปลิวไปอยู่ข้างหูแล้ว{ka}หมอ ดึงกลับเข้าที่ที"
+        },
+        "default": [
+          "จอดรถไว้หน้าร้าน{ka}หมอ ขอหน้าหล่อแบบไม่ต้องดับเครื่อง",
+          "{self}รู้ทางลัดทั้งเมือง เหลือทางลัดไปหน้าหล่อนี่แหละ{ka}หมอ"
+        ]
+      },
+      "secrets": [
+        "urgent_tonight",
+        "tight_budget"
+      ],
+      "look": {
+        "gender": "m",
+        "faceShape": "soft_square",
+        "skinTone": "warm_tan",
+        "skin": "#CFA07B",
+        "hairStyle": "short_male",
+        "hairColor": "#242126",
+        "hair": "#242126",
+        "outfit": "crew",
+        "outfitColor": "#E07A3F",
+        "cheek": "#C97E62",
+        "brows": "thick",
+        "facialMark": "mustache",
+        "accessory": "none",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_helmet_win_1", "label": "มือถือขึ้น 'ผู้โดยสารรอ 4 นาที'", "propType": "buzzing_phone", "x": 204, "y": 206, "hint": "มีคนรออยู่ อย่าคุยนาน", "spotReply": "อ๋อ ผู้โดยสาร{ka}หมอ {self}บอกเขาไปแล้วว่ารถติด ติดอยู่หน้าโต๊ะหมอนี่แหละ", "unlockTopicId": "secret_deadline", "revealsSecret": "urgent_tonight" },
-        { "id": "cl_helmet_win_2", "label": "คูปองส่วนลดพับสี่ทบ", "propType": "discount_coupon", "x": 92, "y": 218, "hint": "งบจำกัด เสนอคอร์สเบา ๆ จะปิดง่าย", "spotReply": "คูปองร้านเก่า{ka}หมอ เขาปิดไปแล้ว {self}เลยเอามาใช้ร้านนี้แทน", "unlockTopicId": "secret_budget_flex", "revealsSecret": "tight_budget" }
+        {
+          "id": "cl_helmet_win_1",
+          "label": "มือถือขึ้น 'ผู้โดยสารรอ 4 นาที'",
+          "propType": "buzzing_phone",
+          "x": 204,
+          "y": 206,
+          "hint": "มีคนรออยู่ อย่าคุยนาน",
+          "spotReply": "อ๋อ ผู้โดยสาร{ka}หมอ {self}บอกเขาไปแล้วว่ารถติด ติดอยู่หน้าโต๊ะหมอนี่แหละ",
+          "unlockTopicId": "secret_deadline",
+          "revealsSecret": "urgent_tonight"
+        },
+        {
+          "id": "cl_helmet_win_2",
+          "label": "คูปองส่วนลดพับสี่ทบ",
+          "propType": "discount_coupon",
+          "x": 92,
+          "y": 218,
+          "hint": "งบจำกัด เสนอคอร์สเบา ๆ จะปิดง่าย",
+          "spotReply": "คูปองร้านเก่า{ka}หมอ เขาปิดไปแล้ว {self}เลยเอามาใช้ร้านนี้แทน",
+          "unlockTopicId": "secret_budget_flex",
+          "revealsSecret": "tight_budget"
+        }
       ]
     },
     {
@@ -335,16 +1188,74 @@
       "tier": "normal",
       "festive": false,
       "preferredMode": "incision",
-      "altModes": ["laser", "mask", "whiten", "lift"],
+      "altModes": [
+        "laser",
+        "mask",
+        "whiten",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 5800,
       "patience": 70,
-      "voice": { "self": "ครู" },
-      "openingLine": { "byMode": { "laser": "เด็กนับจุดบนหน้า{self}แทนฟังหน้าเสาธง ลบให้หมด{naKa} จะได้ไม่มีอะไรให้นับ", "mask": "เป่านกหวีดกลางแดดทุกเช้า หน้าแห้งกว่าสนามบอลแล้ว{ka} มาสก์ให้ชุ่มหน่อย", "whiten": "{self}ไม่ได้ยิ้มที่โรงเรียนมาสามปี ฟอกให้ขาว{naKa} เด็กจะได้ตกใจเพราะเรื่องดี ๆ บ้าง", "lift": "มุมปาก{self}ตกพร้อมเกรดเฉลี่ยทั้งห้องแล้ว{ka} ยกอย่างแรกให้ก่อน" }, "default": ["สวัสดี{ka} นั่งหลังตรงด้วยหมอ {self}มาทำหน้าให้ดูใจดี ไม่ได้มาใจดี", "เด็กบอกว่าหน้า{self}ดุ {self}เลยสั่งให้ไปคัดคำว่าไม่ดุมาห้าสิบจบ ขอหน้าใจดีหน่อย{ka}"] },
-      "secrets": ["box_checker", "repeat_fixer"],
-      "look": { "gender": "f", "faceShape": "oval", "skinTone": "warm_fair", "skin": "#F7D9C4", "hairStyle": "bun", "hairColor": "#323338", "hair": "#323338", "outfit": "shirt", "outfitColor": "#5F7487", "cheek": "#DE9C8C", "brows": "flat", "facialMark": "none", "accessory": "glasses", "festiveProp": null },
+      "voice": {
+        "self": "ครู"
+      },
+      "openingLine": {
+        "byMode": {
+          "laser": "เด็กนับจุดบนหน้า{self}แทนฟังหน้าเสาธง ลบให้หมด{naKa} จะได้ไม่มีอะไรให้นับ",
+          "mask": "เป่านกหวีดกลางแดดทุกเช้า หน้าแห้งกว่าสนามบอลแล้ว{ka} มาสก์ให้ชุ่มหน่อย",
+          "whiten": "{self}ไม่ได้ยิ้มที่โรงเรียนมาสามปี ฟอกให้ขาว{naKa} เด็กจะได้ตกใจเพราะเรื่องดี ๆ บ้าง",
+          "lift": "มุมปาก{self}ตกพร้อมเกรดเฉลี่ยทั้งห้องแล้ว{ka} ยกอย่างแรกให้ก่อน"
+        },
+        "default": [
+          "สวัสดี{ka} นั่งหลังตรงด้วยหมอ {self}มาทำหน้าให้ดูใจดี ไม่ได้มาใจดี",
+          "เด็กบอกว่าหน้า{self}ดุ {self}เลยสั่งให้ไปคัดคำว่าไม่ดุมาห้าสิบจบ ขอหน้าใจดีหน่อย{ka}"
+        ]
+      },
+      "secrets": [
+        "box_checker",
+        "repeat_fixer"
+      ],
+      "look": {
+        "gender": "f",
+        "faceShape": "oval",
+        "skinTone": "warm_fair",
+        "skin": "#F7D9C4",
+        "hairStyle": "bun",
+        "hairColor": "#323338",
+        "hair": "#323338",
+        "outfit": "shirt",
+        "outfitColor": "#5F7487",
+        "cheek": "#DE9C8C",
+        "brows": "flat",
+        "facialMark": "none",
+        "accessory": "glasses",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_strict_teacher_1", "label": "สมุดจดความประพฤติ", "propType": "fda_notebook", "x": 204, "y": 206, "hint": "ตรวจละเอียดทุกอย่าง อย่าแอบสับของ", "spotReply": "เล่มนี้จดชื่อเด็ก{ka} แต่หน้าสุดท้ายว่างอยู่ ขอดูกล่องยาก่อนว่าจะต้องจดชื่อหมอไหม", "unlockTopicId": "secret_qr_scan", "revealsSecret": "box_checker" },
-        { "id": "cl_strict_teacher_2", "label": "กระจกพับส่องมุมปาก", "propType": "compact_mirror", "x": 92, "y": 218, "hint": "เคยทำมาแล้ว ต้องเบามือเป็นพิเศษ", "spotReply": "ที่เก่าทำ{self}ยิ้มค้างไปทั้งสัปดาห์{ka} เด็กทั้งห้องไม่มีใครกล้าหายใจ", "unlockTopicId": "secret_history", "revealsSecret": "repeat_fixer" }
+        {
+          "id": "cl_strict_teacher_1",
+          "label": "สมุดจดความประพฤติ",
+          "propType": "fda_notebook",
+          "x": 204,
+          "y": 206,
+          "hint": "ตรวจละเอียดทุกอย่าง อย่าแอบสับของ",
+          "spotReply": "เล่มนี้จดชื่อเด็ก{ka} แต่หน้าสุดท้ายว่างอยู่ ขอดูกล่องยาก่อนว่าจะต้องจดชื่อหมอไหม",
+          "unlockTopicId": "secret_qr_scan",
+          "revealsSecret": "box_checker"
+        },
+        {
+          "id": "cl_strict_teacher_2",
+          "label": "กระจกพับส่องมุมปาก",
+          "propType": "compact_mirror",
+          "x": 92,
+          "y": 218,
+          "hint": "เคยทำมาแล้ว ต้องเบามือเป็นพิเศษ",
+          "spotReply": "ที่เก่าทำ{self}ยิ้มค้างไปทั้งสัปดาห์{ka} เด็กทั้งห้องไม่มีใครกล้าหายใจ",
+          "unlockTopicId": "secret_history",
+          "revealsSecret": "repeat_fixer"
+        }
       ]
     },
     {
@@ -356,15 +1267,71 @@
       "tier": "normal",
       "festive": false,
       "preferredMode": "surgery",
-      "altModes": ["laser", "mask", "whiten", "lift"],
+      "altModes": [
+        "laser",
+        "mask",
+        "whiten",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 8800,
       "patience": 86,
-      "openingLine": { "byMode": { "laser": "น้องสาวชอบบอกว่าจุดบนหน้า{self}ไว้แยกแฝด ยิงออกเลย{ka} ให้คนแยกจากความสวยแทน", "mask": "น้องแอบใช้มาสก์{self}หมดกระปุกแล้วหน้าใสกว่า {self}มาทวงความใสคืน{ka}", "whiten": "รูปคู่ล่าสุดน้องยิ้มขาวกว่า{self}หนึ่งเฉด นอนไม่หลับเลย{ka}หมอ ขอสองเฉด", "lift": "{self}เกิดก่อนเจ็ดนาที หน้าก็เลยหย่อนก่อนเจ็ดนาที{ka}หมอ เอาคืนมาให้หน่อย" }, "default": ["เบื่อโดนทักผิดคน{ka}หมอ ขอหน้าไม่เหมือนน้องสาว แต่ต้องสวยกว่าน้องสาว", "ถ้ามีคนหน้าเหมือน{self}มาขอทำตาม ช่วยบอกว่าร้านปิดแล้ว{naKa}หมอ"] },
-      "secrets": ["repeat_fixer", "high_budget"],
-      "look": { "gender": "f", "faceShape": "slim_v", "skinTone": "fair_pink", "skin": "#FDE4D4", "hairStyle": "bob", "hairColor": "#3A2A24", "hair": "#3A2A24", "outfit": "blazer", "outfitColor": "#3F6F73", "cheek": "#F2A5A5", "brows": "arch", "facialMark": "mole", "accessory": "pearl", "festiveProp": null },
+      "openingLine": {
+        "byMode": {
+          "laser": "น้องสาวชอบบอกว่าจุดบนหน้า{self}ไว้แยกแฝด ยิงออกเลย{ka} ให้คนแยกจากความสวยแทน",
+          "mask": "น้องแอบใช้มาสก์{self}หมดกระปุกแล้วหน้าใสกว่า {self}มาทวงความใสคืน{ka}",
+          "whiten": "รูปคู่ล่าสุดน้องยิ้มขาวกว่า{self}หนึ่งเฉด นอนไม่หลับเลย{ka}หมอ ขอสองเฉด",
+          "lift": "{self}เกิดก่อนเจ็ดนาที หน้าก็เลยหย่อนก่อนเจ็ดนาที{ka}หมอ เอาคืนมาให้หน่อย"
+        },
+        "default": [
+          "เบื่อโดนทักผิดคน{ka}หมอ ขอหน้าไม่เหมือนน้องสาว แต่ต้องสวยกว่าน้องสาว",
+          "ถ้ามีคนหน้าเหมือน{self}มาขอทำตาม ช่วยบอกว่าร้านปิดแล้ว{naKa}หมอ"
+        ]
+      },
+      "secrets": [
+        "repeat_fixer",
+        "high_budget"
+      ],
+      "look": {
+        "gender": "f",
+        "faceShape": "slim_v",
+        "skinTone": "fair_pink",
+        "skin": "#FDE4D4",
+        "hairStyle": "bob",
+        "hairColor": "#3A2A24",
+        "hair": "#3A2A24",
+        "outfit": "blazer",
+        "outfitColor": "#3F6F73",
+        "cheek": "#F2A5A5",
+        "brows": "arch",
+        "facialMark": "mole",
+        "accessory": "pearl",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_twin_older_1", "label": "แฟ้มรูปคู่ที่ขีดหน้าน้องออก", "propType": "resume_folder", "x": 204, "y": 206, "hint": "เคยทำมาแล้วหลายที่ เพราะน้องตามไปทำทุกที่", "spotReply": "ทำมาสามร้านแล้ว{ka} ออกจากร้านทีไร น้องยืนต่อคิวอยู่ทุกที", "unlockTopicId": "secret_history", "revealsSecret": "repeat_fixer" },
-        { "id": "cl_twin_older_2", "label": "บัตรเครดิตแปะชื่อ 'ของพี่ ห้ามยืม'", "propType": "platinum_card", "x": 92, "y": 218, "hint": "งบหนา พร้อมจ่ายเพื่อเอาชนะน้อง", "spotReply": "รูดเต็มที่เลย{ka}หมอ ขอใบเสร็จตัวใหญ่ ๆ จะเอาไปแปะตู้เย็นให้น้องเห็น", "unlockTopicId": "secret_budget_flex", "revealsSecret": "high_budget" }
+        {
+          "id": "cl_twin_older_1",
+          "label": "แฟ้มรูปคู่ที่ขีดหน้าน้องออก",
+          "propType": "resume_folder",
+          "x": 204,
+          "y": 206,
+          "hint": "เคยทำมาแล้วหลายที่ เพราะน้องตามไปทำทุกที่",
+          "spotReply": "ทำมาสามร้านแล้ว{ka} ออกจากร้านทีไร น้องยืนต่อคิวอยู่ทุกที",
+          "unlockTopicId": "secret_history",
+          "revealsSecret": "repeat_fixer"
+        },
+        {
+          "id": "cl_twin_older_2",
+          "label": "บัตรเครดิตแปะชื่อ 'ของพี่ ห้ามยืม'",
+          "propType": "platinum_card",
+          "x": 92,
+          "y": 218,
+          "hint": "งบหนา พร้อมจ่ายเพื่อเอาชนะน้อง",
+          "spotReply": "รูดเต็มที่เลย{ka}หมอ ขอใบเสร็จตัวใหญ่ ๆ จะเอาไปแปะตู้เย็นให้น้องเห็น",
+          "unlockTopicId": "secret_budget_flex",
+          "revealsSecret": "high_budget"
+        }
       ]
     },
     {
@@ -376,15 +1343,71 @@
       "tier": "normal",
       "festive": false,
       "preferredMode": "surgery",
-      "altModes": ["laser", "mask", "whiten", "lift"],
+      "altModes": [
+        "laser",
+        "mask",
+        "whiten",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 5000,
       "patience": 98,
-      "openingLine": { "byMode": { "laser": "พี่สาวหน้าใสขึ้นแล้วไม่ยอมบอกร้าน {self}ตามกลิ่นมาจนเจอ{ka}หมอ ยิงให้ใสเท่ากันที", "mask": "{self}ใช้มาสก์พี่หมดกระปุกแล้ว{ka} เลยต้องมาพึ่งหมอต่อ", "whiten": "ขอฟันขาวเท่าพี่สาว{ka}หมอ เวลาเถียงกันหน้ากระจกจะได้ไม่งงว่าใครเป็นใคร", "lift": "พี่ยกหน้าแล้ว{self}โดนทักว่าเป็นพี่ แบบนี้ยอมไม่ได้{ka}หมอ ยกด้วยคน" }, "default": ["พี่สาว{self}ทำอะไรไป ขอแบบนั้นเลย{ka}หมอ แต่คิดราคาน้อง{naKa}", "เคยเห็นคนหน้าเหมือน{self}แต่ดูหงุดหงิดกว่าไหม{kha} เอาแบบนั้น ไม่เอาหงุดหงิด"] },
-      "secrets": ["influencer_leak", "tight_budget"],
-      "look": { "gender": "f", "faceShape": "slim_v", "skinTone": "fair_pink", "skin": "#FDE4D4", "hairStyle": "ponytail", "hairColor": "#3A2A24", "hair": "#3A2A24", "outfit": "knit", "outfitColor": "#E59A8C", "cheek": "#F2A5A5", "brows": "arch", "facialMark": "none", "accessory": "hairclip", "festiveProp": null },
+      "openingLine": {
+        "byMode": {
+          "laser": "พี่สาวหน้าใสขึ้นแล้วไม่ยอมบอกร้าน {self}ตามกลิ่นมาจนเจอ{ka}หมอ ยิงให้ใสเท่ากันที",
+          "mask": "{self}ใช้มาสก์พี่หมดกระปุกแล้ว{ka} เลยต้องมาพึ่งหมอต่อ",
+          "whiten": "ขอฟันขาวเท่าพี่สาว{ka}หมอ เวลาเถียงกันหน้ากระจกจะได้ไม่งงว่าใครเป็นใคร",
+          "lift": "พี่ยกหน้าแล้ว{self}โดนทักว่าเป็นพี่ แบบนี้ยอมไม่ได้{ka}หมอ ยกด้วยคน"
+        },
+        "default": [
+          "พี่สาว{self}ทำอะไรไป ขอแบบนั้นเลย{ka}หมอ แต่คิดราคาน้อง{naKa}",
+          "เคยเห็นคนหน้าเหมือน{self}แต่ดูหงุดหงิดกว่าไหม{kha} เอาแบบนั้น ไม่เอาหงุดหงิด"
+        ]
+      },
+      "secrets": [
+        "influencer_leak",
+        "tight_budget"
+      ],
+      "look": {
+        "gender": "f",
+        "faceShape": "slim_v",
+        "skinTone": "fair_pink",
+        "skin": "#FDE4D4",
+        "hairStyle": "ponytail",
+        "hairColor": "#3A2A24",
+        "hair": "#3A2A24",
+        "outfit": "knit",
+        "outfitColor": "#E59A8C",
+        "cheek": "#F2A5A5",
+        "brows": "arch",
+        "facialMark": "none",
+        "accessory": "hairclip",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_twin_younger_1", "label": "มือถือเปิดโปรไฟล์พี่สาวค้างไว้", "propType": "qr_phone", "x": 204, "y": 206, "hint": "เตรียมลงรูปเทียบพี่ทันทีที่ทำเสร็จ", "spotReply": "ส่องไว้เป็นแบบ{ka} เสร็จแล้วจะลงรูปคู่ ให้คนโหวตว่าใครปังกว่า", "unlockTopicId": "secret_social", "revealsSecret": "influencer_leak" },
-        { "id": "cl_twin_younger_2", "label": "บัตรส่วนลดชื่อพี่สาว", "propType": "discount_coupon", "x": 92, "y": 218, "hint": "งบจำกัด แถมบัตรก็ไม่ใช่ของตัวเอง", "spotReply": "ชื่อไม่ตรงแต่หน้าตรง{naKa}หมอ ใช้ได้ไหม", "unlockTopicId": "secret_budget_flex", "revealsSecret": "tight_budget" }
+        {
+          "id": "cl_twin_younger_1",
+          "label": "มือถือเปิดโปรไฟล์พี่สาวค้างไว้",
+          "propType": "qr_phone",
+          "x": 204,
+          "y": 206,
+          "hint": "เตรียมลงรูปเทียบพี่ทันทีที่ทำเสร็จ",
+          "spotReply": "ส่องไว้เป็นแบบ{ka} เสร็จแล้วจะลงรูปคู่ ให้คนโหวตว่าใครปังกว่า",
+          "unlockTopicId": "secret_social",
+          "revealsSecret": "influencer_leak"
+        },
+        {
+          "id": "cl_twin_younger_2",
+          "label": "บัตรส่วนลดชื่อพี่สาว",
+          "propType": "discount_coupon",
+          "x": 92,
+          "y": 218,
+          "hint": "งบจำกัด แถมบัตรก็ไม่ใช่ของตัวเอง",
+          "spotReply": "ชื่อไม่ตรงแต่หน้าตรง{naKa}หมอ ใช้ได้ไหม",
+          "unlockTopicId": "secret_budget_flex",
+          "revealsSecret": "tight_budget"
+        }
       ]
     },
     {
@@ -396,16 +1419,81 @@
       "tier": "normal",
       "festive": false,
       "preferredMode": "whiten",
-      "altModes": ["laser", "mask", "lift"],
+      "altModes": [
+        "laser",
+        "mask",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 9000,
       "patience": 100,
-      "voice": { "self": "ยาย", "ka": "จ้ะ", "kha": "จ๊ะ", "naKa": "นะจ๊ะ", "doc": "คุณหมอจ๋า", "exclaimKa": "จ้ะ!" },
-      "openingLine": { "byMode": { "whiten": ["ฟอกฟันใช่ไหม{kha} เดี๋ยว{self}ถอดวางไว้ให้ แล้วบ่าย ๆ มารับ", "ฟอกให้ขาววิ้งเลย{ka}หมอ ตาเขาหูไม่ดี {self}เลยต้องยิ้มให้เสียงดัง"], "laser": "จุดบนหน้า{self}อายุมากกว่าหมออีก{ka} กล่าวลามันดี ๆ แล้วค่อยยิง{naKa}", "mask": "{self}พอกหน้าด้วยขมิ้นมาหกสิบปี วันนี้ขอลองของแพงบ้าง{ka}หมอ", "lift": "หน้า{self}ไม่ได้หย่อน{naKa}หมอ แค่ลงมาดูหลาน ยกกลับขึ้นไปที" }, "default": ["ขอหน้าอายุสี่สิบ{ka}หมอ ถ้าไม่ไหวเอาหกสิบก็ได้ {self}ไม่โลภ", "เพื่อนรุ่นเดียวกันเหลืออยู่สามคน {self}ขอสวยสุดในกลุ่ม{ka}หมอ"] },
-      "secrets": ["hiding_from_partner", "high_budget"],
-      "look": { "gender": "f", "faceShape": "soft_round", "skinTone": "golden", "skin": "#EBC09D", "hairStyle": "bun", "hairColor": "#C8C9CC", "hair": "#C8C9CC", "outfit": "knit", "outfitColor": "#8D6A8E", "cheek": "#E09C8E", "brows": "soft", "facialMark": "none", "accessory": "pearl", "festiveProp": null },
+      "voice": {
+        "self": "ยาย",
+        "ka": "จ้ะ",
+        "kha": "จ๊ะ",
+        "naKa": "นะจ๊ะ",
+        "doc": "คุณหมอจ๋า",
+        "exclaimKa": "จ้ะ!"
+      },
+      "openingLine": {
+        "byMode": {
+          "whiten": [
+            "ฟอกฟันใช่ไหม{kha} เดี๋ยว{self}ถอดวางไว้ให้ แล้วบ่าย ๆ มารับ",
+            "ฟอกให้ขาววิ้งเลย{ka}หมอ ตาเขาหูไม่ดี {self}เลยต้องยิ้มให้เสียงดัง"
+          ],
+          "laser": "จุดบนหน้า{self}อายุมากกว่าหมออีก{ka} กล่าวลามันดี ๆ แล้วค่อยยิง{naKa}",
+          "mask": "{self}พอกหน้าด้วยขมิ้นมาหกสิบปี วันนี้ขอลองของแพงบ้าง{ka}หมอ",
+          "lift": "หน้า{self}ไม่ได้หย่อน{naKa}หมอ แค่ลงมาดูหลาน ยกกลับขึ้นไปที"
+        },
+        "default": [
+          "ขอหน้าอายุสี่สิบ{ka}หมอ ถ้าไม่ไหวเอาหกสิบก็ได้ {self}ไม่โลภ",
+          "เพื่อนรุ่นเดียวกันเหลืออยู่สามคน {self}ขอสวยสุดในกลุ่ม{ka}หมอ"
+        ]
+      },
+      "secrets": [
+        "hiding_from_partner",
+        "high_budget"
+      ],
+      "look": {
+        "gender": "f",
+        "faceShape": "soft_round",
+        "skinTone": "golden",
+        "skin": "#EBC09D",
+        "hairStyle": "bun",
+        "hairColor": "#C8C9CC",
+        "hair": "#C8C9CC",
+        "outfit": "knit",
+        "outfitColor": "#8D6A8E",
+        "cheek": "#E09C8E",
+        "brows": "soft",
+        "facialMark": "none",
+        "accessory": "pearl",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_grandma_fake_temple_1", "label": "โพสต์อิท 'บอกตาว่าไปวัด'", "propType": "sticky_note", "x": 204, "y": 206, "hint": "แอบสามีมาทำ ห้ามมีรอยเด่นกลับบ้าน", "spotReply": "ชู่ว์ ตาเขานึกว่า{self}ไปวัด{ka} ถ้าสวยเกินไปเดี๋ยวบอกว่าหลวงพ่อท่านให้พรแรง", "unlockTopicId": "secret_hiding", "revealsSecret": "hiding_from_partner" },
-        { "id": "cl_grandma_fake_temple_2", "label": "ถุงผ้ากำมะหยี่ตุงผิดปกติ", "propType": "velvet_sack", "x": 92, "y": 218, "hint": "เงินเก็บเยอะกว่าที่ลูกหลานคิด", "spotReply": "เงินเก็บ{self}เอง{ka} ลูกหลานนึกว่าเป็นถุงยาหม่อง อย่าไปบอกเขา{naKa}", "unlockTopicId": "secret_budget_flex", "revealsSecret": "high_budget" }
+        {
+          "id": "cl_grandma_fake_temple_1",
+          "label": "โพสต์อิท 'บอกตาว่าไปวัด'",
+          "propType": "sticky_note",
+          "x": 204,
+          "y": 206,
+          "hint": "แอบสามีมาทำ ห้ามมีรอยเด่นกลับบ้าน",
+          "spotReply": "ชู่ว์ ตาเขานึกว่า{self}ไปวัด{ka} ถ้าสวยเกินไปเดี๋ยวบอกว่าหลวงพ่อท่านให้พรแรง",
+          "unlockTopicId": "secret_hiding",
+          "revealsSecret": "hiding_from_partner"
+        },
+        {
+          "id": "cl_grandma_fake_temple_2",
+          "label": "ถุงผ้ากำมะหยี่ตุงผิดปกติ",
+          "propType": "velvet_sack",
+          "x": 92,
+          "y": 218,
+          "hint": "เงินเก็บเยอะกว่าที่ลูกหลานคิด",
+          "spotReply": "เงินเก็บ{self}เอง{ka} ลูกหลานนึกว่าเป็นถุงยาหม่อง อย่าไปบอกเขา{naKa}",
+          "unlockTopicId": "secret_budget_flex",
+          "revealsSecret": "high_budget"
+        }
       ]
     },
     {
@@ -417,15 +1505,71 @@
       "tier": "normal",
       "festive": false,
       "preferredMode": "inject",
-      "altModes": ["laser", "mask", "whiten", "lift"],
+      "altModes": [
+        "laser",
+        "mask",
+        "whiten",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 5600,
       "patience": 82,
-      "openingLine": { "byMode": { "laser": "แสงมันดังไหม{kha}หมอ {self}ไม่กลัวคนเมา แต่กลัวเสียงติ๊ด ๆ", "mask": "มาสก์ใช่ไหม{kha} ไม่มีอะไรแหลมใช่ไหม{kha} งั้น{self}กล้าหาญมาก{ka}หมอ", "whiten": "{self}ยิ้มทีไรคนเตรียมจ่ายค่าเข้าสองรอบ ขอฟันขาวให้ดูเป็นมิตรหน่อย{ka}หมอ", "lift": "ทำหน้าดุหกคืนต่อสัปดาห์ คิ้วตกมาถึงแก้มแล้ว{ka}หมอ ยกเบา ๆ นะ {self}ขอหลับตา" }, "default": ["หมอ เจ็บไหม{kha} {self}ถามให้เพื่อน เพื่อนชื่อยักษ์เหมือนกัน", "ลูกค้าผับกลัวหน้า{self}{ka}หมอ ขอหน้าอ่อนโยนขึ้น แล้วขอจับมือใครสักคนตอนทำด้วย"] },
-      "secrets": ["sensitive_swelling", "repeat_fixer"],
-      "look": { "gender": "m", "faceShape": "soft_square", "skinTone": "golden", "skin": "#EBC09D", "hairStyle": "short_male", "hairColor": "#2B2A29", "hair": "#2B2A29", "outfit": "turtleneck", "outfitColor": "#39424E", "cheek": "#D9947A", "brows": "thick", "facialMark": "beard", "accessory": "none", "festiveProp": null },
+      "openingLine": {
+        "byMode": {
+          "laser": "แสงมันดังไหม{kha}หมอ {self}ไม่กลัวคนเมา แต่กลัวเสียงติ๊ด ๆ",
+          "mask": "มาสก์ใช่ไหม{kha} ไม่มีอะไรแหลมใช่ไหม{kha} งั้น{self}กล้าหาญมาก{ka}หมอ",
+          "whiten": "{self}ยิ้มทีไรคนเตรียมจ่ายค่าเข้าสองรอบ ขอฟันขาวให้ดูเป็นมิตรหน่อย{ka}หมอ",
+          "lift": "ทำหน้าดุหกคืนต่อสัปดาห์ คิ้วตกมาถึงแก้มแล้ว{ka}หมอ ยกเบา ๆ นะ {self}ขอหลับตา"
+        },
+        "default": [
+          "หมอ เจ็บไหม{kha} {self}ถามให้เพื่อน เพื่อนชื่อยักษ์เหมือนกัน",
+          "ลูกค้าผับกลัวหน้า{self}{ka}หมอ ขอหน้าอ่อนโยนขึ้น แล้วขอจับมือใครสักคนตอนทำด้วย"
+        ]
+      },
+      "secrets": [
+        "sensitive_swelling",
+        "repeat_fixer"
+      ],
+      "look": {
+        "gender": "m",
+        "faceShape": "soft_square",
+        "skinTone": "golden",
+        "skin": "#EBC09D",
+        "hairStyle": "short_male",
+        "hairColor": "#2B2A29",
+        "hair": "#2B2A29",
+        "outfit": "turtleneck",
+        "outfitColor": "#39424E",
+        "cheek": "#D9947A",
+        "brows": "thick",
+        "facialMark": "beard",
+        "accessory": "none",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_soft_bouncer_1", "label": "เจลเย็นที่ตั้งชื่อให้แล้ว", "propType": "cold_gel", "x": 204, "y": 206, "hint": "ตัวใหญ่แต่ผิวบาง บวมง่ายมาก", "spotReply": "อันนี้ชื่อเจ้านุ่ม{ka}หมอ {self}บวมง่าย ยุงกัดทีเดียวเคยลางานสามวัน", "unlockTopicId": "secret_allergy", "revealsSecret": "sensitive_swelling" },
-        { "id": "cl_soft_bouncer_2", "label": "ผ้าเช็ดหน้าปักชื่อ 'แม่'", "propType": "handkerchief", "x": 92, "y": 218, "hint": "เคยไปมาหลายร้าน แต่ใจไม่ถึงสักร้าน", "spotReply": "แม่ให้ไว้ซับน้ำตา{ka} {self}ไปมาสี่ร้านแล้ว เป็นลมตั้งแต่กรอกประวัติทุกร้าน", "unlockTopicId": "secret_history", "revealsSecret": "repeat_fixer" }
+        {
+          "id": "cl_soft_bouncer_1",
+          "label": "เจลเย็นที่ตั้งชื่อให้แล้ว",
+          "propType": "cold_gel",
+          "x": 204,
+          "y": 206,
+          "hint": "ตัวใหญ่แต่ผิวบาง บวมง่ายมาก",
+          "spotReply": "อันนี้ชื่อเจ้านุ่ม{ka}หมอ {self}บวมง่าย ยุงกัดทีเดียวเคยลางานสามวัน",
+          "unlockTopicId": "secret_allergy",
+          "revealsSecret": "sensitive_swelling"
+        },
+        {
+          "id": "cl_soft_bouncer_2",
+          "label": "ผ้าเช็ดหน้าปักชื่อ 'แม่'",
+          "propType": "handkerchief",
+          "x": 92,
+          "y": 218,
+          "hint": "เคยไปมาหลายร้าน แต่ใจไม่ถึงสักร้าน",
+          "spotReply": "แม่ให้ไว้ซับน้ำตา{ka} {self}ไปมาสี่ร้านแล้ว เป็นลมตั้งแต่กรอกประวัติทุกร้าน",
+          "unlockTopicId": "secret_history",
+          "revealsSecret": "repeat_fixer"
+        }
       ]
     },
     {
@@ -437,15 +1581,71 @@
       "tier": "normal",
       "festive": false,
       "preferredMode": "incision",
-      "altModes": ["laser", "mask", "whiten", "lift"],
+      "altModes": [
+        "laser",
+        "mask",
+        "whiten",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 4800,
       "patience": 76,
-      "openingLine": { "byMode": { "laser": "หัวหน้าขอรูปยืนยันว่าป่วย ถ่ายเสร็จแล้ว{ka}หมอ ยิงให้หน้าใสต่อได้เลย", "mask": "{self}บอกที่ทำงานว่านอนซมอยู่ มาสก์แล้วได้นอนจริง ถือว่าไม่โกหก{naKa}หมอ", "whiten": "แจ้งลาว่าปวดฟัน{ka}หมอ ฟอกฟันก็เกี่ยวกับฟัน หลักฐานครบ", "lift": "แบกงานปิดงบคนเดียวจนหน้าหย่อน{ka}หมอ ยกหน้าก่อน เรื่องงานปล่อยไว้ตรงนั้น" }, "default": ["ถ้ามีใครโทรมา ช่วยไอให้ฟังหน่อย{ka}หมอ วันนี้{self}ป่วยอยู่", "ขอให้ดูดีขึ้นแบบคนเพิ่งหายไข้{ka}หมอ อย่าดูดีแบบคนเพิ่งโกหกหัวหน้า"] },
-      "secrets": ["urgent_tonight", "high_budget"],
-      "look": { "gender": "m", "faceShape": "oval", "skinTone": "warm_fair", "skin": "#F7D9C4", "hairStyle": "sidepart", "hairColor": "#3B3938", "hair": "#3B3938", "outfit": "shirt", "outfitColor": "#7F9DB0", "cheek": "#E3A08E", "brows": "soft", "facialMark": "eyebags", "accessory": "tie", "festiveProp": null },
+      "openingLine": {
+        "byMode": {
+          "laser": "หัวหน้าขอรูปยืนยันว่าป่วย ถ่ายเสร็จแล้ว{ka}หมอ ยิงให้หน้าใสต่อได้เลย",
+          "mask": "{self}บอกที่ทำงานว่านอนซมอยู่ มาสก์แล้วได้นอนจริง ถือว่าไม่โกหก{naKa}หมอ",
+          "whiten": "แจ้งลาว่าปวดฟัน{ka}หมอ ฟอกฟันก็เกี่ยวกับฟัน หลักฐานครบ",
+          "lift": "แบกงานปิดงบคนเดียวจนหน้าหย่อน{ka}หมอ ยกหน้าก่อน เรื่องงานปล่อยไว้ตรงนั้น"
+        },
+        "default": [
+          "ถ้ามีใครโทรมา ช่วยไอให้ฟังหน่อย{ka}หมอ วันนี้{self}ป่วยอยู่",
+          "ขอให้ดูดีขึ้นแบบคนเพิ่งหายไข้{ka}หมอ อย่าดูดีแบบคนเพิ่งโกหกหัวหน้า"
+        ]
+      },
+      "secrets": [
+        "urgent_tonight",
+        "high_budget"
+      ],
+      "look": {
+        "gender": "m",
+        "faceShape": "oval",
+        "skinTone": "warm_fair",
+        "skin": "#F7D9C4",
+        "hairStyle": "sidepart",
+        "hairColor": "#3B3938",
+        "hair": "#3B3938",
+        "outfit": "shirt",
+        "outfitColor": "#7F9DB0",
+        "cheek": "#E3A08E",
+        "brows": "soft",
+        "facialMark": "eyebags",
+        "accessory": "tie",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_sick_leave_1", "label": "มือถือขึ้นชื่อ 'หัวหน้า (อย่ารับ)'", "propType": "buzzing_phone", "x": 204, "y": 206, "hint": "พรุ่งนี้ต้องกลับไปทำงาน ห้ามบวม", "spotReply": "พรุ่งนี้เช้าต้องกลับไปหายป่วยที่ออฟฟิศ{ka}หมอ ห้ามบวม{naKa}", "unlockTopicId": "secret_deadline", "revealsSecret": "urgent_tonight" },
-        { "id": "cl_sick_leave_2", "label": "นามบัตรพนักงานดีเด่น", "propType": "namecard_gold", "x": 92, "y": 218, "hint": "เพิ่งได้โบนัส งบพร้อมกว่าที่เห็น", "spotReply": "เพิ่งได้รางวัลขยันพร้อมโบนัส{ka}หมอ เลยป่วยกะทันหัน", "unlockTopicId": "secret_budget_flex", "revealsSecret": "high_budget" }
+        {
+          "id": "cl_sick_leave_1",
+          "label": "มือถือขึ้นชื่อ 'หัวหน้า (อย่ารับ)'",
+          "propType": "buzzing_phone",
+          "x": 204,
+          "y": 206,
+          "hint": "พรุ่งนี้ต้องกลับไปทำงาน ห้ามบวม",
+          "spotReply": "พรุ่งนี้เช้าต้องกลับไปหายป่วยที่ออฟฟิศ{ka}หมอ ห้ามบวม{naKa}",
+          "unlockTopicId": "secret_deadline",
+          "revealsSecret": "urgent_tonight"
+        },
+        {
+          "id": "cl_sick_leave_2",
+          "label": "นามบัตรพนักงานดีเด่น",
+          "propType": "namecard_gold",
+          "x": 92,
+          "y": 218,
+          "hint": "เพิ่งได้โบนัส งบพร้อมกว่าที่เห็น",
+          "spotReply": "เพิ่งได้รางวัลขยันพร้อมโบนัส{ka}หมอ เลยป่วยกะทันหัน",
+          "unlockTopicId": "secret_budget_flex",
+          "revealsSecret": "high_budget"
+        }
       ]
     },
     {
@@ -457,16 +1657,74 @@
       "tier": "normal",
       "festive": false,
       "preferredMode": "inject",
-      "altModes": ["laser", "mask", "whiten", "lift"],
+      "altModes": [
+        "laser",
+        "mask",
+        "whiten",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 5200,
       "patience": 84,
-      "voice": { "self": "แหม่ม" },
-      "openingLine": { "byMode": { "laser": "ไฟเวทีส่องทีเห็นทุกจุด{ka}หมอ แขกนึกว่าเป็นคอนเฟตติ ยิงออกให้ที", "mask": "แต่งหน้าหนาคืนละสองงาน ผิวแห้งจนรองพื้นขอลาออกแล้ว{ka} มาสก์ให้ที", "whiten": "ท่อนฮุกต้องอ้าปากกว้างมาก{ka}หมอ ฟอกฟันให้ขาวถึงโต๊ะหลังสุดที", "lift": "ร้องเสียงสูงทุกคืน เสียงยังขึ้น แต่แก้มลงแล้ว{ka}หมอ ยกให้เข้าคีย์ที" }, "default": ["ร้องให้คนอื่นแต่งมาสามร้อยคู่แล้ว{ka}หมอ ขอหน้าที่คู่ต่อไปเป็น{self}บ้าง", "ขอหน้าสวยพอดี ๆ {ka}หมอ สวยเกินเจ้าสาวแล้วเขาไม่จ้างซ้ำ"] },
-      "secrets": ["urgent_tonight", "influencer_leak"],
-      "look": { "gender": "f", "faceShape": "soft_round", "skinTone": "warm_fair", "skin": "#F7D9C4", "hairStyle": "glam_wave", "hairColor": "#6E3F31", "hair": "#6E3F31", "outfit": "blazer", "outfitColor": "#B65A6E", "cheek": "#EE9C96", "brows": "arch", "facialMark": "none", "accessory": "gold_hoop", "festiveProp": null },
+      "voice": {
+        "self": "แหม่ม"
+      },
+      "openingLine": {
+        "byMode": {
+          "laser": "ไฟเวทีส่องทีเห็นทุกจุด{ka}หมอ แขกนึกว่าเป็นคอนเฟตติ ยิงออกให้ที",
+          "mask": "แต่งหน้าหนาคืนละสองงาน ผิวแห้งจนรองพื้นขอลาออกแล้ว{ka} มาสก์ให้ที",
+          "whiten": "ท่อนฮุกต้องอ้าปากกว้างมาก{ka}หมอ ฟอกฟันให้ขาวถึงโต๊ะหลังสุดที",
+          "lift": "ร้องเสียงสูงทุกคืน เสียงยังขึ้น แต่แก้มลงแล้ว{ka}หมอ ยกให้เข้าคีย์ที"
+        },
+        "default": [
+          "ร้องให้คนอื่นแต่งมาสามร้อยคู่แล้ว{ka}หมอ ขอหน้าที่คู่ต่อไปเป็น{self}บ้าง",
+          "ขอหน้าสวยพอดี ๆ {ka}หมอ สวยเกินเจ้าสาวแล้วเขาไม่จ้างซ้ำ"
+        ]
+      },
+      "secrets": [
+        "urgent_tonight",
+        "influencer_leak"
+      ],
+      "look": {
+        "gender": "f",
+        "faceShape": "soft_round",
+        "skinTone": "warm_fair",
+        "skin": "#F7D9C4",
+        "hairStyle": "glam_wave",
+        "hairColor": "#6E3F31",
+        "hair": "#6E3F31",
+        "outfit": "blazer",
+        "outfitColor": "#B65A6E",
+        "cheek": "#EE9C96",
+        "brows": "arch",
+        "facialMark": "none",
+        "accessory": "gold_hoop",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_wedding_singer_1", "label": "ไฟส่องหน้าพกพา", "propType": "ring_light", "x": 204, "y": 206, "hint": "คืนนี้มีงานร้อง ห้ามบวม", "spotReply": "หกโมงเย็นขึ้นเวที{ka}หมอ ถ้าหน้าบวม {self}ต้องร้องเพลงช้าทั้งคืน", "unlockTopicId": "secret_deadline", "revealsSecret": "urgent_tonight" },
-        { "id": "cl_wedding_singer_2", "label": "ซองการ์ดเชิญหนาเป็นปึก", "propType": "wedding_card", "x": 92, "y": 218, "hint": "เจอแขกงานละหลายร้อยคน ปากต่อปากไวมาก", "spotReply": "ร้องจบเพลงทีไร มีคนถามว่าทำหน้าที่ไหน{ka} ไมค์ก็อยู่ในมือพอดี", "unlockTopicId": "secret_social", "revealsSecret": "influencer_leak" }
+        {
+          "id": "cl_wedding_singer_1",
+          "label": "ไฟส่องหน้าพกพา",
+          "propType": "ring_light",
+          "x": 204,
+          "y": 206,
+          "hint": "คืนนี้มีงานร้อง ห้ามบวม",
+          "spotReply": "หกโมงเย็นขึ้นเวที{ka}หมอ ถ้าหน้าบวม {self}ต้องร้องเพลงช้าทั้งคืน",
+          "unlockTopicId": "secret_deadline",
+          "revealsSecret": "urgent_tonight"
+        },
+        {
+          "id": "cl_wedding_singer_2",
+          "label": "ซองการ์ดเชิญหนาเป็นปึก",
+          "propType": "wedding_card",
+          "x": 92,
+          "y": 218,
+          "hint": "เจอแขกงานละหลายร้อยคน ปากต่อปากไวมาก",
+          "spotReply": "ร้องจบเพลงทีไร มีคนถามว่าทำหน้าที่ไหน{ka} ไมค์ก็อยู่ในมือพอดี",
+          "unlockTopicId": "secret_social",
+          "revealsSecret": "influencer_leak"
+        }
       ]
     },
     {
@@ -478,15 +1736,71 @@
       "tier": "normal",
       "festive": false,
       "preferredMode": "incision",
-      "altModes": ["laser", "mask", "whiten", "lift"],
+      "altModes": [
+        "laser",
+        "mask",
+        "whiten",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 3800,
       "patience": 99,
-      "openingLine": { "byMode": { "laser": "ยุงกัดเป็นจุดทั้งหน้า เพราะ{self}ไม่ขยับทั้งคืน{ka}หมอ ยิงให้หายที", "mask": "มาสก์แล้วต้องนอนนิ่ง ๆ ใช่ไหม{kha} {self}ฝึกมาทั้งชีวิตแล้ว", "whiten": "กาแฟกะดึกเก้าปี ฟันดำแต่ก็ยังหลับอยู่ดี{ka}หมอ ฟอกให้ที", "lift": "หน้า{self}ห้อยไปทางซ้ายข้างเดียว{ka}หมอ ข้างที่พิงป้อมยาม" }, "default": ["ขอตาที่ดูตื่นตลอดเวลา{ka}หมอ แม้ตอนที่{self}ไม่ได้ตื่น", "เมื่อกี้{self}ไม่ได้หลับ{naKa}หมอ แค่พักสายตารอคิวไปสองชั่วโมง"] },
-      "secrets": ["urgent_tonight", "tight_budget"],
-      "look": { "gender": "m", "faceShape": "oval", "skinTone": "warm_tan", "skin": "#CFA07B", "hairStyle": "short_male", "hairColor": "#75787E", "hair": "#75787E", "outfit": "shirt", "outfitColor": "#4F6475", "cheek": "#C98A70", "brows": "flat", "facialMark": "eyebags", "accessory": "none", "festiveProp": null },
+      "openingLine": {
+        "byMode": {
+          "laser": "ยุงกัดเป็นจุดทั้งหน้า เพราะ{self}ไม่ขยับทั้งคืน{ka}หมอ ยิงให้หายที",
+          "mask": "มาสก์แล้วต้องนอนนิ่ง ๆ ใช่ไหม{kha} {self}ฝึกมาทั้งชีวิตแล้ว",
+          "whiten": "กาแฟกะดึกเก้าปี ฟันดำแต่ก็ยังหลับอยู่ดี{ka}หมอ ฟอกให้ที",
+          "lift": "หน้า{self}ห้อยไปทางซ้ายข้างเดียว{ka}หมอ ข้างที่พิงป้อมยาม"
+        },
+        "default": [
+          "ขอตาที่ดูตื่นตลอดเวลา{ka}หมอ แม้ตอนที่{self}ไม่ได้ตื่น",
+          "เมื่อกี้{self}ไม่ได้หลับ{naKa}หมอ แค่พักสายตารอคิวไปสองชั่วโมง"
+        ]
+      },
+      "secrets": [
+        "urgent_tonight",
+        "tight_budget"
+      ],
+      "look": {
+        "gender": "m",
+        "faceShape": "oval",
+        "skinTone": "warm_tan",
+        "skin": "#CFA07B",
+        "hairStyle": "short_male",
+        "hairColor": "#75787E",
+        "hair": "#75787E",
+        "outfit": "shirt",
+        "outfitColor": "#4F6475",
+        "cheek": "#C98A70",
+        "brows": "flat",
+        "facialMark": "eyebags",
+        "accessory": "none",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_sleepy_guard_1", "label": "บัตรยามห้อยคอ", "propType": "lanyard_badge", "x": 204, "y": 206, "hint": "คืนนี้เข้ากะ ต้องใช้หน้าทันที", "spotReply": "คืนนี้เข้ากะสองทุ่ม{ka}หมอ หัวหน้าจะมาตรวจ ขอตาโตไว้ก่อน", "unlockTopicId": "secret_deadline", "revealsSecret": "urgent_tonight" },
-        { "id": "cl_sleepy_guard_2", "label": "กระเป๋าตังค์แบนสนิท", "propType": "tiny_wallet", "x": 92, "y": 218, "hint": "งบน้อย เสนอคอร์สเบา ๆ ไว้ก่อน", "spotReply": "เดือนนี้โดนหักค่าหลับไปหลายคืน{ka}หมอ ขอราคาคนกันเองหน่อย", "unlockTopicId": "secret_budget_flex", "revealsSecret": "tight_budget" }
+        {
+          "id": "cl_sleepy_guard_1",
+          "label": "บัตรยามห้อยคอ",
+          "propType": "lanyard_badge",
+          "x": 204,
+          "y": 206,
+          "hint": "คืนนี้เข้ากะ ต้องใช้หน้าทันที",
+          "spotReply": "คืนนี้เข้ากะสองทุ่ม{ka}หมอ หัวหน้าจะมาตรวจ ขอตาโตไว้ก่อน",
+          "unlockTopicId": "secret_deadline",
+          "revealsSecret": "urgent_tonight"
+        },
+        {
+          "id": "cl_sleepy_guard_2",
+          "label": "กระเป๋าตังค์แบนสนิท",
+          "propType": "tiny_wallet",
+          "x": 92,
+          "y": 218,
+          "hint": "งบน้อย เสนอคอร์สเบา ๆ ไว้ก่อน",
+          "spotReply": "เดือนนี้โดนหักค่าหลับไปหลายคืน{ka}หมอ ขอราคาคนกันเองหน่อย",
+          "unlockTopicId": "secret_budget_flex",
+          "revealsSecret": "tight_budget"
+        }
       ]
     },
     {
@@ -498,15 +1812,71 @@
       "tier": "normal",
       "festive": false,
       "preferredMode": "inject",
-      "altModes": ["laser", "mask", "whiten", "lift"],
+      "altModes": [
+        "laser",
+        "mask",
+        "whiten",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 9200,
       "patience": 88,
-      "openingLine": { "byMode": { "laser": "น้ำมันหมูกระเด็นใส่หน้ามาสิบปี เป็นจุดครบทุกโต๊ะแล้วหมอ ยิงให้เรียบที", "mask": "หน้า{self}มันจนเอาไปทากระทะได้แล้วหมอ มาสก์ให้แห้งพอดี ๆ ที", "whiten": "ลูกค้าบอกว่าฟัน{self}สีเดียวกับน้ำจิ้ม ฟอกให้หน่อยหมอ เดี๋ยวเขาไม่กล้าเติม", "lift": "ยืนก้มดูลูกค้าห่อกลับบ้านทั้งวัน แก้มไหลลงหมดแล้วหมอ ยกให้ที" }, "default": ["ร้านหมอมีแบบเหมาไม่อั้นเก้าสิบนาทีไหม{kha} {self}ทำได้ทั้งหน้าเลย", "คิดราคาเต็มมาเลยหมอ แต่ถ้าทำไม่หมดห้ามปรับ{self}{naKa}"] },
-      "secrets": ["high_budget", "sensitive_swelling"],
-      "look": { "gender": "m", "faceShape": "soft_round", "skinTone": "honey", "skin": "#DDA982", "hairStyle": "slick_vip", "hairColor": "#3B3938", "hair": "#3B3938", "outfit": "blazer", "outfitColor": "#8A4B3C", "cheek": "#D98A72", "brows": "thick", "facialMark": "mustache", "accessory": "watch", "festiveProp": null },
+      "openingLine": {
+        "byMode": {
+          "laser": "น้ำมันหมูกระเด็นใส่หน้ามาสิบปี เป็นจุดครบทุกโต๊ะแล้วหมอ ยิงให้เรียบที",
+          "mask": "หน้า{self}มันจนเอาไปทากระทะได้แล้วหมอ มาสก์ให้แห้งพอดี ๆ ที",
+          "whiten": "ลูกค้าบอกว่าฟัน{self}สีเดียวกับน้ำจิ้ม ฟอกให้หน่อยหมอ เดี๋ยวเขาไม่กล้าเติม",
+          "lift": "ยืนก้มดูลูกค้าห่อกลับบ้านทั้งวัน แก้มไหลลงหมดแล้วหมอ ยกให้ที"
+        },
+        "default": [
+          "ร้านหมอมีแบบเหมาไม่อั้นเก้าสิบนาทีไหม{kha} {self}ทำได้ทั้งหน้าเลย",
+          "คิดราคาเต็มมาเลยหมอ แต่ถ้าทำไม่หมดห้ามปรับ{self}{naKa}"
+        ]
+      },
+      "secrets": [
+        "high_budget",
+        "sensitive_swelling"
+      ],
+      "look": {
+        "gender": "m",
+        "faceShape": "soft_round",
+        "skinTone": "honey",
+        "skin": "#DDA982",
+        "hairStyle": "slick_vip",
+        "hairColor": "#3B3938",
+        "hair": "#3B3938",
+        "outfit": "blazer",
+        "outfitColor": "#8A4B3C",
+        "cheek": "#D98A72",
+        "brows": "thick",
+        "facialMark": "mustache",
+        "accessory": "watch",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_buffet_boss_1", "label": "นาฬิกาทองจับเวลาโต๊ะ", "propType": "gold_watch", "x": 204, "y": 206, "hint": "เงินสดหมุนทั้งวัน กล้าจ่ายคอร์สใหญ่", "spotReply": "เรือนนี้ไว้จับเวลาลูกค้า{ka}หมอ แต่เวลาจ่ายเงิน {self}ไม่จับ จัดเต็มมาเลย", "unlockTopicId": "secret_budget_flex", "revealsSecret": "high_budget" },
-        { "id": "cl_buffet_boss_2", "label": "ผ้าเช็ดหน้าซับแก้มแดง", "propType": "handkerchief", "x": 92, "y": 218, "hint": "ผิวแดงและบวมง่าย ใช้ของเกรดดีไว้ก่อน", "spotReply": "โดนควันนิดเดียวก็บวม{ka}หมอ เปิดหมูกระทะมาได้ยังไง {self}ก็งงตัวเอง", "unlockTopicId": "secret_allergy", "revealsSecret": "sensitive_swelling" }
+        {
+          "id": "cl_buffet_boss_1",
+          "label": "นาฬิกาทองจับเวลาโต๊ะ",
+          "propType": "gold_watch",
+          "x": 204,
+          "y": 206,
+          "hint": "เงินสดหมุนทั้งวัน กล้าจ่ายคอร์สใหญ่",
+          "spotReply": "เรือนนี้ไว้จับเวลาลูกค้า{ka}หมอ แต่เวลาจ่ายเงิน {self}ไม่จับ จัดเต็มมาเลย",
+          "unlockTopicId": "secret_budget_flex",
+          "revealsSecret": "high_budget"
+        },
+        {
+          "id": "cl_buffet_boss_2",
+          "label": "ผ้าเช็ดหน้าซับแก้มแดง",
+          "propType": "handkerchief",
+          "x": 92,
+          "y": 218,
+          "hint": "ผิวแดงและบวมง่าย ใช้ของเกรดดีไว้ก่อน",
+          "spotReply": "โดนควันนิดเดียวก็บวม{ka}หมอ เปิดหมูกระทะมาได้ยังไง {self}ก็งงตัวเอง",
+          "unlockTopicId": "secret_allergy",
+          "revealsSecret": "sensitive_swelling"
+        }
       ]
     },
     {
@@ -518,15 +1888,71 @@
       "tier": "normal",
       "festive": false,
       "preferredMode": "incision",
-      "altModes": ["laser", "mask", "whiten", "lift"],
+      "altModes": [
+        "laser",
+        "mask",
+        "whiten",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 4000,
       "patience": 74,
-      "openingLine": { "byMode": { "laser": "ในตำราบอกว่าห้ามแช่นาน{ka}หมอ {self}จะนับดัง ๆ ให้ จะได้ไม่กดดัน", "mask": "อ่านหนังสือสอบจนหน้าแห้งเป็นกระดาษคำตอบแล้ว{ka}หมอ มาสก์ให้ที", "whiten": "ดื่มกาแฟแทนน้ำมาทั้งเทอม{ka}หมอ ฟอกเสร็จขอดูเฉดเทียบก่อนหลังด้วย", "lift": "ก้มอ่านตำราหนักสามกิโล หน้าเลยไหลตามบทที่เจ็ดแล้ว{ka}หมอ ยกขึ้นที" }, "default": ["{self}ขอเรียนถามว่าหมอเรียนจบจากที่ไหน{kha} ถามเฉย ๆ แต่จดอยู่", "เชิญทำตามสบายเลย{ka}หมอ {self}จะพูดว่าอืมเป็นระยะ ๆ"] },
-      "secrets": ["box_checker", "tight_budget"],
-      "look": { "gender": "f", "faceShape": "oval", "skinTone": "fair_pink", "skin": "#FDE4D4", "hairStyle": "ponytail", "hairColor": "#2B2A29", "hair": "#2B2A29", "outfit": "shirt", "outfitColor": "#6FA39A", "cheek": "#F2A5A5", "brows": "flat", "facialMark": "none", "accessory": "glasses", "festiveProp": null },
+      "openingLine": {
+        "byMode": {
+          "laser": "ในตำราบอกว่าห้ามแช่นาน{ka}หมอ {self}จะนับดัง ๆ ให้ จะได้ไม่กดดัน",
+          "mask": "อ่านหนังสือสอบจนหน้าแห้งเป็นกระดาษคำตอบแล้ว{ka}หมอ มาสก์ให้ที",
+          "whiten": "ดื่มกาแฟแทนน้ำมาทั้งเทอม{ka}หมอ ฟอกเสร็จขอดูเฉดเทียบก่อนหลังด้วย",
+          "lift": "ก้มอ่านตำราหนักสามกิโล หน้าเลยไหลตามบทที่เจ็ดแล้ว{ka}หมอ ยกขึ้นที"
+        },
+        "default": [
+          "{self}ขอเรียนถามว่าหมอเรียนจบจากที่ไหน{kha} ถามเฉย ๆ แต่จดอยู่",
+          "เชิญทำตามสบายเลย{ka}หมอ {self}จะพูดว่าอืมเป็นระยะ ๆ"
+        ]
+      },
+      "secrets": [
+        "box_checker",
+        "tight_budget"
+      ],
+      "look": {
+        "gender": "f",
+        "faceShape": "oval",
+        "skinTone": "fair_pink",
+        "skin": "#FDE4D4",
+        "hairStyle": "ponytail",
+        "hairColor": "#2B2A29",
+        "hair": "#2B2A29",
+        "outfit": "shirt",
+        "outfitColor": "#6FA39A",
+        "cheek": "#F2A5A5",
+        "brows": "flat",
+        "facialMark": "none",
+        "accessory": "glasses",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_med_student_1", "label": "สมุดเลกเชอร์หน้า 'ข้อผิดพลาด'", "propType": "fda_notebook", "x": 204, "y": 206, "hint": "ตรวจของละเอียดมาก อย่าคิดสับของ", "spotReply": "หน้านี้ยังว่างอยู่{ka}หมอ ขอดูกล่องยาก่อน จะได้รู้ว่าต้องใช้กี่บรรทัด", "unlockTopicId": "secret_qr_scan", "revealsSecret": "box_checker" },
-        { "id": "cl_med_student_2", "label": "คูปองส่วนลดนักศึกษา", "propType": "discount_coupon", "x": 92, "y": 218, "hint": "ความรู้เยอะ แต่งบน้อย", "spotReply": "ค่าตำราแพงกว่าค่าหน้าอีก{ka}หมอ ลดให้ว่าที่เพื่อนร่วมอาชีพหน่อย{naKa}", "unlockTopicId": "secret_budget_flex", "revealsSecret": "tight_budget" }
+        {
+          "id": "cl_med_student_1",
+          "label": "สมุดเลกเชอร์หน้า 'ข้อผิดพลาด'",
+          "propType": "fda_notebook",
+          "x": 204,
+          "y": 206,
+          "hint": "ตรวจของละเอียดมาก อย่าคิดสับของ",
+          "spotReply": "หน้านี้ยังว่างอยู่{ka}หมอ ขอดูกล่องยาก่อน จะได้รู้ว่าต้องใช้กี่บรรทัด",
+          "unlockTopicId": "secret_qr_scan",
+          "revealsSecret": "box_checker"
+        },
+        {
+          "id": "cl_med_student_2",
+          "label": "คูปองส่วนลดนักศึกษา",
+          "propType": "discount_coupon",
+          "x": 92,
+          "y": 218,
+          "hint": "ความรู้เยอะ แต่งบน้อย",
+          "spotReply": "ค่าตำราแพงกว่าค่าหน้าอีก{ka}หมอ ลดให้ว่าที่เพื่อนร่วมอาชีพหน่อย{naKa}",
+          "unlockTopicId": "secret_budget_flex",
+          "revealsSecret": "tight_budget"
+        }
       ]
     },
     {
@@ -538,15 +1964,71 @@
       "tier": "normal",
       "festive": false,
       "preferredMode": "surgery",
-      "altModes": ["laser", "mask", "whiten", "lift"],
+      "altModes": [
+        "laser",
+        "mask",
+        "whiten",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 6000,
       "patience": 94,
-      "openingLine": { "byMode": { "laser": "ช่างแต่งหน้าบอกว่าหน้า{self}หมองพอดีบท ไม่ต้องแต่งเพิ่ม เจ็บใจมาก{ka}หมอ ยิงให้ใสที", "mask": "นอนนิ่งบนพื้นกองถ่ายทั้งวัน หน้าแห้งสมบทบาทเกินไปแล้ว{ka}หมอ มาสก์ให้ที", "whiten": "บทต่อไปเป็นศพที่ยิ้มได้{ka}หมอ โอกาสมาแล้ว ขอฟันขาวสุด ๆ", "lift": "นอนหงายถ่ายละครจนแก้มไหลไปกองที่หู{ka}หมอ ยกกลับมาให้ทันเทกหน้าที" }, "default": ["เล่นเป็นศพมาสิบสองเรื่องแล้ว{ka}หมอ ขอหน้าที่ผู้กำกับอยากให้มีชีวิต", "ฉากที่คุณภาคินร้องไห้กอดศพ ศพนั้น{self}เอง{ka}หมอ เห็นแต่ข้อเท้า"] },
-      "secrets": ["urgent_tonight", "influencer_leak"],
-      "look": { "gender": "m", "faceShape": "slim_v", "skinTone": "warm_fair", "skin": "#F7D9C4", "hairStyle": "messy", "hairColor": "#3F2D24", "hair": "#3F2D24", "outfit": "crew", "outfitColor": "#6B7F63", "cheek": "#E3A08E", "brows": "soft", "facialMark": "mole", "accessory": "none", "festiveProp": null },
+      "openingLine": {
+        "byMode": {
+          "laser": "ช่างแต่งหน้าบอกว่าหน้า{self}หมองพอดีบท ไม่ต้องแต่งเพิ่ม เจ็บใจมาก{ka}หมอ ยิงให้ใสที",
+          "mask": "นอนนิ่งบนพื้นกองถ่ายทั้งวัน หน้าแห้งสมบทบาทเกินไปแล้ว{ka}หมอ มาสก์ให้ที",
+          "whiten": "บทต่อไปเป็นศพที่ยิ้มได้{ka}หมอ โอกาสมาแล้ว ขอฟันขาวสุด ๆ",
+          "lift": "นอนหงายถ่ายละครจนแก้มไหลไปกองที่หู{ka}หมอ ยกกลับมาให้ทันเทกหน้าที"
+        },
+        "default": [
+          "เล่นเป็นศพมาสิบสองเรื่องแล้ว{ka}หมอ ขอหน้าที่ผู้กำกับอยากให้มีชีวิต",
+          "ฉากที่คุณภาคินร้องไห้กอดศพ ศพนั้น{self}เอง{ka}หมอ เห็นแต่ข้อเท้า"
+        ]
+      },
+      "secrets": [
+        "urgent_tonight",
+        "influencer_leak"
+      ],
+      "look": {
+        "gender": "m",
+        "faceShape": "slim_v",
+        "skinTone": "warm_fair",
+        "skin": "#F7D9C4",
+        "hairStyle": "messy",
+        "hairColor": "#3F2D24",
+        "hair": "#3F2D24",
+        "outfit": "crew",
+        "outfitColor": "#6B7F63",
+        "cheek": "#E3A08E",
+        "brows": "soft",
+        "facialMark": "mole",
+        "accessory": "none",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_corpse_extra_1", "label": "บทละครที่มีคำเดียว", "propType": "drama_script", "x": 204, "y": 206, "hint": "มีคิวถ่ายเร็ว ๆ นี้ หน้าต้องพร้อม", "spotReply": "พรุ่งนี้มีบทพูดครั้งแรก{ka}หมอ พูดว่า 'อั่ก' ซ้อมมาทั้งอาทิตย์แล้ว", "unlockTopicId": "secret_deadline", "revealsSecret": "urgent_tonight" },
-        { "id": "cl_corpse_extra_2", "label": "ไม้เซลฟี่คู่ใจ", "propType": "selfie_stick", "x": 92, "y": 218, "hint": "ลงเบื้องหลังทุกวัน ดีหรือพังก็ขึ้นจอ", "spotReply": "{self}ถ่ายเบื้องหลังลงทุกวัน{ka}หมอ เพราะเบื้องหน้าไม่มีใครเห็น{self}", "unlockTopicId": "secret_social", "revealsSecret": "influencer_leak" }
+        {
+          "id": "cl_corpse_extra_1",
+          "label": "บทละครที่มีคำเดียว",
+          "propType": "drama_script",
+          "x": 204,
+          "y": 206,
+          "hint": "มีคิวถ่ายเร็ว ๆ นี้ หน้าต้องพร้อม",
+          "spotReply": "พรุ่งนี้มีบทพูดครั้งแรก{ka}หมอ พูดว่า 'อั่ก' ซ้อมมาทั้งอาทิตย์แล้ว",
+          "unlockTopicId": "secret_deadline",
+          "revealsSecret": "urgent_tonight"
+        },
+        {
+          "id": "cl_corpse_extra_2",
+          "label": "ไม้เซลฟี่คู่ใจ",
+          "propType": "selfie_stick",
+          "x": 92,
+          "y": 218,
+          "hint": "ลงเบื้องหลังทุกวัน ดีหรือพังก็ขึ้นจอ",
+          "spotReply": "{self}ถ่ายเบื้องหลังลงทุกวัน{ka}หมอ เพราะเบื้องหน้าไม่มีใครเห็น{self}",
+          "unlockTopicId": "secret_social",
+          "revealsSecret": "influencer_leak"
+        }
       ]
     },
     {
@@ -558,15 +2040,71 @@
       "tier": "normal",
       "festive": false,
       "preferredMode": "surgery",
-      "altModes": ["laser", "mask", "whiten", "lift"],
+      "altModes": [
+        "laser",
+        "mask",
+        "whiten",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 9800,
       "patience": 68,
-      "openingLine": { "byMode": { "laser": "ขอหน้าใสจนรูปหมู่ต้องโฟกัส{self}แทนบ่าวสาว{ka}หมอ", "mask": "ร้องไห้จนผิวแห้ง{ka}หมอ เอ่อ เพราะดูหนังเศร้า มาสก์ให้ที", "whiten": "วันนั้นต้องยิ้มแสดงความยินดีสี่ชั่วโมงติด{ka}หมอ ขอฟันที่ยิ้มแล้วเจ้าบ่าวหุบ", "lift": "หน้า{self}ตกตั้งแต่วันได้การ์ดเชิญ{ka}หมอ ยกให้ทันวันเสาร์ที" }, "default": ["แฟนเก่าแต่งงานวันเสาร์นี้{ka}หมอ {self}ไม่ได้คิดอะไร ขอหล่อกว่าเจ้าบ่าวก็พอ", "ขอหน้าที่เห็นแล้วเสียดาย แต่ดูเหมือน{self}ไม่ได้ตั้งใจ{ka}หมอ"] },
-      "secrets": ["urgent_tonight", "high_budget"],
-      "look": { "gender": "m", "faceShape": "slim_v", "skinTone": "fair_pink", "skin": "#FDE4D4", "hairStyle": "curly", "hairColor": "#4B3126", "hair": "#4B3126", "outfit": "suit", "outfitColor": "#3B4F5C", "cheek": "#EFA09A", "brows": "sharp", "facialMark": "none", "accessory": "none", "festiveProp": null },
+      "openingLine": {
+        "byMode": {
+          "laser": "ขอหน้าใสจนรูปหมู่ต้องโฟกัส{self}แทนบ่าวสาว{ka}หมอ",
+          "mask": "ร้องไห้จนผิวแห้ง{ka}หมอ เอ่อ เพราะดูหนังเศร้า มาสก์ให้ที",
+          "whiten": "วันนั้นต้องยิ้มแสดงความยินดีสี่ชั่วโมงติด{ka}หมอ ขอฟันที่ยิ้มแล้วเจ้าบ่าวหุบ",
+          "lift": "หน้า{self}ตกตั้งแต่วันได้การ์ดเชิญ{ka}หมอ ยกให้ทันวันเสาร์ที"
+        },
+        "default": [
+          "แฟนเก่าแต่งงานวันเสาร์นี้{ka}หมอ {self}ไม่ได้คิดอะไร ขอหล่อกว่าเจ้าบ่าวก็พอ",
+          "ขอหน้าที่เห็นแล้วเสียดาย แต่ดูเหมือน{self}ไม่ได้ตั้งใจ{ka}หมอ"
+        ]
+      },
+      "secrets": [
+        "urgent_tonight",
+        "high_budget"
+      ],
+      "look": {
+        "gender": "m",
+        "faceShape": "slim_v",
+        "skinTone": "fair_pink",
+        "skin": "#FDE4D4",
+        "hairStyle": "curly",
+        "hairColor": "#4B3126",
+        "hair": "#4B3126",
+        "outfit": "suit",
+        "outfitColor": "#3B4F5C",
+        "cheek": "#EFA09A",
+        "brows": "sharp",
+        "facialMark": "none",
+        "accessory": "none",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_ex_wedding_1", "label": "การ์ดแต่งงานยับเยิน", "propType": "wedding_card", "x": 204, "y": 206, "hint": "งานใกล้มากแล้ว ห้ามบวม", "spotReply": "มันยับเอง{ka}หมอ {self}ไม่ได้ขยำแล้วคลี่ออกมาอ่านใหม่ห้ารอบ", "unlockTopicId": "secret_deadline", "revealsSecret": "urgent_tonight" },
-        { "id": "cl_ex_wedding_2", "label": "บัตรเครดิตที่เคยเก็บไว้ซื้อแหวน", "propType": "platinum_card", "x": 92, "y": 218, "hint": "งบแต่งงานเปลี่ยนเป็นงบทำหน้า", "spotReply": "งบก้อนนี้เคยเป็นค่าแหวน{ka}หมอ ตอนนี้เป็นค่าหน้า ใช้ให้หมดเลย", "unlockTopicId": "secret_budget_flex", "revealsSecret": "high_budget" }
+        {
+          "id": "cl_ex_wedding_1",
+          "label": "การ์ดแต่งงานยับเยิน",
+          "propType": "wedding_card",
+          "x": 204,
+          "y": 206,
+          "hint": "งานใกล้มากแล้ว ห้ามบวม",
+          "spotReply": "มันยับเอง{ka}หมอ {self}ไม่ได้ขยำแล้วคลี่ออกมาอ่านใหม่ห้ารอบ",
+          "unlockTopicId": "secret_deadline",
+          "revealsSecret": "urgent_tonight"
+        },
+        {
+          "id": "cl_ex_wedding_2",
+          "label": "บัตรเครดิตที่เคยเก็บไว้ซื้อแหวน",
+          "propType": "platinum_card",
+          "x": 92,
+          "y": 218,
+          "hint": "งบแต่งงานเปลี่ยนเป็นงบทำหน้า",
+          "spotReply": "งบก้อนนี้เคยเป็นค่าแหวน{ka}หมอ ตอนนี้เป็นค่าหน้า ใช้ให้หมดเลย",
+          "unlockTopicId": "secret_budget_flex",
+          "revealsSecret": "high_budget"
+        }
       ]
     },
     {
@@ -578,16 +2116,76 @@
       "tier": "normal",
       "festive": false,
       "preferredMode": "mask",
-      "altModes": ["laser", "whiten", "lift"],
+      "altModes": [
+        "laser",
+        "whiten",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 12500,
       "patience": 78,
-      "voice": { "self": "ฉัน" },
-      "openingLine": { "byMode": { "laser": "จุดบนหน้านี่ถ้าเป็นทอง{self}จะไม่ว่าเลย{ka}หมอ แต่มันไม่ใช่ ยิงออกให้หมด", "mask": ["มาสก์ทองใช่ไหม{kha} ดี ลอกแล้วเอามาชั่งด้วย{naKa} {self}ไม่ให้ขาดสักสลึง", "ขอมาสก์ให้หน้าเงา{ka}หมอ เงาจนโจรเลือกไม่ถูกว่าจะกระชากอะไรก่อน"], "whiten": "ฟันไม่ต้องทองแล้ว{ka}หมอ ทองมีครบแล้ว เอาขาวมุกมาเข้าชุดที", "lift": "สร้อยหนักจนดึงหน้าลงมาด้วย{ka}หมอ ให้ถอดคงไม่ได้ ยกหน้าแทนแล้วกัน" }, "default": ["ขอหน้าเงากว่าสร้อย{ka}หมอ เส้นนี้สิบบาท หน้า{self}ต้องได้สักสิบห้า", "วันนี้ทองขึ้น {self}อารมณ์ดี{ka}หมอ รีบทำก่อนทองลง"] },
-      "secrets": ["high_budget", "box_checker"],
-      "look": { "gender": "f", "faceShape": "soft_square", "skinTone": "golden", "skin": "#EBC09D", "hairStyle": "wave", "hairColor": "#3A2A24", "hair": "#3A2A24", "outfit": "suit", "outfitColor": "#A9783C", "cheek": "#E09C8E", "brows": "arch", "facialMark": "mole", "accessory": "gold_hoop", "festiveProp": null },
+      "voice": {
+        "self": "ฉัน"
+      },
+      "openingLine": {
+        "byMode": {
+          "laser": "จุดบนหน้านี่ถ้าเป็นทอง{self}จะไม่ว่าเลย{ka}หมอ แต่มันไม่ใช่ ยิงออกให้หมด",
+          "mask": [
+            "มาสก์ทองใช่ไหม{kha} ดี ลอกแล้วเอามาชั่งด้วย{naKa} {self}ไม่ให้ขาดสักสลึง",
+            "ขอมาสก์ให้หน้าเงา{ka}หมอ เงาจนโจรเลือกไม่ถูกว่าจะกระชากอะไรก่อน"
+          ],
+          "whiten": "ฟันไม่ต้องทองแล้ว{ka}หมอ ทองมีครบแล้ว เอาขาวมุกมาเข้าชุดที",
+          "lift": "สร้อยหนักจนดึงหน้าลงมาด้วย{ka}หมอ ให้ถอดคงไม่ได้ ยกหน้าแทนแล้วกัน"
+        },
+        "default": [
+          "ขอหน้าเงากว่าสร้อย{ka}หมอ เส้นนี้สิบบาท หน้า{self}ต้องได้สักสิบห้า",
+          "วันนี้ทองขึ้น {self}อารมณ์ดี{ka}หมอ รีบทำก่อนทองลง"
+        ]
+      },
+      "secrets": [
+        "high_budget",
+        "box_checker"
+      ],
+      "look": {
+        "gender": "f",
+        "faceShape": "soft_square",
+        "skinTone": "golden",
+        "skin": "#EBC09D",
+        "hairStyle": "wave",
+        "hairColor": "#3A2A24",
+        "hair": "#3A2A24",
+        "outfit": "suit",
+        "outfitColor": "#A9783C",
+        "cheek": "#E09C8E",
+        "brows": "arch",
+        "facialMark": "mole",
+        "accessory": "gold_hoop",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_gold_madam_1", "label": "ถุงกำมะหยี่ใส่ทองสำรอง", "propType": "velvet_sack", "x": 204, "y": 206, "hint": "งบหนามาก เสนอกล่องทองได้เลย", "spotReply": "อันนี้ทองสำรอง{ka} เผื่อทองที่ใส่อยู่ดูน้อยไป คอร์สก็เอาแพงสุดมาเลย", "unlockTopicId": "secret_budget_flex", "revealsSecret": "high_budget" },
-        { "id": "cl_gold_madam_2", "label": "กระจกส่องตราประทับ", "propType": "compact_mirror", "x": 92, "y": 218, "hint": "ดูของแท้ของปลอมเป็นอาชีพ อย่าสับของ", "spotReply": "{self}ดูทองปลอมออกตั้งแต่หน้าประตู{ka}หมอ กล่องยานี่ขอส่องสามวิพอ", "unlockTopicId": "secret_qr_scan", "revealsSecret": "box_checker" }
+        {
+          "id": "cl_gold_madam_1",
+          "label": "ถุงกำมะหยี่ใส่ทองสำรอง",
+          "propType": "velvet_sack",
+          "x": 204,
+          "y": 206,
+          "hint": "งบหนามาก เสนอกล่องทองได้เลย",
+          "spotReply": "อันนี้ทองสำรอง{ka} เผื่อทองที่ใส่อยู่ดูน้อยไป คอร์สก็เอาแพงสุดมาเลย",
+          "unlockTopicId": "secret_budget_flex",
+          "revealsSecret": "high_budget"
+        },
+        {
+          "id": "cl_gold_madam_2",
+          "label": "กระจกส่องตราประทับ",
+          "propType": "compact_mirror",
+          "x": 92,
+          "y": 218,
+          "hint": "ดูของแท้ของปลอมเป็นอาชีพ อย่าสับของ",
+          "spotReply": "{self}ดูทองปลอมออกตั้งแต่หน้าประตู{ka}หมอ กล่องยานี่ขอส่องสามวิพอ",
+          "unlockTopicId": "secret_qr_scan",
+          "revealsSecret": "box_checker"
+        }
       ]
     },
     {
@@ -599,15 +2197,71 @@
       "tier": "normal",
       "festive": false,
       "preferredMode": "inject",
-      "altModes": ["laser", "mask", "whiten", "lift"],
+      "altModes": [
+        "laser",
+        "mask",
+        "whiten",
+        "lift",
+        "hair",
+        "brow"
+      ],
       "budget": 3300,
       "patience": 66,
-      "openingLine": { "byMode": { "laser": "แดดเลียหน้าวันละแปดสิบบ้าน{ka}หมอ ยิงให้ใสที หมาจะได้จำไม่ได้แล้วเลิกไล่", "mask": "หน้าแห้งเป็นกล่องลูกฟูกแล้ว{ka}หมอ มาสก์ให้ที ระวังแตก ห้ามโยน", "whiten": "ต้องถ่ายรูปคู่พัสดุทุกบ้าน{ka}หมอ ขอฟันขาวให้คนรับเห็นแล้วไม่โกรธที่กล่องบุบ", "lift": "ขี่รถตกหลุมวันละร้อยหลุม แก้มเด้งลงแล้วไม่เด้งขึ้น{ka}หมอ ยกให้ที" }, "default": ["พัสดุมาส่ง{ka}หมอ เซ็นรับตรงนี้ แล้วทำหน้าให้{self}ตรงนี้", "{self}มีเวลาแปดนาที{ka}หมอ เจ็ดนาทีหาที่จอดไปแล้ว"] },
-      "secrets": ["urgent_tonight", "sensitive_swelling"],
-      "look": { "gender": "f", "faceShape": "slim_v", "skinTone": "honey", "skin": "#DDA982", "hairStyle": "bob", "hairColor": "#272B36", "hair": "#272B36", "outfit": "crew", "outfitColor": "#4E8274", "cheek": "#D98A72", "brows": "thick", "facialMark": "none", "accessory": "badge_clip", "festiveProp": null },
+      "openingLine": {
+        "byMode": {
+          "laser": "แดดเลียหน้าวันละแปดสิบบ้าน{ka}หมอ ยิงให้ใสที หมาจะได้จำไม่ได้แล้วเลิกไล่",
+          "mask": "หน้าแห้งเป็นกล่องลูกฟูกแล้ว{ka}หมอ มาสก์ให้ที ระวังแตก ห้ามโยน",
+          "whiten": "ต้องถ่ายรูปคู่พัสดุทุกบ้าน{ka}หมอ ขอฟันขาวให้คนรับเห็นแล้วไม่โกรธที่กล่องบุบ",
+          "lift": "ขี่รถตกหลุมวันละร้อยหลุม แก้มเด้งลงแล้วไม่เด้งขึ้น{ka}หมอ ยกให้ที"
+        },
+        "default": [
+          "พัสดุมาส่ง{ka}หมอ เซ็นรับตรงนี้ แล้วทำหน้าให้{self}ตรงนี้",
+          "{self}มีเวลาแปดนาที{ka}หมอ เจ็ดนาทีหาที่จอดไปแล้ว"
+        ]
+      },
+      "secrets": [
+        "urgent_tonight",
+        "sensitive_swelling"
+      ],
+      "look": {
+        "gender": "f",
+        "faceShape": "slim_v",
+        "skinTone": "honey",
+        "skin": "#DDA982",
+        "hairStyle": "bob",
+        "hairColor": "#272B36",
+        "hair": "#272B36",
+        "outfit": "crew",
+        "outfitColor": "#4E8274",
+        "cheek": "#D98A72",
+        "brows": "thick",
+        "facialMark": "none",
+        "accessory": "badge_clip",
+        "festiveProp": null
+      },
       "clues": [
-        { "id": "cl_parcel_rider_1", "label": "เครื่องยิงบาร์โค้ด", "propType": "barcode_scanner", "x": 204, "y": 206, "hint": "ยังมีของต้องส่งอีกเพียบ รีบใช้หน้า", "spotReply": "ยังเหลืออีกหกสิบกล่อง{ka}หมอ เผลอยิงหน้าหมอไปแล้ว ระบบขึ้นว่า 'กำลังนำส่ง'", "unlockTopicId": "secret_deadline", "revealsSecret": "urgent_tonight" },
-        { "id": "cl_parcel_rider_2", "label": "เจลเย็นมัดหนังยาง", "propType": "cold_gel", "x": 92, "y": 218, "hint": "ผิวบวมง่าย เลือกเกรดดีไว้ก่อน", "spotReply": "หน้า{self}บวมง่าย{ka}หมอ คราวก่อนสแกนหน้าเข้าคลังไม่ผ่านไปสามวัน", "unlockTopicId": "secret_allergy", "revealsSecret": "sensitive_swelling" }
+        {
+          "id": "cl_parcel_rider_1",
+          "label": "เครื่องยิงบาร์โค้ด",
+          "propType": "barcode_scanner",
+          "x": 204,
+          "y": 206,
+          "hint": "ยังมีของต้องส่งอีกเพียบ รีบใช้หน้า",
+          "spotReply": "ยังเหลืออีกหกสิบกล่อง{ka}หมอ เผลอยิงหน้าหมอไปแล้ว ระบบขึ้นว่า 'กำลังนำส่ง'",
+          "unlockTopicId": "secret_deadline",
+          "revealsSecret": "urgent_tonight"
+        },
+        {
+          "id": "cl_parcel_rider_2",
+          "label": "เจลเย็นมัดหนังยาง",
+          "propType": "cold_gel",
+          "x": 92,
+          "y": 218,
+          "hint": "ผิวบวมง่าย เลือกเกรดดีไว้ก่อน",
+          "spotReply": "หน้า{self}บวมง่าย{ka}หมอ คราวก่อนสแกนหน้าเข้าคลังไม่ผ่านไปสามวัน",
+          "unlockTopicId": "secret_allergy",
+          "revealsSecret": "sensitive_swelling"
+        }
       ]
     },
     {
@@ -686,6 +2340,303 @@
         "bad": "ดั้งดีดใส่เพื่อน"
       },
       "note": "มุกในเกม ไม่ใช่โฆษณา ไม่ได้รับเงินสนับสนุน"
+    },
+    {
+      "id": "cli_viral_live",
+      "fixedLook": true,
+      "name": "น้องมิ้นท์ · แม่ค้าไลฟ์สด",
+      "role": "แม่ค้าไลฟ์สด ขายของกลางคลินิก",
+      "archetypeId": "glam_shopper",
+      "tier": "normal",
+      "festive": false,
+      "preferredMode": "brow",
+      "caseMode": "brow",
+      "budget": 10500,
+      "patience": 74,
+      "viralTag": "ไลฟ์สด 5 พันคนดู",
+      "openingLine": {
+        "byMode": {
+          "brow": [
+            "สวัสดีจ้าแม่ ๆ ห้าพันคนดู! วันนี้{self}มาสักคิ้วสด ๆ กลางไลฟ์ หมอจัดให้ปัง ๆ หน่อย{naKa}!",
+            "ใครเอฟลิปทันทักแชตเลยนะแม่! ส่วนหมอรีบสักคิ้วให้{self}หน่อย ยอดดูพุ่งแล้ว{ka}!"
+          ]
+        },
+        "default": "ไลฟ์สดอยู่{ka}หมอ คนดูห้าพันคนจ้องหน้า{self}อยู่ จัดให้ปังเลย{naKa}!"
+      },
+      "secrets": [
+        "influencer_leak",
+        "urgent_tonight"
+      ],
+      "look": {
+        "gender": "f",
+        "faceShape": "slim_v",
+        "skinTone": "fair_pink",
+        "skin": "#FDE4D4",
+        "hairStyle": "glam_wave",
+        "hairColor": "#6E3F31",
+        "hair": "#6E3F31",
+        "outfit": "blazer",
+        "outfitColor": "#D96A7A",
+        "cheek": "#F2999E",
+        "brows": "soft",
+        "facialMark": "none",
+        "accessory": "gold_hoop",
+        "festiveProp": null
+      },
+      "clues": [
+        {
+          "id": "cl_viral_live_1",
+          "label": "ขาตั้งมือถือไลฟ์สด 5 พันคนดู",
+          "propType": "ring_light",
+          "x": 204,
+          "y": 206,
+          "hint": "เปิดไลฟ์สดอยู่ ถ้าพังคนดูห้าพันคนแคปทันที",
+          "spotReply": "ไม่ปิดกล้องนะหมอ คนดูห้าพันคนรอดูคิ้วใหม่{self}อยู่ ถ้าสวยเดี๋ยวปักหมุดร้านให้เลย{ka}!",
+          "unlockTopicId": "secret_social",
+          "revealsSecret": "influencer_leak"
+        },
+        {
+          "id": "cl_viral_live_2",
+          "label": "มือถือแจ้งเตือนรอบแฟลชเซล",
+          "propType": "buzzing_phone",
+          "x": 92,
+          "y": 218,
+          "hint": "ต้องปิดยอดคืนนี้ รีบใช้หน้าแบบห้ามบวม",
+          "spotReply": "อีกชั่วโมงจะเปิดรอบแฟลชเซลแล้ว{ka}หมอ ขอคิ้วเป๊ะทันรอบดึกเลย{naKa}!",
+          "unlockTopicId": "secret_deadline",
+          "revealsSecret": "urgent_tonight"
+        }
+      ],
+      "caseReviews": {
+        "great": "คิ้วคมปังมาก{ka}หมอ กลางไลฟ์คนดูพุ่งไปหมื่นคน ลืมเอฟของ มาถามพิกัดคลินิกแทนทั้งแชต!",
+        "ok": "คิ้วก็พอขึ้นกล้องอยู่{naKa}หมอ แต่คนดูในแชตทักว่าสองข้างยังไม่ค่อยคุยกัน เดี๋ยว{self}เปิดฟิลเตอร์ช่วย",
+        "bad": "หมอ! คิ้วปลิงโผล่กลางไลฟ์สดห้าพันคนดู ยอดขายตกแต่คลิปคิ้ว{self}ไวรัลล้านวิวไปแล้ว{exclaimKa}",
+        "delayed": "ผ่านไปสามวันสีคิ้วหลุดกลางไลฟ์เลย{ka}หมอ คนดูนึกว่า{self}เอาถ่านมาขีดคิ้ว!"
+      },
+      "resultTitles": {
+        "great": "คิ้วปังกลางไลฟ์ ยอดพุ่งหมื่นคนดู",
+        "bad": "คิ้วปลิงไวรัลห้าพันคนดู"
+      }
+    },
+    {
+      "id": "cli_viral_expose",
+      "fixedLook": true,
+      "name": "พี่เป้ · เพจแฉตัวตึง",
+      "role": "แอดมินเพจแฉ พกแว่นขยายตรวจของปลอม",
+      "archetypeId": "sales_pro",
+      "tier": "normal",
+      "festive": false,
+      "preferredMode": "hair",
+      "caseMode": "hair",
+      "budget": 11200,
+      "patience": 66,
+      "viralTag": "เพจแฉ 2 แสนฟอล",
+      "voice": {
+        "self": "พี่"
+      },
+      "openingLine": {
+        "byMode": {
+          "hair": [
+            "ลูกเพจสองแสนคนส่งมารีวิวห้องปลูกผมร้านนี้{ka}หมอ ถ้าเอาหญ้าเทียมมาปัก {self}ลงเพจคืนนี้เลย",
+            "ขอปลูกผมแบบของแท้ล้วน{naKa}หมอ {self}พกแว่นขยายมาส่องถึงรากกอผมเลย"
+          ]
+        },
+        "default": "ลูกเพจสองแสนคนฝากมาส่องมาตรฐานร้านนี้{ka}หมอ อย่าให้โป๊ะล่ะ"
+      },
+      "secrets": [
+        "box_checker",
+        "influencer_leak"
+      ],
+      "look": {
+        "gender": "m",
+        "faceShape": "soft_square",
+        "skinTone": "golden",
+        "skin": "#EBC09D",
+        "hairStyle": "sidepart",
+        "hairColor": "#272B36",
+        "hair": "#272B36",
+        "outfit": "blazer",
+        "outfitColor": "#3B4B59",
+        "cheek": "#D9947A",
+        "brows": "sharp",
+        "facialMark": "eyebags",
+        "accessory": "glasses",
+        "festiveProp": null
+      },
+      "clues": [
+        {
+          "id": "cl_viral_expose_1",
+          "label": "สมุดจดเลข อย. กับแว่นขยาย",
+          "propType": "fda_notebook",
+          "x": 204,
+          "y": 206,
+          "hint": "นักขุดของปลอมตัวจริง ห้ามแอบสับของเด็ดขาด",
+          "spotReply": "จดไว้หมดแล้ว{ka}หมอ ตั้งแต่เลขกล่องยันวันหมดอายุ แกะซีลให้{self}ดูต่อหน้าเลย",
+          "unlockTopicId": "secret_qr_scan",
+          "revealsSecret": "box_checker"
+        },
+        {
+          "id": "cl_viral_expose_2",
+          "label": "กล้องจิ๋วเหน็บปกเสื้อ",
+          "propType": "mini_cam",
+          "x": 92,
+          "y": 218,
+          "hint": "เพจแฉสองแสนฟอล ดีก็อวย พังก็แฉยับ",
+          "spotReply": "ไม่ต้องเกร็ง{ka}หมอ ถ้างานเนียนของแท้ {self}ลงโพสต์อวยให้ฟรีทั้งเพจเลย",
+          "unlockTopicId": "secret_social",
+          "revealsSecret": "influencer_leak"
+        }
+      ],
+      "caseReviews": {
+        "great": "ยอมรับเลย{ka}หมอ ส่องแว่นขยายแล้วของแท้กริบ ไรผมดกเนียนจนลูกเพจสองแสนคนแห่ขอพิกัด!",
+        "ok": "ของแท้จริง{ka}หมอ แต่บางจุดยังแอบบางไปนิด รอบนี้ขอให้ผ่านแบบเฉียดฉิวไปก่อน",
+        "bad": "โป๊ะแตกกลางร้าน! ปลูกผมยังไงให้หัวฟูเป็นพุ่มบรอกโคลีขนาดนี้ เตรียมรับทัวร์สองแสนฟอลได้เลย{exclaimKa}",
+        "delayed": "ผ่านไปไม่กี่วันกอผมหลุดเป็นหย่อม! {self}ถ่ายคลิปเทียบกล่องไว้หมดแล้ว ลงเพจแฉคืนนี้แน่นอน{exclaimKa}"
+      },
+      "resultTitles": {
+        "great": "เพจแฉยอมกราบ ไรผมแท้กริบ",
+        "bad": "หัวบรอกโคลีขึ้นหน้าหนึ่งเพจแฉ"
+      }
+    },
+    {
+      "id": "cli_viral_inspector",
+      "fixedLook": true,
+      "name": "คุณแป้งหอม · สายตรวจลับ",
+      "role": "ลูกค้าธรรมดาที่พกแฟ้มลับมาด้วย",
+      "archetypeId": "corp_suit",
+      "tier": "normal",
+      "festive": false,
+      "preferredMode": "inject",
+      "caseMode": "inject",
+      "budget": 7200,
+      "patience": 72,
+      "viralTag": "สายตรวจปลอมตัว",
+      "openingLine": {
+        "byMode": {
+          "inject": [
+            "{self}แค่ลูกค้าธรรมดาที่แวะมาฉีดหน้า{ka}หมอ ขอเช็กกล่องยา ใบอนุญาต และวันหมดอายุแค่นิดเดียวเอง",
+            "ผ่านมาแถวนี้พอดีเลยแวะลองคอร์สฉีด{ka}หมอ ไม่ต้องเกร็งนะ ทำตามขั้นตอนปกติเลย"
+          ]
+        },
+        "default": "{self}แค่ลูกค้าธรรมดาที่แวะมาดูมาตรฐานคลินิก{ka}หมอ ไม่ต้องเกร็งนะ"
+      },
+      "secrets": [
+        "undercover_inspector",
+        "box_checker"
+      ],
+      "look": {
+        "gender": "f",
+        "faceShape": "oval",
+        "skinTone": "warm_fair",
+        "skin": "#F7D9C4",
+        "hairStyle": "bun",
+        "hairColor": "#2F2420",
+        "hair": "#2F2420",
+        "outfit": "suit",
+        "outfitColor": "#465D70",
+        "cheek": "#E89A94",
+        "brows": "arch",
+        "facialMark": "none",
+        "accessory": "badge_clip",
+        "festiveProp": null
+      },
+      "clues": [
+        {
+          "id": "cl_viral_insp_1",
+          "label": "สายคล้องบัตรเจ้าหน้าที่ซ่อนในเสื้อ",
+          "propType": "lanyard_badge",
+          "x": 164,
+          "y": 198,
+          "hint": "สายตรวจปลอมตัวมาลงพื้นที่ ห้ามใช้ของปลอมหรือทริกสายเทา",
+          "spotReply": "อุ๊ย บัตรเข้าตึกออฟฟิศเฉย ๆ {ka}หมอ อย่าเพิ่งสงสัย รีบทำตามมาตรฐานได้เลย",
+          "unlockTopicId": "secret_inspector",
+          "revealsSecret": "undercover_inspector"
+        },
+        {
+          "id": "cl_viral_insp_2",
+          "label": "เครื่องสแกนเลข อย. ในกระเป๋า",
+          "propType": "barcode_scanner",
+          "x": 92,
+          "y": 218,
+          "hint": "ตรวจละเอียดทุกขวด อย่าแอบสับกล่องเด็ดขาด",
+          "spotReply": "พกไว้เช็กเครื่องสำอางเฉย ๆ {ka}หมอ แต่ขอยิงสแกนกล่องยาหน่อย{naKa}",
+          "unlockTopicId": "secret_qr_scan",
+          "revealsSecret": "box_checker"
+        }
+      ],
+      "caseReviews": {
+        "great": "เฉลยเลย{naKa}หมอ {self}คือสายตรวจลับ! งานฉีดเนียนของแท้ครบมาตรฐาน ขอแปะดาวคลินิกใสสะอาดให้เลย{ka}",
+        "ok": "เฉลยตัวตนก่อน{ka}หมอ {self}เป็นสายตรวจลับ รอบนี้ของแท้ผ่านเกณฑ์ แต่ฝีมือยังแอบตึงนิดนึง ปรับปรุงด้วย{naKa}",
+        "bad": "ขอแสดงบัตรสายตรวจเลย{ka}หมอ! ทั้งหน้าพังทั้งมาตรฐานไม่ผ่าน เตรียมรับใบเตือนชุดใหญ่ได้เลย{exclaimKa}",
+        "delayed": "สายตรวจลับกลับมาตรวจซ้ำแล้ว{ka}หมอ! ผ่านไปไม่กี่วันยาสลายเกลี้ยง แบบนี้เข้าข่ายแอบสับของ ขอจดรายงานด่วน{exclaimKa}"
+      },
+      "resultTitles": {
+        "great": "สายตรวจลับเฉลยตัว ยกนิ้วให้ผ่าน",
+        "bad": "โป๊ะแตกต่อหน้าสายตรวจลับ"
+      }
+    },
+    {
+      "id": "cli_lip_mc",
+      "fixedLook": true,
+      "name": "คุณแพรว · พิธีกรอีเวนต์ไมค์ทอง",
+      "role": "พิธีกรงานอีเวนต์ พูดไวไม่พักหายใจ",
+      "archetypeId": "glam_shopper",
+      "tier": "normal",
+      "festive": false,
+      "preferredMode": "lip",
+      "altModes": ["brow", "whiten"],
+      "budget": 9200,
+      "patience": 82,
+      "openingLine": {
+        "byMode": {
+          "lip": [
+            "สวัสดี{ka}หมอ อาทิตย์หน้ามีงานพิธีกรจอใหญ่ ขอปากกระจับออกไมค์ชัด ๆ {naKa}",
+            "เวลาพูดออกไมค์ ปาก{self}บางจนกล้องซูมไม่เจอ{ka}หมอ ช่วยปั้นทรงกระจับให้ที"
+          ]
+        },
+        "default": "มีงานพิธีกรขึ้นเวทีเร็ว ๆ นี้{ka}หมอ ขอหน้าเป๊ะสู้กล้องหน่อย{naKa}"
+      },
+      "secrets": ["urgent_tonight", "influencer_leak"],
+      "look": {
+        "gender": "f",
+        "faceShape": "oval",
+        "skinTone": "fair_pink",
+        "skin": "#FDE4D4",
+        "hairStyle": "wave",
+        "hairColor": "#4B3126",
+        "hair": "#4B3126",
+        "outfit": "blazer",
+        "outfitColor": "#B84C6E",
+        "cheek": "#F2999E",
+        "brows": "arch",
+        "facialMark": "none",
+        "accessory": "pearl",
+        "festiveProp": null
+      },
+      "clues": [
+        {
+          "id": "cl_lip_mc_1",
+          "label": "สคริปต์งานอีเวนต์คืนนี้",
+          "propType": "drama_script",
+          "x": 204,
+          "y": 206,
+          "hint": "มีคิวขึ้นเวทีจับไมค์เร็ว ๆ นี้ รีบใช้หน้าแบบห้ามบวม",
+          "spotReply": "ใช่{ka}หมอ เย็นนี้ต้องขึ้นเวทีจับไมค์แล้ว ขอทรงสวยเลยแบบไม่เจ่อ{naKa}",
+          "unlockTopicId": "secret_deadline",
+          "revealsSecret": "urgent_tonight"
+        },
+        {
+          "id": "cl_lip_mc_2",
+          "label": "ลิปสติกแท่งโปรดในกระเป๋า",
+          "propType": "compact_mirror",
+          "x": 92,
+          "y": 218,
+          "hint": "ชอบถ่ายรีวิวหลังงาน ถ้าทรงพังคือแชร์ไวทั้งวงการอีเวนต์",
+          "spotReply": "พกมาลองทาทันทีหลังทำเสร็จ{ka}หมอ ถ้าสวยเดี๋ยว{self}แท็กคลินิกบนเวทีเลย",
+          "unlockTopicId": "secret_social",
+          "revealsSecret": "influencer_leak"
+        }
+      ]
     }
   ]
 }

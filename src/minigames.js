@@ -15,6 +15,9 @@ import {
   scoreMaskSpread,
   scoreWhitenGlow,
   scoreLiftPull,
+  scoreHairPlant,
+  scoreBrowDraw,
+  scoreLipPump,
   clamp,
 } from './engine.js';
 import {
@@ -55,6 +58,19 @@ import {
   setLiftPartner,
   createLiftSnap,
 } from './lift-svg.js';
+import {
+  HAIR_SPOTS,
+  createHairSpot,
+  setHairSpotLevel,
+} from './hair-svg.js';
+import {
+  createBrowOverlay,
+  setBrowLevel,
+} from './brow-svg.js';
+import {
+  createLipOverlay,
+  setLipLevel,
+} from './lip-svg.js';
 import { MODE_LABELS_TH } from './dialogue.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -744,6 +760,7 @@ export function mountMinigame(container, {
     cleanups.push(() => document.removeEventListener('visibilitychange', onVis));
   }
 
+
   /* ---------------- MODE 2: INCISION (Brow/Eyelid Comedy Guide + Cosmetic Stylus) ---------------- */
   else if (mode === 'incision') {
     // Arch cleanly ABOVE brows/eyes (y=94..102) on createFaceSvg viewBox="44 36 200 218"
@@ -897,6 +914,7 @@ export function mountMinigame(container, {
     document.addEventListener('visibilitychange', onVis);
     cleanups.push(() => document.removeEventListener('visibilitychange', onVis));
   }
+
 
   /* ---------------- MODE 4: LASER (Rub the spots away, keep moving, lift to cool down) ---------------- */
   else if (mode === 'laser') {
@@ -1078,6 +1096,7 @@ export function mountMinigame(container, {
     document.addEventListener('visibilitychange', onVis);
     cleanups.push(() => document.removeEventListener('visibilitychange', onVis));
   }
+
 
   /* ---------------- MODE 5: MASK (Spread it before it dries, then peel upwards while the gauge is green) ---------------- */
   else if (mode === 'mask') {
@@ -1283,6 +1302,7 @@ export function mountMinigame(container, {
     cleanups.push(() => document.removeEventListener('visibilitychange', onVis));
   }
 
+
   /* ---------------- MODE 6: WHITEN (Hold the light on each tooth, let go while the gauge is green) ---------------- */
   else if (mode === 'whiten') {
     // Better gel brightens slower and has a wider green zone. A nurse widens corridorScale, so she helps here too.
@@ -1439,6 +1459,7 @@ export function mountMinigame(container, {
     document.addEventListener('visibilitychange', onVis);
     cleanups.push(() => document.removeEventListener('visibilitychange', onVis));
   }
+
 
   /* ---------------- MODE 7: LIFT (Drag each tape up and out, let go while the gauge is green, match both sides) ---------------- */
   else if (mode === 'lift') {
@@ -1635,6 +1656,442 @@ export function mountMinigame(container, {
     cleanups.push(() => document.removeEventListener('visibilitychange', onVis));
   }
 
+
+  /* ---------------- MODE 8: HAIR (Tap each hairline spot twice for lush density; 3rd tap over-plants into broccoli puff) ---------------- */
+  else if (mode === 'hair') {
+    const wobble = clamp(Number(loadout.jitter) || 0, 0, 0.6);
+    const gradeId = loadout.gradeId || 'clinic_std';
+    const spots = HAIR_SPOTS.map((s) => ({
+      ...s,
+      node: createHairSpot(s, gradeId),
+      level: 0,
+      lastTapAt: 0,
+    }));
+    const total = spots.length;
+    let ending = false;
+    let shownStatus = '';
+
+    const say = (text) => {
+      if (text === shownStatus) return;
+      shownStatus = text;
+      setStatus(text);
+    };
+    const countDone = () => spots.filter((s) => s.level >= 2).length;
+    const countOver = () => spots.filter((s) => s.level >= 3).length;
+    const showProgress = () => setProgress((countDone() / total) * 100, `ปักไรผม ${countDone()}/${total} จุด`);
+
+    const endWith = (wait) => {
+      if (ending) return;
+      ending = true;
+      activePointers.clear();
+      const levels = spots.map((s) => s.level);
+      const result = scoreHairPlant({ levels }, { scoreBonus });
+      if (result.overGrown) {
+        if (onSound) onSound('browOff');
+        say('ปักเกินจนหัวฟูเป็นพุ่มบรอกโคลีแล้ว!');
+        setExpr('awkward');
+      } else {
+        say(countOver() > 0 ? 'เสร็จแล้ว แต่มีบางกอฟูนำเพื่อนไปนิด' : 'ไรผมดกเนียนครบทุกจุด กำลังเช็กผล...');
+        setExpr(countOver() > 0 ? 'neutral' : 'happy');
+      }
+      transitionTimer = setTimeout(() => {
+        transitionTimer = null;
+        complete(result);
+      }, wait);
+    };
+
+    svg.append(...spots.map((s) => s.node));
+    say('แตะปักจุดละ 2 ครั้งให้ดกพอดี อย่ากดครั้งที่ 3');
+    showProgress();
+
+    const onDown = (e) => {
+      if (finished || destroyed || ending) return;
+      activePointers.add(e.pointerId);
+      const at = getSvgPoint(svg, e.clientX, e.clientY);
+      const near = spots
+        .map((s) => ({ s, d: Math.hypot(at.x - s.x, at.y - s.y) }))
+        .filter(({ d }) => d <= 18)
+        .sort((a, b) => a.d - b.d)[0];
+      if (!near) return;
+      const spot = near.s;
+      const now = performance.now ? performance.now() : Date.now();
+      const rushedLowGrade = wobble >= 0.25 && spot.level === 1 && (now - spot.lastTapAt) < 260;
+      spot.lastTapAt = now;
+
+      if (spot.level >= 3) {
+        say('จุดนี้ฟูเป็นพุ่มไปแล้ว ไปปักจุดอื่นต่อ');
+        return;
+      }
+      if (spot.level === 0) {
+        spot.level = 1;
+        setHairSpotLevel(spot.node, 1);
+        if (onSound) onSound('ready');
+        setExpr('neutral');
+        say('ปักหน่อแรกแล้ว แตะซ้ำอีก 1 ครั้งให้ดกพอดี');
+      } else if (spot.level === 1 && !rushedLowGrade) {
+        spot.level = 2;
+        setHairSpotLevel(spot.node, 2);
+        if (onSound) onSound('perfect');
+        setExpr('happy');
+        say('ดกพอดีเป๊ะ! อย่าแตะจุดนี้ซ้ำนะ');
+      } else {
+        spot.level = 3;
+        setHairSpotLevel(spot.node, 3);
+        if (onSound) onSound('oops');
+        setExpr('awkward');
+        say(rushedLowGrade ? 'ของเกรดต่ำฟูพรวด! กดช้า ๆ หน่อย' : 'โอ๊ะ ปักเกิน! ฟูเป็นพุ่มบรอกโคลีไปแล้ว');
+      }
+      showProgress();
+
+      if (countOver() >= 2) {
+        endWith(850);
+      } else if (countDone() === total) {
+        endWith(650);
+      }
+    };
+
+    const onUpOrCancel = (e) => {
+      activePointers.delete(e.pointerId);
+    };
+    const onInterrupt = () => {
+      activePointers.clear();
+    };
+
+    svg.addEventListener('pointerdown', onDown);
+    cleanups.push(() => svg.removeEventListener('pointerdown', onDown));
+    addWindowListener('pointerup', onUpOrCancel);
+    addWindowListener('pointercancel', onUpOrCancel);
+    addWindowListener('blur', onInterrupt);
+    addWindowListener('pagehide', onInterrupt);
+    const onVis = () => { if (document.hidden) onInterrupt(); };
+    document.addEventListener('visibilitychange', onVis);
+    cleanups.push(() => document.removeEventListener('visibilitychange', onVis));
+  }
+
+  /* ---------------- MODE 9: BROW (Hold to fill left brow, then right brow; >0.78 = leech brow) ---------------- */
+  else if (mode === 'brow') {
+    const wobble = clamp(Number(loadout.jitter) || 0, 0, 0.6);
+    const gradeId = loadout.gradeId || 'clinic_std';
+    const overlay = createBrowOverlay(gradeId);
+    svg.appendChild(overlay);
+
+    // Compact bottom fill gauge inside SVG (y=222..238, clear of face)
+    const gx = 68;
+    const gy = 224;
+    const gw = 152;
+    const gh = 14;
+    const gaugeG = sEl('g', { class: 'brow-gauge' });
+    gaugeG.append(
+      sEl('rect', { x: gx - 2, y: gy - 2, width: gw + 4, height: gh + 4, rx: 9, fill: '#FFFDF8', stroke: '#D7C6B4', 'stroke-width': 1.5 }),
+      sEl('rect', { x: gx, y: gy, width: gw, height: gh, rx: 7, fill: '#F1E6D8' }),
+      sEl('rect', { x: gx + gw * 0.5, y: gy, width: gw * 0.25, height: gh, fill: '#B8E5C5' }),
+      sEl('rect', { x: gx + gw * 0.78, y: gy, width: gw * 0.22, height: gh, rx: 5, fill: '#F5C1B5' }),
+    );
+    const fillBar = sEl('rect', { x: gx, y: gy + 2, width: 0, height: gh - 4, rx: 5, fill: '#4FA9C4' });
+    const marker = sEl('rect', { x: gx - 2, y: gy - 3, width: 4, height: gh + 6, rx: 2, fill: '#2D2620' });
+    gaugeG.append(fillBar, marker);
+    svg.appendChild(gaugeG);
+
+    let side = 'left'; // 'left' -> 'right' -> 'done'
+    let leftVal = 0;
+    let rightVal = 0;
+    let holding = false;
+    let holdPointerId = null;
+    let rafId = null;
+    let lastTs = 0;
+    let ending = false;
+    let shownStatus = '';
+
+    const fillRate = 0.56 + wobble * 0.62; // units per second
+
+    const say = (text) => {
+      if (text === shownStatus) return;
+      shownStatus = text;
+      setStatus(text);
+    };
+
+    const stopLoop = () => {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      lastTs = 0;
+    };
+
+    const renderGauge = (val) => {
+      const v = clamp(val, 0, 1);
+      fillBar.setAttribute('width', String(Math.max(0, gw * v)));
+      fillBar.setAttribute('fill', v > 0.78 ? '#DF745C' : v >= 0.5 ? '#4FB06D' : '#4FA9C4');
+      marker.setAttribute('x', String(gx + gw * v - 2));
+    };
+
+    const showStepProgress = () => {
+      if (side === 'left') setProgress(0, 'คิ้วซ้าย (1/2) · กดค้างเติมสี');
+      else if (side === 'right') setProgress(50, 'คิ้วขวา (2/2) · กดค้างให้เท่ากัน');
+      else setProgress(100, 'สักคิ้วครบ 2 ข้าง');
+    };
+
+    const finishBrow = () => {
+      if (ending) return;
+      ending = true;
+      holding = false;
+      holdPointerId = null;
+      activePointers.clear();
+      stopLoop();
+      side = 'done';
+      showStepProgress();
+      const result = scoreBrowDraw({ left: leftVal, right: rightVal }, { scoreBonus });
+      if (result.leech) {
+        if (onSound) onSound('browOff');
+        say('โอ๊ะ ค้างนานเกิน! ได้คิ้วปลิงหนาเตอะไปแล้ว');
+        setExpr('awkward');
+      } else if (result.skewed) {
+        if (onSound) onSound('oops');
+        say('คิ้วสองข้างหนาไม่เท่ากัน กำลังเช็กผล...');
+        setExpr('awkward');
+      } else {
+        if (onSound) onSound('perfect');
+        say('คิ้วคมเป๊ะครบสองข้าง กำลังเช็กผล...');
+        setExpr('happy');
+      }
+      transitionTimer = setTimeout(() => {
+        transitionTimer = null;
+        complete(result);
+      }, result.leech ? 850 : 650);
+    };
+
+    const lockCurrentSide = () => {
+      holding = false;
+      holdPointerId = null;
+      stopLoop();
+      const v = side === 'left' ? leftVal : rightVal;
+      if (v > 0.78) {
+        if (onSound) onSound('oops');
+        setExpr('awkward');
+      } else if (v >= 0.5) {
+        if (onSound) onSound('perfect');
+        setExpr('happy');
+      } else {
+        if (onSound) onSound('ready');
+        setExpr('neutral');
+      }
+
+      if (side === 'left') {
+        side = 'right';
+        renderGauge(0);
+        showStepProgress();
+        say(v > 0.78
+          ? 'คิ้วซ้ายหนาเป็นปลิงแล้ว! ลองกดค้างคิ้วขวาต่อ'
+          : v >= 0.5
+            ? 'คิ้วซ้ายคมเป๊ะ! กดค้างเติมคิ้วขวาให้เท่ากัน'
+            : 'คิ้วซ้ายยังบางนิดนึง กดค้างเติมคิ้วขวาต่อ');
+      } else if (side === 'right') {
+        finishBrow();
+      }
+    };
+
+    const tick = (ts) => {
+      if (!holding || finished || destroyed || ending) {
+        stopLoop();
+        return;
+      }
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min(0.08, Math.max(0, (ts - lastTs) / 1000));
+      lastTs = ts;
+      if (side === 'left') {
+        leftVal = clamp(leftVal + fillRate * dt, 0, 1);
+        setBrowLevel(overlay, 'left', leftVal);
+        renderGauge(leftVal);
+        if (leftVal >= 0.99) {
+          lockCurrentSide();
+          return;
+        }
+      } else if (side === 'right') {
+        rightVal = clamp(rightVal + fillRate * dt, 0, 1);
+        setBrowLevel(overlay, 'right', rightVal);
+        renderGauge(rightVal);
+        if (rightVal >= 0.99) {
+          lockCurrentSide();
+          return;
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+
+    setBrowLevel(overlay, 'left', 0);
+    setBrowLevel(overlay, 'right', 0);
+    renderGauge(0);
+    showStepProgress();
+    say('กดค้างที่หน้าเพื่อเติมคิ้วซ้าย ปล่อยตอนเข้าโซนเขียว');
+
+    const onDown = (e) => {
+      if (finished || destroyed || ending || holding || side === 'done') return;
+      activePointers.add(e.pointerId);
+      holding = true;
+      holdPointerId = e.pointerId;
+      if (onSound) onSound('ready');
+      lastTs = 0;
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const onUpOrCancel = (e) => {
+      activePointers.delete(e.pointerId);
+      if (holding && holdPointerId === e.pointerId && !finished && !destroyed && !ending) {
+        lockCurrentSide();
+      }
+    };
+
+    const onInterrupt = () => {
+      activePointers.clear();
+      if (holding && !finished && !destroyed && !ending) {
+        lockCurrentSide();
+      } else {
+        stopLoop();
+      }
+    };
+
+    svg.addEventListener('pointerdown', onDown);
+    cleanups.push(() => {
+      stopLoop();
+      svg.removeEventListener('pointerdown', onDown);
+    });
+    addWindowListener('pointerup', onUpOrCancel);
+    addWindowListener('pointercancel', onUpOrCancel);
+    addWindowListener('blur', onInterrupt);
+    addWindowListener('pagehide', onInterrupt);
+    const onVis = () => { if (document.hidden) onInterrupt(); };
+    document.addEventListener('visibilitychange', onVis);
+    cleanups.push(() => document.removeEventListener('visibilitychange', onVis));
+  }
+
+  /* ---------------- MODE 10: LIP (Tap to pump filler into green zone 0.53..0.80; >0.80 = duck lips) ---------------- */
+  else if (mode === 'lip') {
+    const wobble = clamp(Number(loadout.jitter) || 0, 0, 0.6);
+    const gradeId = loadout.gradeId || 'clinic_std';
+    const overlay = createLipOverlay(gradeId);
+    svg.appendChild(overlay);
+
+    const gx = 68;
+    const gy = 224;
+    const gw = 152;
+    const gh = 14;
+    const gaugeG = sEl('g', { class: 'lip-gauge' });
+    gaugeG.append(
+      sEl('rect', { x: gx - 2, y: gy - 2, width: gw + 4, height: gh + 4, rx: 9, fill: '#FFFDF8', stroke: '#D7C6B4', 'stroke-width': 1.5 }),
+      sEl('rect', { x: gx, y: gy, width: gw, height: gh, rx: 7, fill: '#F1E6D8' }),
+      sEl('rect', { x: gx + gw * 0.53, y: gy, width: gw * 0.27, height: gh, fill: '#B8E5C5' }),
+      sEl('rect', { x: gx + gw * 0.8, y: gy, width: gw * 0.2, height: gh, rx: 5, fill: '#F5C1B5' }),
+    );
+    const fillBar = sEl('rect', { x: gx, y: gy + 2, width: 0, height: gh - 4, rx: 5, fill: '#D86C88' });
+    const marker = sEl('rect', { x: gx - 2, y: gy - 3, width: 4, height: gh + 6, rx: 2, fill: '#2D2620' });
+    gaugeG.append(fillBar, marker);
+    svg.appendChild(gaugeG);
+
+    const doneBtn = document.createElement('button');
+    doneBtn.type = 'button';
+    doneBtn.className = 'btn btn-primary lip-finish-btn';
+    doneBtn.textContent = 'หยุดปั๊ม · ส่งงานเลย';
+    doneBtn.disabled = true;
+    doneBtn.setAttribute('data-lip-finish', 'true');
+    const footerEl = container.closest?.('[data-treatment-shell]')?.querySelector?.('[data-treatment-footer]');
+    if (footerEl) {
+      footerEl.insertBefore(doneBtn, footerEl.firstChild);
+    } else {
+      container.appendChild(doneBtn);
+    }
+
+    let level = 0;
+    let taps = 0;
+    let ending = false;
+
+    const renderGauge = (val) => {
+      const v = clamp(val, 0, 1);
+      fillBar.setAttribute('width', String(Math.max(0, gw * v)));
+      fillBar.setAttribute('fill', v > 0.8 ? '#DF745C' : v >= 0.53 ? '#4FB06D' : '#D86C88');
+      marker.setAttribute('x', String(gx + gw * v - 2));
+    };
+
+    const finishLip = () => {
+      if (ending || finished || destroyed) return;
+      ending = true;
+      doneBtn.disabled = true;
+      activePointers.clear();
+      const result = scoreLipPump({ level, taps }, { scoreBonus });
+      setProgress(100, result.duck ? 'ปากเป็ดเจ่อ!' : 'ปั้นปากเสร็จแล้ว');
+      if (result.duck) {
+        if (onSound) onSound('browOff');
+        setStatus('โอ๊ะ มือลั่นปั๊มเกิน! ได้ปากเป็ดไส้กรอกไปแล้ว');
+        setExpr('awkward');
+      } else if (result.underfilled) {
+        if (onSound) onSound('oops');
+        setStatus('ปากยังอิ่มไม่ถึงโซนเขียว กำลังเช็กผล...');
+        setExpr('neutral');
+      } else {
+        if (onSound) onSound('perfect');
+        setStatus('ทรงปากกระจับฉ่ำเป๊ะ กำลังเช็กผล...');
+        setExpr('happy');
+      }
+      transitionTimer = setTimeout(() => {
+        transitionTimer = null;
+        complete(result);
+      }, result.duck ? 850 : 600);
+    };
+
+    setLipLevel(overlay, 0);
+    renderGauge(0);
+    setProgress(0, 'แตะที่ปากเพื่อปั๊มทีละจึ้ก');
+    setStatus('แตะที่หน้าเพื่อปั๊มฟิลเลอร์ปากเข้าโซนเขียว แล้วกดส่งงาน');
+
+    const onDown = (e) => {
+      if (finished || destroyed || ending) return;
+      activePointers.add(e.pointerId);
+      taps += 1;
+      const baseStep = 0.13 + wobble * 0.08;
+      const jitterShift = wobble > 0 ? ((taps % 2 === 0 ? 1 : -0.45) * wobble * 0.05) : 0;
+      level = clamp(level + baseStep + jitterShift, 0, 1);
+      setLipLevel(overlay, level);
+      renderGauge(level);
+      doneBtn.disabled = false;
+
+      if (level > 0.8) {
+        finishLip();
+        return;
+      }
+      if (level >= 0.53) {
+        if (onSound) onSound('perfect');
+        setExpr('happy');
+        setProgress(Math.round(level * 100), 'เข้าโซนเขียวแล้ว! กดส่งงานได้เลย');
+        setStatus('ทรงกระจับเข้าโซนเขียวแล้ว! กดปุ่มหยุดปั๊มด้านล่างได้เลย');
+      } else {
+        if (onSound) onSound('tap');
+        setProgress(Math.round(level * 100), `ปั๊มไปแล้ว ${taps} จึ้ก`);
+        setStatus('แตะปั๊มต่ออีกนิดให้เข้าโซนเขียว');
+      }
+    };
+
+    const onUpOrCancel = (e) => {
+      activePointers.delete(e.pointerId);
+    };
+    const onInterrupt = () => {
+      activePointers.clear();
+    };
+    const onFinishClick = () => {
+      if (taps > 0) finishLip();
+    };
+
+    svg.addEventListener('pointerdown', onDown);
+    doneBtn.addEventListener('click', onFinishClick);
+    cleanups.push(() => {
+      svg.removeEventListener('pointerdown', onDown);
+      doneBtn.removeEventListener('click', onFinishClick);
+      if (doneBtn.parentNode) doneBtn.parentNode.removeChild(doneBtn);
+    });
+    addWindowListener('pointerup', onUpOrCancel);
+    addWindowListener('pointercancel', onUpOrCancel);
+    addWindowListener('blur', onInterrupt);
+    addWindowListener('pagehide', onInterrupt);
+  }
+
   /* ---------------- MODE 3: SURGERY (Nose Bridge Splint + Bottom Rhythm Gauge, 0 Eye Obstruction) ---------------- */
   else {
     let step = 1; // 1: align kraft nose guide, 2: rhythm tension gauge, 3: 3 star plasters
@@ -1810,6 +2267,7 @@ export function mountMinigame(container, {
     document.addEventListener('visibilitychange', onVis);
     cleanups.push(() => document.removeEventListener('visibilitychange', onVis));
   }
+
 
   return { destroy, finishAuto };
 }

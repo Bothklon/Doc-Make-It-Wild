@@ -61,7 +61,7 @@
       "signName": "ศูนย์สกิน VIP",
       "theme": "vip",
       "perk": "เคส 4 ดาวขึ้นไปได้ทิปเพิ่ม 5% ทันที และเพิ่มอีก 1% ต่อระดับห้องในคูหานี้",
-      "rooms": ["inject_room", "incision_room", "surgery_room", "laser_room", "mask_room", "whiten_room", "lift_room", "vip_lounge", "recovery_ward"],
+      "rooms": ["inject_room", "incision_room", "surgery_room", "laser_room", "mask_room", "whiten_room", "lift_room", "hair_room", "brow_room", "lip_room", "vip_lounge", "recovery_ward"],
       "floors": [
         {
           "floor": 1,
@@ -102,7 +102,7 @@
       "signName": "สตูฯ & เอเจนซี่",
       "theme": "agency",
       "perk": "ลูกค้ามาเพิ่มวันละ 1 คนทันที และเพิ่มอีก 1 คนทุก 6 ระดับห้องในคูหานี้",
-      "rooms": ["inject_room", "incision_room", "surgery_room", "laser_room", "mask_room", "whiten_room", "lift_room", "pr_office", "photo_studio", "vip_lounge", "recovery_ward"],
+      "rooms": ["inject_room", "incision_room", "surgery_room", "laser_room", "mask_room", "whiten_room", "lift_room", "hair_room", "brow_room", "lip_room", "pr_office", "photo_studio", "vip_lounge", "recovery_ward"],
       "floors": [
         {
           "floor": 1,
@@ -237,6 +237,45 @@
       "mode": "lift",
       "staffRole": "junior_doc",
       "effect": "โหมดยกกระชับ · Lv.3 ปลดล็อกสูตรลับ"
+    },
+    "hair_room": {
+      "id": "hair_room",
+      "name": "ห้องปลูกผม",
+      "shortName": "ห้องปลูกผม",
+      "buildCost": 7500,
+      "upgradeCosts": [0, 5200, 10800],
+      "maxLevel": 3,
+      "maxCount": 2,
+      "allowedFloors": [1, 2, 3],
+      "mode": "hair",
+      "staffRole": "junior_doc",
+      "effect": "โหมดปลูกผม · Lv.3 ปลดล็อกสูตรลับ"
+    },
+    "brow_room": {
+      "id": "brow_room",
+      "name": "ห้องสักคิ้ว",
+      "shortName": "ห้องสักคิ้ว",
+      "buildCost": 6800,
+      "upgradeCosts": [0, 4800, 9800],
+      "maxLevel": 3,
+      "maxCount": 2,
+      "allowedFloors": [1, 2, 3],
+      "mode": "brow",
+      "staffRole": "junior_doc",
+      "effect": "โหมดสักคิ้ว · Lv.3 ปลดล็อกสูตรลับ"
+    },
+    "lip_room": {
+      "id": "lip_room",
+      "name": "ห้องปั้นปากกระจับ",
+      "shortName": "ห้องปั้นปาก",
+      "buildCost": 7200,
+      "upgradeCosts": [0, 5000, 10400],
+      "maxLevel": 3,
+      "maxCount": 2,
+      "allowedFloors": [1, 2, 3],
+      "mode": "lip",
+      "staffRole": "junior_doc",
+      "effect": "โหมดปั้นปาก · Lv.3 ปลดล็อกสูตรลับ"
     },
     "stairs_f2": {
       "id": "stairs_f2",
