@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "หมอ....ทำหน้าให้มันส์หน่อย (Doc, Make It Wild!)",
+  "short_name": "หมอทำหน้า",
+  "description": "เกมคลินิกความงามคอมเมดี้เสียดสี สไตล์กระดาษตัด 2D เล่นมือเดียว",
+  "lang": "th",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#EFE4D0",
+  "theme_color": "#4A7C6F",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "./icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
