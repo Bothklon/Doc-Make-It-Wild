@@ -182,4 +182,8 @@ begin
 end;
 $$;
 
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.dmiw_clinic_snapshots to authenticated;
+grant select, update on public.dmiw_raid_inbox to authenticated;
 grant execute on function public.submit_dmiw_raid(uuid, text, text, text, text, boolean, uuid) to authenticated;
+notify pgrst, 'reload schema';

@@ -987,8 +987,8 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
           class: 'btn btn-primary paper-press raid-open-btn',
           'data-act': 'open-raid-modal',
           text: raidState.pendingPranks.length > 0
-            ? `สายลับย่าน (${raidState.pendingPranks.length})`
-            : `สายลับย่าน (${raidsLeft}/3)`,
+            ? `โดนป่วน! (${raidState.pendingPranks.length})`
+            : `แอบป่วน (${raidsLeft}/3)`,
           onClick: () => {
             audio.play('click');
             openRaidHubModal({

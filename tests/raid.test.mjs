@@ -69,9 +69,11 @@ test('Shareable Clinic Code encodes, decodes, and clamps tampered data', () => {
   // Bad code rejected
   assert.equal(decodeClinicCode('BAD-CODE').ok, false);
 
-  // Tampered remote values clamped
+  // Tampered remote values clamped; full Thai tagline (>40 chars) preserved
+  const longTag = 'เน้นดึงตึงด้วยเทปใสราคาเบา ยังไม่มีระบบป้องกัน';
   const clamped = normalizeRaidTarget({
     clinicName: 'https://spam.com',
+    tagline: longTag,
     floors: 99,
     booths: 50,
     staffCount: 999,
@@ -82,6 +84,7 @@ test('Shareable Clinic Code encodes, decodes, and clamps tampered data', () => {
   assert.equal(clamped.staffCount, 16);
   assert.deepEqual(clamped.defenses, ['cctv_cam']);
   assert.equal(clamped.clinicName, 'คลินิกคู่แข่งประจำซอย');
+  assert.equal(clamped.tagline, longTag);
   assert.equal(sanitizePublicClinicName('คลินิกดี ๆ'), 'คลินิกดี ๆ');
 });
 
@@ -325,6 +328,64 @@ test('openRaidHubModal renders cleanly with mock DOM and zero ReferenceErrors', 
     showToast: () => {},
     openCloudModal: () => {},
   });
-  assert.ok(openedTitle.includes('สายลับ'));
+  assert.ok(openedTitle.includes('แอบป่วน'));
   assert.equal(openedNodes.length, 2);
+});
+
+test('raid-online auto-refreshes expired token on 401 and classifies 403/42501 as SETUP_NEEDED', async () => {
+  const mem = new Map();
+  mem.set(AUTH_STORAGE_KEY, JSON.stringify({
+    userId: 'u-me',
+    accessToken: 'stale-tok',
+    refreshToken: 'ref-1',
+    expiresAt: Date.now() + 3600_000,
+  }));
+  const storage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+    removeItem: (k) => mem.delete(k),
+  };
+
+  // 1. 403 + 42501 permission denied -> SETUP_NEEDED (not SESSION_EXPIRED)
+  const clientPerm = createRaidOnlineClient({
+    storage,
+    fetchImpl: async () => ({
+      ok: false,
+      status: 403,
+      text: async () => JSON.stringify({ code: '42501', message: 'permission denied for table dmiw_clinic_snapshots' }),
+    }),
+  });
+  const permRes = await clientPerm.fetchTargets(1, 6);
+  assert.equal(permRes.ok, false);
+  assert.equal(permRes.code, 'SETUP_NEEDED');
+  assert.equal(permRes.status, 403);
+
+  // 2. 401 -> auto refresh -> retry succeeds
+  let attempts = 0;
+  const clientRefresh = createRaidOnlineClient({
+    storage,
+    fetchImpl: async (url, init) => {
+      if (url.includes('/auth/v1/token?grant_type=refresh_token')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({
+            access_token: 'fresh-tok',
+            refresh_token: 'ref-2',
+            expires_in: 3600,
+            user: { id: 'u-me', email: 'test@example.com' },
+          }),
+        };
+      }
+      attempts += 1;
+      if (init.headers.Authorization === 'Bearer stale-tok') {
+        return { ok: false, status: 401, text: async () => '{"message":"JWT expired"}' };
+      }
+      return { ok: true, status: 200, text: async () => '[]' };
+    },
+  });
+  const refRes = await clientRefresh.fetchTargets(1, 6);
+  assert.equal(refRes.ok, true);
+  assert.equal(attempts, 2);
+  assert.equal(JSON.parse(mem.get(AUTH_STORAGE_KEY)).accessToken, 'fresh-tok');
 });

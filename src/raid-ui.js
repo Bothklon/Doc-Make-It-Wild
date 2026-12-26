@@ -1,5 +1,5 @@
 /**
- * UI module for Async Online Imposter Raid mode ("สายลับย่านคลินิก").
+ * UI module for Async Online Imposter Raid mode ("แอบป่วนคลินิก").
  * - Pure DOM creation + textContent (zero innerHTML, zero emojis, zero filters/blur).
  * - Mobile-first 390x844 & 320x568 with >=44px tap targets and >=16px inputs.
  */
@@ -163,16 +163,18 @@ export function openRaidHubModal({
       raidOnline.fetchInbox(10),
     ]);
 
-    const firstCode = [pubRes, targetsRes, inboxRes].find((x) => x && !x.ok)?.code || '';
-    if (firstCode === 'SETUP_NEEDED') {
+    const firstErr = [pubRes, targetsRes, inboxRes].find((x) => x && !x.ok) || null;
+    const firstCode = firstErr?.code || '';
+    const statusTag = firstErr?.status ? ` (รหัส ${firstErr.status})` : '';
+    if (firstCode === 'SETUP_NEEDED' || firstCode === 'PERMISSION_DENIED') {
       onlineStatus = 'setup_needed';
-      statusNote = 'เซิร์ฟเวอร์ยังไม่ได้รันไฟล์ SQL โหมดสายลับ (เล่นกับคู่แข่ง NPC และโค้ดตึกเพื่อนได้ทันที)';
-    } else if (firstCode === 'NETWORK' || firstCode === 'SERVER') {
+      statusNote = `ระบบออนไลน์กำลังเตรียมเปิดใช้งาน${statusTag} (เล่นกับคู่แข่งในเกมและรหัสคลินิกเพื่อนได้ทันที)`;
+    } else if (firstCode === 'NETWORK' || firstCode === 'SERVER' || firstCode === 'RATE') {
       onlineStatus = 'offline';
-      statusNote = 'ต่อเน็ตไม่ได้ตอนนี้ สลับเป็นคู่แข่ง NPC และโค้ดตึกเพื่อนให้ก่อน';
+      statusNote = `ต่อเน็ตไม่ได้ตอนนี้${statusTag} สลับเป็นคู่แข่งในเกมและรหัสคลินิกเพื่อนให้ก่อน`;
     } else if (firstCode === 'SESSION_EXPIRED' || firstCode === 'SIGNED_OUT') {
       onlineStatus = 'signed_out';
-      statusNote = 'เซสชันคลาวด์หมดอายุ เข้าสู่ระบบใหม่เพื่อเจอบอร์ดผู้เล่นจริง';
+      statusNote = 'บัญชีร้านหลุดออก เข้าสู่ระบบใหม่เพื่อบุกผู้เล่นอื่น';
     } else {
       onlineStatus = 'ready';
       onlineTargets = targetsRes.ok ? (targetsRes.targets || []) : [];
@@ -184,8 +186,8 @@ export function openRaidHubModal({
         }
       }
       statusNote = onlineTargets.length
-        ? `เจอคลินิกผู้เล่นจริงในย่าน ${onlineTargets.length} ร้าน`
-        : 'ยังไม่เจอคลินิกผู้เล่นอื่นที่เปิดเกราะในย่านตอนนี้ (ลองบุกคู่แข่ง NPC หรือแลกโค้ดกับเพื่อนได้เลย)';
+        ? `เจอคลินิกผู้เล่นอื่น ${onlineTargets.length} ร้าน`
+        : 'ตอนนี้ยังไม่มีคลินิกผู้เล่นอื่นเปิดให้บุก ลองบุกคู่แข่งในเกมหรือวางรหัสคลินิกเพื่อนก่อนได้เลย';
     }
     draw();
   }
@@ -234,7 +236,7 @@ export function openRaidHubModal({
           ? 'ส่งภาพหลักฐานโป๊ะแตกขึ้นกล้องวงจรปิดฝั่งเจ้าบ้านแล้ว!'
           : 'ฝากรอยป่วนไว้บนตึกผู้เล่นจริงแล้ว รอดูเขาเปิดเกมมาเอาคืนได้เลย!';
       } else if (sub.code === 'SHIELDED') {
-        remoteNote = 'ตึกนี้เพิ่งมีสายตรวจวนเวียน (เกราะกันโดนรุม) รอบนี้บันทึกเฉพาะรางวัลในเครื่อง';
+        remoteNote = 'คลินิกนี้เพิ่งโดนบุกไป กำลังปลอดภัยชั่วคราว รอบนี้บันทึกเฉพาะรางวัลในเครื่อง';
       } else if (sub.code === 'DAILY_LIMIT') {
         remoteNote = 'ครบโควตาออนไลน์ 3 รอบ/วันบนเซิร์ฟเวอร์แล้ว';
       }
@@ -270,9 +272,9 @@ export function openRaidHubModal({
   function renderOnlineStatusBar() {
     const badgeMap = {
       ready: { cls: 'is-online', text: 'ออนไลน์พร้อมลุย' },
-      loading: { cls: 'is-loading', text: 'กำลังส่องย่านออนไลน์...' },
-      signed_out: { cls: 'is-offline', text: 'โหมดออฟไลน์ · ยังไม่เข้าคลาวด์' },
-      setup_needed: { cls: 'is-warn', text: 'โหมดออฟไลน์ · รอเปิดตารางออนไลน์' },
+      loading: { cls: 'is-loading', text: 'กำลังหาคลินิกผู้เล่นอื่น...' },
+      signed_out: { cls: 'is-offline', text: 'โหมดออฟไลน์ · ยังไม่เข้าบัญชีร้าน' },
+      setup_needed: { cls: 'is-warn', text: 'โหมดออฟไลน์ · ระบบออนไลน์กำลังเตรียมเปิดใช้งาน' },
       offline: { cls: 'is-offline', text: 'โหมดออฟไลน์' },
     };
     const b = badgeMap[onlineStatus] || badgeMap.offline;
@@ -289,7 +291,7 @@ export function openRaidHubModal({
         ? h('button', {
           type: 'button',
           class: 'btn btn-secondary paper-press raid-cloud-btn',
-          text: 'เข้าสู่ระบบคลาวด์เพื่อบุกตึกผู้เล่นจริง',
+          text: 'เข้าสู่ระบบบัญชีร้านเพื่อบุกผู้เล่นอื่น',
           onClick: () => {
             audio.play('click');
             closeModal();
@@ -303,8 +305,8 @@ export function openRaidHubModal({
   function renderTargetCard(target) {
     const check = canRaidTarget(state, target.id);
     const sourceLabel = target.source === 'online'
-      ? 'ผู้เล่นจริง'
-      : (target.source === 'code' ? 'โค้ดเพื่อน' : 'คู่แข่ง NPC');
+      ? 'ผู้เล่นอื่น'
+      : (target.source === 'code' ? 'รหัสเพื่อน' : 'คู่แข่งในเกม');
     return h('div', { class: `raid-target-card is-${target.source}`, 'data-raid-target': target.id }, [
       h('div', { class: 'raid-target-info' }, [
         h('div', { class: 'raid-target-head' }, [
@@ -337,7 +339,7 @@ export function openRaidHubModal({
     const codeInput = h('input', {
       type: 'text',
       class: 'raid-code-input',
-      placeholder: 'วางโค้ดตึกเพื่อน (DMIW-RAID1-...)',
+      placeholder: 'วางรหัสคลินิกเพื่อน (DMIW-RAID1-...)',
       value: codeInputVal,
       autocomplete: 'off',
       spellcheck: 'false',
@@ -348,25 +350,25 @@ export function openRaidHubModal({
       renderOnlineStatusBar(),
       onlineTargets.length
         ? h('div', { class: 'raid-section' }, [
-          h('div', { class: 'raid-section-title', text: 'คลินิกผู้เล่นจริงในย่าน (สุ่มตามระดับตึก)' }),
+          h('div', { class: 'raid-section-title', text: 'คลินิกผู้เล่นอื่น (สุ่มตามระดับตึก)' }),
           ...onlineTargets.map(renderTargetCard),
         ])
         : null,
       customTarget
         ? h('div', { class: 'raid-section' }, [
-          h('div', { class: 'raid-section-title', text: 'คลินิกเพื่อนจากโค้ด' }),
+          h('div', { class: 'raid-section-title', text: 'คลินิกเพื่อนจากรหัส' }),
           renderTargetCard(customTarget),
         ])
         : null,
       h('div', { class: 'raid-section' }, [
-        h('div', { class: 'raid-section-title', text: 'ท้าเพื่อนด้วยโค้ดตึก (เล่นได้ทันทีแม้ไม่ออนไลน์)' }),
+        h('div', { class: 'raid-section-title', text: 'ท้าเพื่อนด้วยรหัสคลินิก (เล่นได้ทันทีแม้ไม่ออนไลน์)' }),
         h('div', { class: 'raid-code-row' }, [
           codeInput,
           h('button', {
             type: 'button',
             class: 'btn btn-primary paper-press raid-code-load-btn',
             'data-act': 'load-clinic-code',
-            text: 'ส่องตึก',
+            text: 'ค้นหา',
             onClick: () => {
               const decoded = decodeClinicCode(codeInputVal);
               if (!decoded.ok) {
@@ -385,11 +387,11 @@ export function openRaidHubModal({
           type: 'button',
           class: 'btn btn-secondary paper-press raid-copy-btn',
           'data-act': 'copy-my-clinic-code',
-          text: 'คัดลอกโค้ดตึกเราไปท้าเพื่อน',
+          text: 'คัดลอกรหัสคลินิกเราไปท้าเพื่อน',
           onClick: async () => {
             audio.play('click');
             const ok = await copyText(myCode);
-            showToast(ok ? 'คัดลอกโค้ดตึกแล้ว เอาไปแปะท้าเพื่อนได้เลย!' : `โค้ดตึกของคุณ: ${myCode.slice(0, 28)}...`);
+            showToast(ok ? 'คัดลอกรหัสคลินิกแล้ว เอาไปแปะท้าเพื่อนได้เลย!' : `รหัสคลินิกของคุณ: ${myCode.slice(0, 28)}...`);
           },
         }),
       ]),
@@ -542,20 +544,20 @@ export function openRaidHubModal({
         class: 'raid-result-stats',
         text: res.caught
           ? `ค่าปรับแก้เขิน ${fmtMoney(Math.abs(res.cashDelta))} · ชื่อเสียง ${res.repDelta}`
-          : `โบนัส +${fmtMoney(res.cashDelta)} · +${res.pointsDelta} แต้มสายลับ · ชื่อเสียง +${res.repDelta}`,
+          : `โบนัส +${fmtMoney(res.cashDelta)} · +${res.pointsDelta} แต้มป่วน · ชื่อเสียง +${res.repDelta}`,
       }),
       !res.caught && res.nextCaseBonusPct > 0
         ? h('div', { class: 'raid-title-unlock', text: `ได้ตัวช่วย "กระแสย้ายร้าน": เคสถัดไปรายได้ +${res.nextCaseBonusPct}%` })
         : null,
       res.newTitles?.length
-        ? h('div', { class: 'raid-title-unlock', text: `ปลดล็อกฉายาสายลับใหม่: "${res.newTitles[0].name}"` })
+        ? h('div', { class: 'raid-title-unlock', text: `ปลดล็อกฉายาใหม่: "${res.newTitles[0].name}"` })
         : null,
       res.remoteNote ? h('div', { class: 'raid-remote-note', text: res.remoteNote }) : null,
       h('button', {
         type: 'button',
         class: 'btn btn-primary paper-press raid-done-btn',
         'data-act': 'raid-finish',
-        text: 'กลับหน้าสายลับย่าน',
+        text: 'กลับหน้าแอบป่วน',
         onClick: () => {
           audio.play('click');
           step = 'list';
@@ -575,9 +577,9 @@ export function openRaidHubModal({
     return h('div', { class: 'raid-body' }, [
       h('div', { class: 'raid-optin-card' }, [
         h('div', { class: 'raid-optin-info' }, [
-          h('strong', { text: 'เปิดประตูย่านออนไลน์' }),
+          h('strong', { text: 'เปิดให้คนอื่นแอบมาป่วน' }),
           h('div', { class: 'raid-optin-desc', text: r.optIn ? 'อนุญาตให้ผู้เล่นอื่นแอบมาป่วนตึกเรา (และเราบุกเอาคืนได้)' : 'ปิดโหมดออนไลน์ชั่วคราว (ไม่โดนผู้เล่นอื่นบุก)' }),
-          shieldLeftHrs > 0 ? h('div', { class: 'raid-shield-note', text: `สถานะเกราะสายตรวจ: ป้องกันโดนบุกซ้ำอีก ~${shieldLeftHrs} ชม.` }) : null,
+          shieldLeftHrs > 0 ? h('div', { class: 'raid-shield-note', text: `ปลอดภัยชั่วคราว: กันโดนบุกซ้ำอีก ~${shieldLeftHrs} ชม.` }) : null,
         ]),
         h('button', {
           type: 'button',
@@ -605,7 +607,7 @@ export function openRaidHubModal({
           return h('div', { class: `raid-inbox-card ${item.caught ? 'is-defended' : ''}` }, [
             h('div', { class: 'raid-inbox-top' }, [
               h('strong', { text: item.attackerClinicName }),
-              h('span', { class: 'raid-inbox-tag', text: dDef?.name || 'สายลับ' }),
+              h('span', { class: 'raid-inbox-tag', text: dDef?.name || 'คนแอบป่วน' }),
             ]),
             h('div', { class: 'raid-inbox-msg', text: verb }),
             !item.caught && item.attackerUserId
@@ -640,7 +642,7 @@ export function openRaidHubModal({
   function renderDefenseTab() {
     const defenses = data?.raids?.defenses || [];
     return h('div', { class: 'raid-body' }, [
-      h('div', { class: 'raid-optin-desc', text: 'ติดตั้งอุปกรณ์เฝ้าระวังไว้หน้าคลินิก เพื่อเพิ่มโอกาสจับโป๊ะสายลับและรับเงินรางวัลเมื่อจับได้' }),
+      h('div', { class: 'raid-optin-desc', text: 'ติดตั้งอุปกรณ์เฝ้าระวังไว้หน้าคลินิก เพื่อเพิ่มโอกาสจับโป๊ะคนแอบมาป่วนและรับเงินรางวัลเมื่อจับได้' }),
       h('div', { class: 'raid-defense-list' }, defenses.map((d) => {
         const owned = r.defenses.includes(d.id);
         const canBuy = !owned && state.cash >= d.cost;
@@ -700,7 +702,7 @@ export function openRaidHubModal({
       content = renderRaidList();
     }
 
-    openModal('สายลับย่านคลินิก (ออนไลน์)', [
+    openModal('แอบป่วนคลินิก (ออนไลน์)', [
       renderSubTabs(),
       content,
     ]);

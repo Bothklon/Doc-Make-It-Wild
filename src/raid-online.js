@@ -54,12 +54,12 @@ export function sanitizePublicClinicName(raw, fallback = 'คลินิกท�
   return cleaned;
 }
 
-export function sanitizePublicTitle(raw) {
+export function sanitizePublicTitle(raw, maxLen = 40) {
   return String(raw || '')
     .replace(/[\u0000-\u001F\u007F<>]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, 40);
+    .slice(0, maxLen);
 }
 
 function clampInt(n, min, max, fallback = min) {
@@ -151,8 +151,8 @@ export function normalizeRaidTarget(raw, source = 'npc') {
     userId: raw.user_id ? String(raw.user_id).slice(0, 64) : null,
     source, // 'online' | 'code' | 'npc'
     clinicName: sanitizePublicClinicName(raw.clinic_name || raw.clinicName, 'คลินิกคู่แข่งประจำซอย'),
-    clinicTitle: sanitizePublicTitle(raw.clinic_title || raw.clinicTitle || raw.title || ''),
-    tagline: sanitizePublicTitle(raw.tagline || ''),
+    clinicTitle: sanitizePublicTitle(raw.clinic_title || raw.clinicTitle || raw.title || '', 40),
+    tagline: sanitizePublicTitle(raw.tagline || '', 120),
     tier,
     floors,
     booths,
@@ -208,11 +208,11 @@ export function encodeClinicCode(snapshot) {
 export function decodeClinicCode(rawCode) {
   const trimmed = String(rawCode || '').trim();
   if (!trimmed || trimmed.length > MAX_RAID_CODE_CHARS || !trimmed.startsWith(RAID_CODE_PREFIX)) {
-    return { ok: false, error: 'รูปแบบโค้ดตึกไม่ถูกต้อง (ต้องขึ้นต้นด้วย DMIW-RAID1-)' };
+    return { ok: false, error: 'รูปแบบรหัสคลินิกไม่ถูกต้อง (ต้องขึ้นต้นด้วย DMIW-RAID1-)' };
   }
   try {
     const parsed = JSON.parse(fromBase64Url(trimmed.slice(RAID_CODE_PREFIX.length)));
-    if (!parsed || parsed.v !== 1) return { ok: false, error: 'โค้ดตึกนี้ไม่รองรับเวอร์ชันปัจจุบัน' };
+    if (!parsed || parsed.v !== 1) return { ok: false, error: 'รหัสคลินิกนี้ไม่รองรับเวอร์ชันปัจจุบัน' };
     const target = normalizeRaidTarget({
       id: `code_${toBase64Url(parsed.n || 'friend').slice(0, 12)}`,
       clinicName: parsed.n,
@@ -225,43 +225,68 @@ export function decodeClinicCode(rawCode) {
       defenses: parsed.df,
       raidPoints: parsed.p,
     }, 'code');
-    if (!target) return { ok: false, error: 'อ่านข้อมูลตึกจากโค้ดไม่สำเร็จ' };
+    if (!target) return { ok: false, error: 'อ่านข้อมูลคลินิกจากรหัสไม่สำเร็จ' };
     return { ok: true, target };
   } catch {
-    return { ok: false, error: 'โค้ดตึกเสียหายหรือคัดลอกมาไม่ครบ' };
+    return { ok: false, error: 'รหัสคลินิกเสียหายหรือคัดลอกมาไม่ครบ' };
   }
 }
 
 function classifyHttpError(status, text) {
   const s = String(text || '');
   if (status === 404 || /PGRST205|42P01|does not exist|Could not find the/i.test(s)) return 'SETUP_NEEDED';
-  if (status === 401 || status === 403) return 'SESSION_EXPIRED';
+  if (status === 403 && /42501|permission denied/i.test(s)) return 'SETUP_NEEDED';
+  if (status === 401) return 'SESSION_EXPIRED';
+  if (status === 403) return 'PERMISSION_DENIED';
   if (status === 429) return 'RATE';
   return 'SERVER';
+}
+
+function writeJson(store, key, value) {
+  try {
+    if (value) store?.setItem(key, JSON.stringify(value));
+    else store?.removeItem(key);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function parseSessionPayload(payload, nowMs) {
+  const src = payload?.session || payload;
+  const user = src?.user || payload?.user;
+  if (typeof src?.access_token !== 'string' || typeof user?.id !== 'string') return null;
+  const at = Number(src.expires_at);
+  return {
+    accessToken: src.access_token,
+    refreshToken: String(src.refresh_token || ''),
+    userId: user.id,
+    email: String(user.email || ''),
+    expiresAt: at > 0 ? at * 1000 : nowMs + (Number(src.expires_in) || 3600) * 1000,
+  };
 }
 
 export function createRaidOnlineClient({ config = CLOUD_CONFIG, storage = null, fetchImpl = null, timeoutMs = CLOUD_TIMEOUT_MS, now = Date.now } = {}) {
   const store = getStore(storage);
   const base = String(config?.url || '').replace(/\/+$/, '');
   const enabled = Boolean(config?.enabled && base && config?.publishableKey);
+  let refreshing = null;
 
   const getSession = () => {
     const s = readJson(store, AUTH_STORAGE_KEY);
     return s && s.accessToken && s.userId ? s : null;
   };
+  const setSession = (s) => writeJson(store, AUTH_STORAGE_KEY, s);
 
-  async function request(path, { method = 'GET', body = null, prefer = '' } = {}) {
-    if (!enabled) return { ok: false, code: 'OFF' };
-    const session = getSession();
-    if (!session) return { ok: false, code: 'SIGNED_OUT' };
+  async function rawFetch(path, { method = 'GET', token = '', body = null, prefer = '' } = {}) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
       const headers = {
         apikey: config.publishableKey,
-        Authorization: `Bearer ${session.accessToken}`,
         Accept: 'application/json',
       };
+      if (token) headers.Authorization = `Bearer ${token}`;
       if (prefer) headers.Prefer = prefer;
       const init = { method, headers, signal: ctrl.signal };
       if (body !== null) {
@@ -272,13 +297,62 @@ export function createRaidOnlineClient({ config = CLOUD_CONFIG, storage = null, 
       const text = await res.text();
       let json = null;
       try { json = text ? JSON.parse(text) : null; } catch {}
-      if (res.ok) return { ok: true, data: json, userId: session.userId };
-      return { ok: false, code: classifyHttpError(res.status, text), status: res.status };
+      return { ok: res.ok, status: res.status, text, data: json };
     } catch {
-      return { ok: false, code: 'NETWORK', status: 0 };
+      return { ok: false, status: 0, text: '', data: null };
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  async function doRefresh(old) {
+    if (!old?.refreshToken) return { ok: false, code: 'SESSION_EXPIRED', status: 401 };
+    const res = await rawFetch('/auth/v1/token?grant_type=refresh_token', {
+      method: 'POST',
+      body: { refresh_token: old.refreshToken },
+    });
+    if (res.ok) {
+      const next = parseSessionPayload(res.data, now());
+      if (next) {
+        setSession(next);
+        return { ok: true, session: next };
+      }
+      return { ok: false, code: 'SERVER', status: res.status };
+    }
+    if (res.status === 0 || res.status >= 500) return { ok: false, code: res.status === 0 ? 'NETWORK' : 'SERVER', status: res.status };
+    const current = getSession();
+    if (current && current.refreshToken !== old.refreshToken) return { ok: true, session: current };
+    setSession(null);
+    return { ok: false, code: 'SESSION_EXPIRED', status: res.status };
+  }
+
+  function refreshSession(old) {
+    if (!refreshing) refreshing = doRefresh(old).finally(() => { refreshing = null; });
+    return refreshing;
+  }
+
+  async function request(path, { method = 'GET', body = null, prefer = '' } = {}) {
+    if (!enabled) return { ok: false, code: 'OFF', status: 0 };
+    let session = getSession();
+    if (!session) return { ok: false, code: 'SIGNED_OUT', status: 0 };
+
+    if (session.refreshToken && Number(session.expiresAt) > 0 && session.expiresAt - now() < 60000) {
+      const ref = await refreshSession(session);
+      if (!ref.ok) return ref;
+      session = ref.session;
+    }
+
+    let res = await rawFetch(path, { method, token: session.accessToken, body, prefer });
+    if (!res.ok && res.status === 401 && session.refreshToken) {
+      const ref = await refreshSession(session);
+      if (!ref.ok) return ref;
+      session = ref.session;
+      res = await rawFetch(path, { method, token: session.accessToken, body, prefer });
+    }
+
+    if (res.ok) return { ok: true, data: res.data, userId: session.userId };
+    if (res.status === 0) return { ok: false, code: 'NETWORK', status: 0 };
+    return { ok: false, code: classifyHttpError(res.status, res.text), status: res.status };
   }
 
   return {
