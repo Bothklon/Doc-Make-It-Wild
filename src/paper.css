@@ -7002,6 +7002,28 @@ body {
   .minigame-svg {
     max-width: 420px;
   }
+
+  /* Building keeps the phone proportions when it grows, so room art is never cut */
+  .clinic-building-shell {
+    width: min(100%, clamp(430px, 56dvh, 620px));
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .room-tile {
+    height: auto;
+    aspect-ratio: 190 / 96;
+  }
+
+  .clinic-roof-svg {
+    height: auto;
+    aspect-ratio: 390 / 98;
+  }
+
+  .clinic-street-svg {
+    height: auto;
+    aspect-ratio: 390 / 48;
+  }
 }
 
 @media (min-width: 540px) and (max-width: 1024px) and (orientation: portrait) {
