@@ -111,6 +111,9 @@ import {
 } from './engine.js';
 import { exportSaveCode, importSaveCode, clearSave } from './save.js';
 import { createCloudPanel, cloudStatusText } from './cloud-ui.js';
+import { createRaidOnlineClient } from './raid-online.js';
+import { ensureRaidState, getRaidsRemainingToday } from './raid-engine.js';
+import { createPendingPranksStrip, openRaidHubModal } from './raid-ui.js';
 import { createIcon } from './ui-icons.js';
 import { createSupplyBoxSvg, createTrickIconSvg } from './supply-svg.js';
 import { createFaceSvg, resolveDefectType } from './face-svg.js';
@@ -925,8 +928,21 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
     const activeRival = getActiveRivalEvent(state, data);
     const ownedDecorCount = (state.decor?.owned || []).length;
     const totalDecorCount = getDecorCatalog(data).length || 6;
+    const raidState = ensureRaidState(state);
+    const raidsLeft = getRaidsRemainingToday(state);
+    const raidOnline = createRaidOnlineClient();
+    const pendingPranksEl = createPendingPranksStrip({
+      state,
+      data,
+      audio,
+      raidOnline,
+      persist,
+      render,
+      showToast,
+    });
 
     const extrasStrip = h('div', { class: 'clinic-extras-strip' }, [
+      pendingPranksEl,
       daily ? h('div', { class: `daily-challenge-card ${daily.completed ? 'is-done' : ''}`, 'data-daily-challenge': daily.id }, [
         h('div', { class: 'daily-challenge-info' }, [
           h('div', { class: 'daily-challenge-top' }, [
@@ -964,6 +980,29 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
           onClick: () => {
             audio.play('click');
             openDecorModal();
+          },
+        }),
+        h('button', {
+          type: 'button',
+          class: 'btn btn-primary paper-press raid-open-btn',
+          'data-act': 'open-raid-modal',
+          text: raidState.pendingPranks.length > 0
+            ? `สายลับย่าน (${raidState.pendingPranks.length})`
+            : `สายลับย่าน (${raidsLeft}/3)`,
+          onClick: () => {
+            audio.play('click');
+            openRaidHubModal({
+              state,
+              data,
+              audio,
+              raidOnline,
+              openModal,
+              closeModal,
+              persist,
+              render,
+              showToast,
+              openCloudModal: openAccountModal,
+            });
           },
         }),
         activeRival ? h('button', {

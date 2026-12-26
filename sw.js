@@ -1,10 +1,10 @@
 /**
- * Service Worker — Doc, Make It Wild! (v0.6.0 / dmiw-v0.6.0)
+ * Service Worker — Doc, Make It Wild! (v0.7.0 / dmiw-v0.7.0)
  * Network-first with offline cache fallback for same-origin static assets.
  * Bypasses non-GET, cross-origin, version.json, /auth/, and /rest/ requests.
  */
 
-const CACHE_NAME = 'dmiw-v0.6.0';
+const CACHE_NAME = 'dmiw-v0.7.0';
 const CACHE_PREFIX = 'dmiw-';
 
 const PRECACHE_URLS = [
@@ -18,11 +18,11 @@ const PRECACHE_URLS = [
   './icons/icon-maskable-512.png',
   './icons/apple-touch-icon.png',
   './src/core/paper-base.css',
-  './src/core/paper-base.css?v=0.6.0',
+  './src/core/paper-base.css?v=0.7.0',
   './src/paper.css',
-  './src/paper.css?v=0.6.0',
+  './src/paper.css?v=0.7.0',
   './src/main.js',
-  './src/main.js?v=0.6.0',
+  './src/main.js?v=0.7.0',
   './src/dialogue.js',
   './src/character-gen.js',
   './src/consult-svg.js',
@@ -40,6 +40,10 @@ const PRECACHE_URLS = [
   './src/cloud-config.js',
   './src/cloud-save.js',
   './src/cloud-ui.js',
+  './src/raid-online.js',
+  './src/raid-engine.js',
+  './src/raid-svg.js',
+  './src/raid-ui.js',
   './src/analytics.js',
   './src/data-store.js',
   './src/clinic-svg.js',
@@ -66,6 +70,7 @@ const PRECACHE_URLS = [
   './data/goals.json',
   './data/achievements.json',
   './data/extras.json',
+  './data/raids.json',
   './data/whatsNew.json',
 ];
 

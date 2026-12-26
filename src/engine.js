@@ -23,7 +23,7 @@ import { BRAG_PATIENCE, createStory, isBragDay, takeReturningRequest } from './g
 
 export const GAME_TITLE = 'หมอ....ทำหน้าให้มันส์หน่อย';
 export const GAME_TITLE_EN = 'Doc, Make It Wild!';
-export const GAME_VERSION = '0.6.0';
+export const GAME_VERSION = '0.7.0';
 export const SAVE_VERSION = 1;
 export const DEFAULT_CLINIC_NAME = 'คลินิกความงาม';
 export const MAX_CLINIC_NAME_LENGTH = 30;
@@ -2141,7 +2141,12 @@ export function completeProcedure(state, data, minigameResult = { score: 75 }) {
     ? Math.round(activeCase.agreedPrice * decorBuffs.revenueBonus)
     : 0;
   const boothTip = !isFixJob && stars >= 4 ? Math.round((activeCase.agreedPrice * getBoothPerk(state, 'unit_2_vip').tipPct) / 100) : 0;
-  const revenue = activeCase.agreedPrice + vipTip + fixBonus + matchTip + boothTip + decorTip + decorRevBonus;
+  const raidBonusPct = !isFixJob && state.raids?.nextCaseBonusPct > 0
+    ? Math.min(30, Math.round(safeNum(state.raids.nextCaseBonusPct, 0)))
+    : 0;
+  const raidRevBonus = raidBonusPct > 0 ? Math.round((activeCase.agreedPrice * raidBonusPct) / 100) : 0;
+  if (raidRevBonus > 0 && state.raids) state.raids.nextCaseBonusPct = 0;
+  const revenue = activeCase.agreedPrice + vipTip + fixBonus + matchTip + boothTip + decorTip + decorRevBonus + raidRevBonus;
   const effectiveCost = Math.max(80, Math.round(safeNum(loadout.effectiveCost, defaultUnitCost)));
   const flatFees = Math.max(0, Math.round(safeNum(loadout.flatFees, 0)));
   const profit = revenue - effectiveCost;
@@ -3565,8 +3570,8 @@ export function recordDailyChallengeCase(state, data = null, res = null) {
   };
 }
 
-export function claimDailyChallenge(state, data = null) {
-  const cur = syncDailyChallenge(state, data);
+export function claimDailyChallenge(state, data = null, dateKey = null) {
+  const cur = syncDailyChallenge(state, data, dateKey);
   if (!cur) return { ok: false, error: 'NO_CHALLENGE' };
   if (!cur.completed) return { ok: false, error: 'NOT_COMPLETED' };
   if (cur.claimed) return { ok: false, error: 'ALREADY_CLAIMED' };

@@ -6430,3 +6430,548 @@ body {
   color: #6B5A49;
   line-height: 1.5;
 }
+
+/* ==================== IMPOSTER RAID MODE (v0.7.0) ==================== */
+
+.raid-open-btn {
+  min-height: 44px;
+}
+
+.raid-prank-alert {
+  background: #FDF2EE;
+  border: 1.5px solid #DF745C;
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.raid-prank-alert-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #9A341F;
+}
+
+.raid-rec-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #E04A3A;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.raid-prank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.raid-prank-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #FFFDF8;
+  border: 1.5px solid #EBD4CC;
+  border-radius: 12px;
+  padding: 6px 8px;
+}
+
+.raid-prank-art {
+  flex-shrink: 0;
+}
+
+.raid-prank-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.raid-prank-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #2E2620;
+  line-height: 1.55;
+}
+
+.raid-prank-sub {
+  font-size: 12px;
+  color: #6B5A49;
+  line-height: 1.5;
+}
+
+.raid-clean-btn {
+  min-height: 44px;
+  padding: 6px 10px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.raid-subtabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.raid-subtab {
+  min-height: 44px;
+  border-radius: 11px;
+  border: 1.5px solid #D7C6B4;
+  background: #FAF2E3;
+  color: #4D3F33;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.55;
+  padding: 6px 6px;
+  cursor: pointer;
+}
+
+.raid-subtab.is-active {
+  background: #223544;
+  border-color: #223544;
+  color: #FFFDF8;
+}
+
+.raid-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.raid-status-card {
+  background: #F4EFE6;
+  border: 1.5px solid #DDD1C0;
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.raid-status-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.raid-status-pill {
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.55;
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: #E2D9CB;
+  color: #3D332B;
+}
+
+.raid-status-pill.is-online {
+  background: #D8ECE6;
+  color: #26534F;
+}
+
+.raid-status-pill.is-warn {
+  background: #FDF3D8;
+  color: #8A6118;
+}
+
+.raid-quota-pill {
+  font-size: 12px;
+  font-weight: 700;
+  color: #5C4E41;
+  line-height: 1.55;
+}
+
+.raid-status-note {
+  font-size: 12px;
+  color: #5C4E41;
+  line-height: 1.55;
+}
+
+.raid-cloud-btn,
+.raid-copy-btn,
+.raid-done-btn {
+  width: 100%;
+  min-height: 44px;
+}
+
+.raid-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.raid-section-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #223544;
+  line-height: 1.55;
+}
+
+.raid-code-row {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.raid-code-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  font-size: 16px;
+  line-height: 1.55;
+  padding: 6px 10px;
+  border-radius: 11px;
+  border: 1.5px solid #CBB9A6;
+  background: #FFFDF8;
+  color: #2E2620;
+}
+
+.raid-code-load-btn {
+  min-height: 44px;
+  flex-shrink: 0;
+  padding: 6px 12px;
+}
+
+.raid-target-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #FFFDF8;
+  border: 1.5px solid #DDD1C0;
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+
+.raid-target-card.is-online {
+  border-color: #5E9B92;
+  background: #F4FAF7;
+}
+
+.raid-target-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.raid-target-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.raid-source-pill {
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.5;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: #EAE2D6;
+  color: #4D3F33;
+}
+
+.raid-source-pill.is-online {
+  background: #3D7872;
+  color: #FFFDF8;
+}
+
+.raid-source-pill.is-code {
+  background: #F0BC4A;
+  color: #2E2620;
+}
+
+.raid-target-name {
+  font-size: 14px;
+  color: #223544;
+  line-height: 1.55;
+  word-break: break-word;
+}
+
+.raid-target-meta,
+.raid-target-tag {
+  font-size: 12px;
+  color: #6B5A49;
+  line-height: 1.55;
+}
+
+.raid-go-btn {
+  min-height: 44px;
+  padding: 6px 12px;
+  flex-shrink: 0;
+}
+
+.raid-cctv-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #223544;
+  color: #FFFDF8;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.raid-cctv-banner.is-alert {
+  background: #A93D2A;
+}
+
+.raid-disguise-grid,
+.raid-prank-choices,
+.raid-excuse-choices,
+.raid-defense-list,
+.raid-inbox-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.raid-disguise-card,
+.raid-prank-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  width: 100%;
+  min-height: 68px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1.5px solid #D7C6B4;
+  background: #FFFDF8;
+  color: #2E2620;
+  cursor: pointer;
+}
+
+.raid-disguise-card.is-selected {
+  border-color: #3D7872;
+  background: #EFF8F5;
+  box-shadow: 0 2px 0 #3D7872;
+}
+
+.raid-disguise-art,
+.raid-prank-choice-art,
+.raid-defense-art {
+  flex-shrink: 0;
+}
+
+.raid-disguise-info,
+.raid-prank-choice-info,
+.raid-defense-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.raid-disguise-tag,
+.raid-prank-choice-desc,
+.raid-defense-desc {
+  font-size: 12px;
+  color: #5C4E41;
+  line-height: 1.55;
+}
+
+.raid-disguise-stats,
+.raid-prank-choice-reward,
+.raid-defense-stat {
+  font-size: 12px;
+  font-weight: 800;
+  color: #3D7872;
+  line-height: 1.55;
+}
+
+.raid-footer-row {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 8px;
+}
+
+.raid-footer-row .btn {
+  min-height: 44px;
+}
+
+.raid-defense-warn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #FDF3D8;
+  border: 1.5px solid #E5C267;
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #6B4D12;
+  line-height: 1.55;
+}
+
+.raid-defense-icons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.raid-excuse-bubble {
+  background: #FAF2E3;
+  border: 1.5px solid #D9C3A3;
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.raid-excuse-role {
+  font-size: 12px;
+  font-weight: 800;
+  color: #8A6118;
+  line-height: 1.55;
+}
+
+.raid-excuse-text {
+  font-size: 14px;
+  font-weight: 700;
+  color: #223544;
+  line-height: 1.6;
+}
+
+.raid-excuse-btn {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 2px;
+  padding: 8px 12px;
+}
+
+.raid-excuse-label {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.55;
+}
+
+.raid-excuse-pct {
+  font-size: 12px;
+  font-weight: 700;
+  color: #3D7872;
+  line-height: 1.5;
+}
+
+.raid-polaroid-wrap {
+  max-width: 260px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.raid-result-headline {
+  text-align: center;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.55;
+}
+
+.raid-result-headline.is-win {
+  color: #26534F;
+}
+
+.raid-result-headline.is-caught {
+  color: #B34F3A;
+}
+
+.raid-result-desc,
+.raid-result-stats,
+.raid-remote-note {
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #3D332B;
+}
+
+.raid-result-stats {
+  font-weight: 800;
+  color: #223544;
+}
+
+.raid-title-unlock {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: #8A6118;
+  background: #FDF3D8;
+  border-radius: 10px;
+  padding: 6px 10px;
+  line-height: 1.55;
+}
+
+.raid-optin-card,
+.raid-defense-card,
+.raid-inbox-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #FFFDF8;
+  border: 1.5px solid #DDD1C0;
+  border-radius: 12px;
+  padding: 10px;
+}
+
+.raid-inbox-card {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.raid-inbox-card.is-defended {
+  background: #EFF8F5;
+  border-color: #5E9B92;
+}
+
+.raid-inbox-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.raid-inbox-tag {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: #EAE2D6;
+  color: #4D3F33;
+  line-height: 1.5;
+}
+
+.raid-inbox-msg,
+.raid-optin-desc,
+.raid-shield-note,
+.raid-empty {
+  font-size: 12px;
+  color: #5C4E41;
+  line-height: 1.55;
+}
+
+.raid-shield-note {
+  color: #26534F;
+  font-weight: 700;
+}
+
+.raid-revenge-btn,
+.raid-buy-def-btn {
+  min-height: 44px;
+}
+
+.raid-owned-pill {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: #D8ECE6;
+  color: #26534F;
+  flex-shrink: 0;
+  line-height: 1.55;
+}

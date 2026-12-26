@@ -19,6 +19,7 @@ import {
   clamp,
 } from './engine.js';
 import { normalizeStory } from './goals.js';
+import { ensureRaidState } from './raid-engine.js';
 
 export const STORAGE_PREFIX = 'dmiw_';
 export const SAVE_KEY = `${STORAGE_PREFIX}save_v1`;
@@ -294,6 +295,8 @@ export function normalizeState(raw, data = null) {
     },
   };
   out.story = normalizeStory(raw.story, out);
+  out.raids = raw.raids && typeof raw.raids === 'object' ? { ...raw.raids } : undefined;
+  ensureRaidState(out);
 
   return out;
 }

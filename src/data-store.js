@@ -15,6 +15,7 @@ const FILES = {
   goals: 'data/goals.json',
   achievements: 'data/achievements.json',
   extras: 'data/extras.json',
+  raids: 'data/raids.json',
   whatsNew: 'data/whatsNew.json',
   version: 'version.json',
 };

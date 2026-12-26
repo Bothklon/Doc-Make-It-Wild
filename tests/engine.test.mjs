@@ -140,7 +140,7 @@ test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () 
   const a = createInitialState(20261225, data);
   const b = createInitialState(20261225, data);
   assert.deepEqual(a, b);
-  assert.equal(a.gameVersion, '0.6.0');
+  assert.equal(a.gameVersion, '0.7.0');
   assert.equal(GAME_TITLE, 'หมอ....ทำหน้าให้มันส์หน่อย');
   assert.equal(GAME_TITLE_EN, 'Doc, Make It Wild!');
   assert.ok(Number.isFinite(a.cash) && a.cash > 0);
@@ -456,15 +456,20 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   const sw = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
-  assert.equal(pkg.version, '0.6.0');
-  assert.equal(ver.version, '0.6.0');
-  assert.equal(wn.version, '0.6.0');
-  assert.equal(GAME_VERSION, '0.6.0');
-  assert.ok(html.includes('content="0.6.0"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.6.0'"));
-  assert.equal(ver.cache, 'dmiw-v0.6.0');
-  assert.equal(wn.cache, 'dmiw-v0.6.0');
-  assert.ok(html.includes('?v=0.6.0'));
+  assert.equal(pkg.version, '0.7.0');
+  assert.equal(ver.version, '0.7.0');
+  assert.equal(wn.version, '0.7.0');
+  assert.equal(GAME_VERSION, '0.7.0');
+  assert.ok(html.includes('content="0.7.0"'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.7.0'"));
+  assert.equal(ver.cache, 'dmiw-v0.7.0');
+  assert.equal(wn.cache, 'dmiw-v0.7.0');
+  assert.ok(html.includes('?v=0.7.0'));
+  assert.ok(sw.includes('./src/raid-online.js'));
+  assert.ok(sw.includes('./src/raid-engine.js'));
+  assert.ok(sw.includes('./src/raid-svg.js'));
+  assert.ok(sw.includes('./src/raid-ui.js'));
+  assert.ok(sw.includes('./data/raids.json'));
   assert.ok(sw.includes('./src/hair-svg.js'));
   assert.ok(sw.includes('./src/clinic-svg.js'));
   assert.ok(sw.includes('./src/dialogue.js'));
@@ -3352,7 +3357,7 @@ test('63. v0.6.0 Wave 2: lip_room + scoreLipPump, Daily Challenges, Rival Clinic
   s.dailyChallenge.progress = dc1.target;
   s.dailyChallenge.completed = true;
   s.dailyChallenge.totalCompleted = 1;
-  const claimed = engine.claimDailyChallenge(s, data);
+  const claimed = engine.claimDailyChallenge(s, data, '2026-12-25');
   assert.equal(claimed.ok, true);
   assert.ok(s.achievements.includes('daily_champ'));
 
