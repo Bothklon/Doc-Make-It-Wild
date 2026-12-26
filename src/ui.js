@@ -997,7 +997,7 @@ export function createAppUI({ state: initialState, data, audio, onPersist, onCoa
               audio,
               raidOnline,
               openModal,
-              closeModal,
+              closeModal: () => { if (modalEl?.open) modalEl.close(); },
               persist,
               render,
               showToast,

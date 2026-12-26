@@ -140,7 +140,7 @@ test('1. createInitialState(seed) is deterministic, playable, and NaN-free', () 
   const a = createInitialState(20261225, data);
   const b = createInitialState(20261225, data);
   assert.deepEqual(a, b);
-  assert.equal(a.gameVersion, '0.7.0');
+  assert.equal(a.gameVersion, '0.7.1');
   assert.equal(GAME_TITLE, 'หมอ....ทำหน้าให้มันส์หน่อย');
   assert.equal(GAME_TITLE_EN, 'Doc, Make It Wild!');
   assert.ok(Number.isFinite(a.cash) && a.cash > 0);
@@ -456,15 +456,15 @@ test('10. Static guardrails: version sync, sw.js bypass, GoatCounter *.github.io
   const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   const sw = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
-  assert.equal(pkg.version, '0.7.0');
-  assert.equal(ver.version, '0.7.0');
-  assert.equal(wn.version, '0.7.0');
-  assert.equal(GAME_VERSION, '0.7.0');
-  assert.ok(html.includes('content="0.7.0"'));
-  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.7.0'"));
-  assert.equal(ver.cache, 'dmiw-v0.7.0');
-  assert.equal(wn.cache, 'dmiw-v0.7.0');
-  assert.ok(html.includes('?v=0.7.0'));
+  assert.equal(pkg.version, '0.7.1');
+  assert.equal(ver.version, '0.7.1');
+  assert.equal(wn.version, '0.7.1');
+  assert.equal(GAME_VERSION, '0.7.1');
+  assert.ok(html.includes('content="0.7.1"'));
+  assert.ok(sw.includes("CACHE_NAME = 'dmiw-v0.7.1'"));
+  assert.equal(ver.cache, 'dmiw-v0.7.1');
+  assert.equal(wn.cache, 'dmiw-v0.7.1');
+  assert.ok(html.includes('?v=0.7.1'));
   assert.ok(sw.includes('./src/raid-online.js'));
   assert.ok(sw.includes('./src/raid-engine.js'));
   assert.ok(sw.includes('./src/raid-svg.js'));

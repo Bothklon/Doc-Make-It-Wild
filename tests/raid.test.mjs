@@ -287,3 +287,44 @@ test('scaled raid rewards, online +35% bonus, next-case buff, real defense catch
   assert.equal(cleanRes.tipBonus, 500);
   assert.equal(state.cash, cashPreClean + 500);
 });
+
+test('openRaidHubModal renders cleanly with mock DOM and zero ReferenceErrors', async () => {
+  const { openRaidHubModal } = await import('../src/raid-ui.js');
+  const makeEl = (tag) => {
+    const el = {
+      tagName: tag,
+      className: '',
+      textContent: '',
+      children: [],
+      attrs: {},
+      listeners: {},
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+      appendChild(c) { this.children.push(c); return c; },
+      addEventListener(ev, fn) { (this.listeners[ev] ||= []).push(fn); },
+    };
+    return el;
+  };
+  globalThis.document = {
+    createElement: makeEl,
+    createElementNS: (_ns, tag) => makeEl(tag),
+    createTextNode: (t) => ({ nodeType: 3, textContent: String(t) }),
+  };
+
+  const state = createInitialState(20261226, data);
+  let openedTitle = '';
+  let openedNodes = [];
+  openRaidHubModal({
+    state,
+    data,
+    audio: { play() {} },
+    raidOnline: { getSession: () => null },
+    openModal: (title, nodes) => { openedTitle = title; openedNodes = nodes; },
+    closeModal: () => {},
+    persist: () => {},
+    render: () => {},
+    showToast: () => {},
+    openCloudModal: () => {},
+  });
+  assert.ok(openedTitle.includes('สายลับ'));
+  assert.equal(openedNodes.length, 2);
+});
